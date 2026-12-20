@@ -34,33 +34,77 @@ const BOT_SPECS = [
   { name: "阿鲤", color: [206, 91, 127] },
 ];
 
+const AVATAR_FEATURES = [
+  { hairStyle: 0, hairColor: [88, 55, 39], facialHair: 0 },
+  { hairStyle: 1, hairColor: [48, 43, 41], facialHair: 1 },
+  { hairStyle: 2, hairColor: [103, 69, 46], facialHair: 2 },
+  { hairStyle: 3, hairColor: [57, 42, 38], facialHair: 3 },
+  { hairStyle: 4, hairColor: [62, 48, 42], facialHair: 4 },
+  { hairStyle: 5, hairColor: [42, 40, 39], facialHair: 5 },
+  { hairStyle: 6, hairColor: [111, 72, 48], facialHair: 0 },
+  { hairStyle: 7, hairColor: [75, 51, 43], facialHair: 6 },
+];
+
+const AVATAR_BASE_TRAITS = [
+  "齐肩棕发 · 无胡须",
+  "侧分短发 · 胡茬",
+  "丸子头 · 小胡子",
+  "蓬松卷发 · 大胡子",
+  "短马尾 · 山羊胡",
+  "寸头 · 络腮胡",
+  "长发 · 无胡须",
+  "短卷发 · 八字胡",
+];
+
+const HEADWEAR_TRAITS = [
+  "草帽",
+  "兔耳",
+  "花冠",
+  "耳机",
+  "鸭舌帽",
+  "蝴蝶结",
+  "渔夫帽",
+  "嫩芽",
+];
+
+const OUTFIT_TRAITS = [
+  "园丁围裙",
+  "渔夫背篓",
+  "画家贝雷帽",
+  "旅人背包",
+  "茶客长衫",
+  "厨师高帽",
+  "乐手耳机",
+  "采花篮",
+];
+
 const AVATAR_STYLES = {
   A: {
-    label: "A · 色块辨识",
+    label: "A · 细节基础",
     tag: "A",
-    title: "颜色 + 强轮廓 + 胸前白条",
-    copy: "所有人共用同一种小身体，只靠差异明显的服装主色与高对比轮廓识别；最简单，也最依赖色觉。",
-    chips: ["强暗色描边", "大块主色", "胸前亮条", "零复杂配饰"],
-    traits: ["红橙", "湖蓝", "芥末黄", "葡萄紫", "苔绿", "南瓜橙", "青绿", "莓红"],
-    playerTrait: "暖黄",
+    title: "先看清发型、胡须和脸",
+    copy: "人物不再只是色块：每人都能看见不同发型、发色、胡须和脸部；衣服主色只做辅助识别。",
+    chips: ["8 种发型", "6 种胡须", "可见发色", "衣服主色辅助"],
+    traits: AVATAR_BASE_TRAITS,
+    playerTrait: "侧分短发 · 无胡须（玩家）",
   },
   B: {
-    label: "B · 头饰辨识",
+    label: "B · 基础 + 头饰",
     tag: "B",
-    title: "同款衣服，用头顶剪影区分朋友",
-    copy: "身体颜色仍然区分，但真正身份来自草帽、兔耳、花冠、耳机等不同头饰；花海背景里也有较稳定轮廓。",
-    chips: ["独特头饰", "统一身体", "剪影优先", "颜色辅助"],
-    traits: ["草帽", "兔耳", "花冠", "耳机", "鸭舌帽", "蝴蝶结", "渔夫帽", "嫩芽"],
-    playerTrait: "小旗帽",
+    title: "细节人物再加独特头饰",
+    copy: "保留发型、发色和胡须，再加入草帽、兔耳、花冠、耳机、鸭舌帽等头顶剪影；细节与辨识同时存在。",
+    chips: ["发型胡须", "独特头饰", "头顶剪影", "颜色辅助"],
+    traits: HEADWEAR_TRAITS,
+    playerTrait: "侧分短发 · 无胡须 + 小旗帽（玩家）",
   },
   C: {
-    label: "C · 服装剪影",
+    label: "C · 基础 + 头饰 + 服装",
     tag: "C",
-    title: "每个人像一位小镇角色",
-    copy: "用帽子、围裙、背包、工具和服装剪影形成完整身份，最有故事感，也最考验手机尺寸下的辨识。",
-    chips: ["园丁", "渔夫", "画家", "旅人", "茶客", "厨师", "乐手", "采花人"],
-    traits: ["围裙", "背篓", "贝雷帽", "背包", "长衫", "高帽", "耳机", "花篮"],
-    playerTrait: "向导",
+    title: "细节、头饰、服装和小道具全部叠加",
+    copy: "在可见发型与胡须上继续叠加头饰、围裙、背包、工具和服装剪影，形成完整的小镇角色。",
+    chips: ["发型胡须", "头饰叠加", "服装剪影", "小道具"],
+    traits: OUTFIT_TRAITS,
+    playerTrait: "侧分短发 · 无胡须 + 小旗帽 + 向导（玩家）",
   },
 };
 
@@ -614,7 +658,12 @@ function buildIdentityRoster(styleKey) {
     ...BOT_SPECS.map((bot, index) => ({
       name: bot.name,
       color: bot.color,
-      trait: style.traits[index],
+      trait:
+        styleKey === "A"
+          ? AVATAR_BASE_TRAITS[index]
+          : styleKey === "B"
+            ? `${AVATAR_BASE_TRAITS[index]} · ${HEADWEAR_TRAITS[index]}`
+            : `${AVATAR_BASE_TRAITS[index]} · ${HEADWEAR_TRAITS[index]} · ${OUTFIT_TRAITS[index]}`,
     })),
     {
       name: "你",
@@ -624,8 +673,9 @@ function buildIdentityRoster(styleKey) {
   ];
   const extraClass = styleKey === "B" ? "is-hat" : styleKey === "C" ? "is-outfit" : "";
   return `
-    <details class="identity-roster">
+    <details class="identity-roster" ${window.innerWidth >= 980 ? "open" : ""}>
       <summary>身份对照表 · 9 人</summary>
+      <canvas class="identity-lineup" aria-label="九人头像细节对照"></canvas>
       <div class="identity-roster-list">
         ${entries
           .map(
@@ -643,6 +693,84 @@ function buildIdentityRoster(styleKey) {
       </div>
     </details>
   `;
+}
+
+function renderIdentityLineup(canvas, styleKey) {
+  if (!canvas) return;
+  const stageWidth = 300;
+  const stageHeight = 58;
+  const scale = 3;
+  canvas.width = stageWidth * scale;
+  canvas.height = stageHeight * scale;
+  const context = canvas.getContext("2d", { alpha: false });
+  const scene = createScene(stageWidth, stageHeight, {
+    background: packRgba(111, 145, 89),
+    squash: 0.42,
+    lift: 1,
+    outline: true,
+    shadows: true,
+    outlineOpts: {
+      outlineCol: packRgba(23, 28, 27),
+      creaseCol: packRgba(49, 54, 50),
+      creaseDepth: 2.2,
+    },
+  });
+  scene.camera.x = 150;
+  scene.camera.y = 26;
+  const volumes = [
+    ...BOT_SPECS.map((spec, index) =>
+      createAvatarVolume(spec.color, styleKey, index, false),
+    ),
+    createAvatarVolume([246, 210, 99], styleKey, 8, true),
+  ];
+  volumes.forEach((volume, index) => {
+    scene.add({
+      id: `lineup-${index}`,
+      volume,
+      x: 18 + index * 33,
+      y: 31,
+      z: 0,
+      yaw: 0,
+      radius: 6,
+      shadow: true,
+    });
+  });
+  const q = scene.render({ scale });
+  const offscreen = document.createElement("canvas");
+  offscreen.width = stageWidth;
+  offscreen.height = stageHeight;
+  const offscreenContext = offscreen.getContext("2d", { alpha: false });
+  const image = offscreenContext.createImageData(stageWidth, stageHeight);
+  image.data.set(new Uint8ClampedArray(scene.stage.buf32.buffer));
+  offscreenContext.putImageData(image, 0, 0);
+  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.imageSmoothingEnabled = false;
+  context.fillStyle = "#416047";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(
+    offscreen,
+    0,
+    0,
+    stageWidth,
+    stageHeight,
+    q.offsetX,
+    q.offsetY,
+    stageWidth * scale,
+    stageHeight * scale,
+  );
+  context.setTransform(scale, 0, 0, scale, 0, 0);
+  context.font = '700 4.4px "Cascadia Mono", Consolas, monospace';
+  context.textAlign = "center";
+  context.textBaseline = "bottom";
+  [...BOT_SPECS.map((spec) => spec.name), "你"].forEach((name, index) => {
+    const x = 18 + index * 33 + q.offsetX / scale;
+    const y = 55 + q.offsetY / scale;
+    context.lineWidth = 1.2;
+    context.strokeStyle = "rgba(10, 16, 13, 0.9)";
+    context.strokeText(name, x, y);
+    context.fillStyle = index === 8 ? "#fff1a8" : "#f8f2df";
+    context.fillText(name, x, y);
+  });
 }
 
 function normalizeVariant(value) {
@@ -745,6 +873,7 @@ function mountCurrentLayout() {
     "afterend",
     buildIdentityRoster(styleKey),
   );
+  renderIdentityLineup(app.querySelector(".identity-lineup"), styleKey);
   canvas.setAttribute("aria-label", "化身身份表达原型");
 
   const runtime = createMapRuntime(canvas, layout, {
@@ -1584,7 +1713,7 @@ function createAvatarVolume(color, style = "A", index = 0, isPlayer = false) {
     .fillBox(cx - 4, cy - 1, 3, cx - 3, cy + 1, 7, [78, 72, 64])
     .fillBox(cx + 3, cy - 1, 3, cx + 4, cy + 1, 7, [78, 72, 64])
     .fillBox(cx - 2, cy - 2, 8, cx + 2, cy + 2, 12, [231, 191, 149])
-    .fillBox(cx - 2, cy - 2, 11, cx + 2, cy + 2, 13, [63, 47, 42])
+    .fillBox(cx, cy + 3, 9, cx, cy + 3, 9, [221, 174, 136])
     .fillBox(cx - 1, cy + 2, 10, cx - 1, cy + 2, 10, [42, 44, 45])
     .fillBox(cx + 1, cy + 2, 10, cx + 1, cy + 2, 10, [42, 44, 45]);
 
@@ -1639,6 +1768,85 @@ function createAvatarVolume(color, style = "A", index = 0, isPlayer = false) {
         .fillBox(cx + 4, cy, 17, cx + 5, cy + 1, 19, [245, 216, 100]);
     }
   };
+
+  const feature =
+    index === 8
+      ? { hairStyle: 1, hairColor: [62, 47, 40], facialHair: 0 }
+      : AVATAR_FEATURES[index % AVATAR_FEATURES.length];
+  const hairColor = feature.hairColor;
+  const hairStyle = feature.hairStyle;
+  builder.fillBox(cx - 2, cy - 2, 12, cx + 2, cy + 2, 13, hairColor);
+  if (hairStyle === 0) {
+    builder
+      .fillBox(cx - 3, cy - 2, 7, cx - 3, cy + 1, 12, hairColor)
+      .fillBox(cx + 3, cy - 2, 7, cx + 3, cy + 1, 12, hairColor)
+      .fillBox(cx - 2, cy - 3, 7, cx + 2, cy - 3, 12, hairColor);
+  } else if (hairStyle === 1) {
+    builder
+      .fillBox(cx - 3, cy - 1, 9, cx - 3, cy + 1, 12, hairColor)
+      .fillBox(cx + 3, cy - 1, 9, cx + 3, cy + 1, 12, hairColor)
+      .fillBox(cx - 2, cy + 2, 12, cx + 1, cy + 2, 13, hairColor);
+  } else if (hairStyle === 2) {
+    builder
+      .fillBox(cx - 1, cy - 3, 13, cx + 1, cy - 1, 15, hairColor)
+      .fillBox(cx - 3, cy - 1, 10, cx - 3, cy + 1, 12, hairColor)
+      .fillBox(cx + 3, cy - 1, 10, cx + 3, cy + 1, 12, hairColor);
+  } else if (hairStyle === 3) {
+    builder
+      .fillBox(cx - 3, cy - 2, 9, cx - 3, cy + 1, 13, hairColor)
+      .fillBox(cx + 3, cy - 2, 9, cx + 3, cy + 1, 13, hairColor)
+      .fillBox(cx - 2, cy - 3, 10, cx + 2, cy - 3, 13, hairColor)
+      .fillBox(cx - 1, cy - 2, 13, cx - 1, cy + 1, 14, hairColor)
+      .fillBox(cx + 1, cy - 2, 13, cx + 1, cy + 1, 14, hairColor);
+  } else if (hairStyle === 4) {
+    builder
+      .fillBox(cx - 1, cy - 4, 7, cx + 1, cy - 3, 13, hairColor)
+      .fillBox(cx - 1, cy - 3, 10, cx + 1, cy - 3, 10, [218, 145, 89]);
+  } else if (hairStyle === 5) {
+    builder
+      .fillBox(cx - 2, cy - 2, 12, cx + 2, cy + 2, 12, hairColor)
+      .fillBox(cx - 3, cy - 1, 11, cx - 3, cy + 1, 11, hairColor)
+      .fillBox(cx + 3, cy - 1, 11, cx + 3, cy + 1, 11, hairColor);
+  } else if (hairStyle === 6) {
+    builder
+      .fillBox(cx - 3, cy - 2, 3, cx - 3, cy + 1, 12, hairColor)
+      .fillBox(cx + 3, cy - 2, 3, cx + 3, cy + 1, 12, hairColor)
+      .fillBox(cx - 2, cy - 3, 3, cx + 2, cy - 3, 12, hairColor);
+  } else {
+    builder
+      .fillBox(cx - 3, cy - 2, 10, cx - 3, cy + 1, 13, hairColor)
+      .fillBox(cx + 3, cy - 2, 10, cx + 3, cy + 1, 13, hairColor)
+      .fillBox(cx - 1, cy - 2, 13, cx - 1, cy + 1, 14, hairColor)
+      .fillBox(cx + 1, cy - 2, 13, cx + 1, cy + 1, 14, hairColor);
+  }
+
+  const facialHair = index === 8 ? 0 : feature.facialHair;
+  if (facialHair === 1) {
+    builder.fillBox(cx - 2, cy + 2, 8, cx + 2, cy + 2, 8, [111, 84, 68]);
+  } else if (facialHair === 2) {
+    builder
+      .fillBox(cx - 1, cy + 2, 9, cx + 1, cy + 2, 9, hairColor)
+      .fillBox(cx, cy + 2, 8, cx, cy + 2, 8, hairColor);
+  } else if (facialHair === 3) {
+    builder
+      .fillBox(cx - 2, cy + 2, 8, cx + 2, cy + 2, 9, hairColor)
+      .fillBox(cx - 2, cy + 2, 10, cx - 2, cy + 2, 10, hairColor)
+      .fillBox(cx + 2, cy + 2, 10, cx + 2, cy + 2, 10, hairColor);
+  } else if (facialHair === 4) {
+    builder
+      .fillBox(cx - 1, cy + 2, 9, cx + 1, cy + 2, 9, hairColor)
+      .fillBox(cx - 1, cy + 2, 7, cx + 1, cy + 2, 8, hairColor);
+  } else if (facialHair === 5) {
+    builder
+      .fillBox(cx - 2, cy + 2, 7, cx + 2, cy + 2, 9, hairColor)
+      .fillBox(cx - 2, cy + 2, 8, cx - 2, cy + 2, 10, hairColor)
+      .fillBox(cx + 2, cy + 2, 8, cx + 2, cy + 2, 10, hairColor);
+  } else if (facialHair === 6) {
+    builder
+      .fillBox(cx - 2, cy + 2, 9, cx + 2, cy + 2, 9, hairColor)
+      .fillBox(cx - 2, cy + 2, 8, cx - 2, cy + 2, 8, hairColor)
+      .fillBox(cx + 2, cy + 2, 8, cx + 2, cy + 2, 8, hairColor);
+  }
 
   if (style === "A") {
     builder.fillBox(cx - 1, cy + 2, 5, cx + 1, cy + 2, 6, [247, 238, 210]);
@@ -2543,11 +2751,15 @@ function drawFallbackAvatar(
   context.fillRect(x + 2, y - 3, 3, 4);
   context.fillStyle = "#e8b990";
   context.fillRect(x - 4, y - 19, 9, 8);
-  context.fillStyle = "#3d312e";
-  context.fillRect(x - 4, y - 21, 9, 3);
+  const feature =
+    index === 8
+      ? { hairStyle: 1, hairColor: [62, 47, 40], facialHair: 0 }
+      : AVATAR_FEATURES[index % AVATAR_FEATURES.length];
+  drawFallbackHair(context, x, y, feature.hairStyle, feature.hairColor);
   context.fillStyle = "#26312e";
   context.fillRect(x - 2, y - 16, 1, 1);
   context.fillRect(x + 2, y - 16, 1, 1);
+  drawFallbackBeard(context, x, y, feature.facialHair, feature.hairColor);
 
   if (style === "A") {
     context.fillStyle = "#f7eed2";
@@ -2611,6 +2823,78 @@ function drawFallbackAvatar(
     }
   }
   drawFallbackHeadwear(context, x, y, index);
+}
+
+function drawFallbackHair(context, x, y, style, color) {
+  context.fillStyle = `rgb(${color.join(",")})`;
+  if (style === 0) {
+    context.fillRect(x - 5, y - 23, 11, 4);
+    context.fillRect(x - 6, y - 19, 3, 10);
+    context.fillRect(x + 4, y - 19, 3, 10);
+  } else if (style === 1) {
+    context.fillRect(x - 5, y - 22, 11, 3);
+    context.fillRect(x - 6, y - 19, 3, 5);
+    context.fillRect(x + 4, y - 19, 3, 5);
+    context.fillRect(x - 4, y - 20, 7, 3);
+  } else if (style === 2) {
+    context.fillRect(x - 5, y - 22, 11, 3);
+    context.fillRect(x - 6, y - 19, 3, 5);
+    context.fillRect(x + 4, y - 19, 3, 5);
+    context.fillRect(x - 3, y - 29, 7, 7);
+  } else if (style === 3) {
+    context.fillRect(x - 6, y - 24, 13, 5);
+    context.fillRect(x - 7, y - 20, 4, 7);
+    context.fillRect(x + 4, y - 20, 4, 7);
+    context.fillRect(x - 4, y - 27, 4, 4);
+    context.fillRect(x + 1, y - 27, 4, 4);
+  } else if (style === 4) {
+    context.fillRect(x - 5, y - 22, 11, 3);
+    context.fillRect(x - 9, y - 20, 4, 11);
+    context.fillRect(x - 6, y - 19, 2, 5);
+  } else if (style === 5) {
+    context.fillRect(x - 4, y - 21, 9, 2);
+    context.fillRect(x - 5, y - 19, 2, 4);
+    context.fillRect(x + 4, y - 19, 2, 4);
+  } else if (style === 6) {
+    context.fillRect(x - 5, y - 23, 11, 4);
+    context.fillRect(x - 6, y - 19, 3, 14);
+    context.fillRect(x + 4, y - 19, 3, 14);
+  } else {
+    context.fillRect(x - 5, y - 23, 11, 4);
+    context.fillRect(x - 7, y - 21, 3, 7);
+    context.fillRect(x + 5, y - 21, 3, 7);
+    context.fillRect(x - 3, y - 25, 3, 3);
+    context.fillRect(x + 1, y - 25, 3, 3);
+  }
+}
+
+function drawFallbackBeard(context, x, y, kind, color) {
+  if (kind === 0) return;
+  context.fillStyle =
+    kind === 1 ? "rgba(83, 67, 58, 0.72)" : `rgb(${color.join(",")})`;
+  if (kind === 1) {
+    context.fillRect(x - 3, y - 13, 7, 2);
+  } else if (kind === 2) {
+    context.fillRect(x - 2, y - 14, 5, 2);
+    context.fillRect(x - 1, y - 12, 2, 2);
+  } else if (kind === 3) {
+    context.fillRect(x - 4, y - 15, 9, 3);
+    context.fillRect(x - 3, y - 12, 7, 3);
+    context.fillRect(x - 4, y - 18, 1, 5);
+    context.fillRect(x + 4, y - 18, 1, 5);
+  } else if (kind === 4) {
+    context.fillRect(x - 2, y - 14, 5, 2);
+    context.fillRect(x - 1, y - 12, 3, 3);
+  } else if (kind === 5) {
+    context.fillRect(x - 4, y - 15, 9, 4);
+    context.fillRect(x - 3, y - 11, 7, 3);
+    context.fillRect(x - 4, y - 18, 1, 5);
+    context.fillRect(x + 4, y - 18, 1, 5);
+  } else {
+    context.fillRect(x - 4, y - 14, 9, 2);
+    context.fillRect(x - 4, y - 13, 2, 3);
+    context.fillRect(x + 3, y - 13, 2, 3);
+  }
 }
 
 function drawFallbackHeadwear(context, x, y, kind) {
@@ -2740,11 +3024,11 @@ function drawWorldOverlays(
   }
 
   for (const bot of bots) {
-    const point = project(bot.x, bot.y, 23);
+    const point = project(bot.x, bot.y, 31);
     if (bot.bubble) drawSpeechBubble(context, point.x, point.y - 8, bot.bubble);
     drawName(context, point.x, point.y - 1, bot.name, false);
   }
-  const playerPoint = project(player.x, player.y, 23);
+  const playerPoint = project(player.x, player.y, 31);
   drawName(context, playerPoint.x, playerPoint.y - 1, "你", true);
 }
 

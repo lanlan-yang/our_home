@@ -144,9 +144,20 @@ button:disabled {
 
 .identity-roster-list {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
   padding: 0 8px 8px;
+}
+
+.identity-lineup {
+  display: block;
+  width: calc(100% - 16px);
+  height: auto;
+  margin: 0 8px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 4px;
+  background: #416047;
+  image-rendering: pixelated;
 }
 
 .identity-card {
@@ -211,11 +222,10 @@ button:disabled {
 
 .identity-card small {
   display: block;
-  overflow: hidden;
   color: #a9beb4;
   font-size: 7px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.25;
+  white-space: normal;
 }
 
 .metrics {
