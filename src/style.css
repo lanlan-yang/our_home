@@ -15,22 +15,31 @@ body,
   width: 100%;
   height: 100%;
   margin: 0;
-  overflow: hidden;
 }
 
 body {
+  overflow: hidden;
   background: #17201c;
   -webkit-user-select: none;
   user-select: none;
 }
 
-#app {
-  position: relative;
-  isolation: isolate;
-  touch-action: none;
+button {
+  font: inherit;
+  cursor: pointer;
 }
 
-#scene {
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.44;
+}
+
+#app {
+  position: relative;
+  overflow: hidden;
+}
+
+.map-canvas {
   position: absolute;
   inset: 0;
   display: block;
@@ -43,43 +52,42 @@ body {
 .prototype-tag,
 .brief,
 .metrics,
-.switcher,
+.map-actions,
 .joystick,
-.rotate-hint {
+.state-peek {
   position: absolute;
-  z-index: 5;
+  z-index: 10;
 }
 
 .prototype-tag {
-  top: max(12px, env(safe-area-inset-top));
-  left: 14px;
-  padding: 7px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.32);
+  top: max(10px, env(safe-area-inset-top));
+  left: 13px;
+  padding: 6px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 4px;
-  background: rgba(15, 22, 19, 0.86);
+  background: rgba(10, 16, 14, 0.88);
   color: #f8d775;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.08em;
-  backdrop-filter: blur(8px);
+  letter-spacing: 0.06em;
 }
 
 .brief {
-  top: 54px;
-  left: 14px;
-  width: min(330px, calc(100vw - 28px));
-  padding: 12px 14px;
+  top: 46px;
+  left: 13px;
+  width: min(340px, calc(100vw - 26px));
+  padding: 11px 13px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: 8px;
-  background: rgba(17, 25, 22, 0.84);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.24);
+  background: rgba(12, 20, 17, 0.86);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.25);
   backdrop-filter: blur(10px);
 }
 
 .brief span {
   display: block;
-  color: #a9d8c7;
-  font-size: 10px;
+  color: #9fd0be;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -87,50 +95,49 @@ body {
 
 .brief strong {
   display: block;
-  margin-top: 5px;
+  margin-top: 4px;
   font-size: 15px;
 }
 
 .brief p {
-  margin: 7px 0 9px;
-  color: #d9d7cc;
-  font: 12px/1.55 ui-sans-serif, system-ui, sans-serif;
+  margin: 6px 0 8px;
+  color: #ddd9cc;
+  font: 11px/1.55 ui-sans-serif, system-ui, sans-serif;
 }
 
-.controls {
+.brief .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 
-.controls b {
-  padding: 4px 7px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+.brief .chips b {
+  padding: 3px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff6d7;
-  font-size: 10px;
-  font-weight: 700;
+  background: rgba(255, 255, 255, 0.065);
+  color: #f7efd4;
+  font-size: 8px;
 }
 
 .metrics {
-  top: max(12px, env(safe-area-inset-top));
-  right: 14px;
+  top: max(10px, env(safe-area-inset-top));
+  right: 13px;
   display: grid;
-  min-width: 188px;
-  padding: 8px 10px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  min-width: 190px;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
   border-radius: 6px;
-  background: rgba(12, 18, 16, 0.8);
+  background: rgba(10, 16, 14, 0.82);
   backdrop-filter: blur(8px);
 }
 
 .metrics div {
   display: flex;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   padding: 2px 0;
-  font-size: 10px;
+  font-size: 9px;
 }
 
 .metrics span {
@@ -138,26 +145,53 @@ body {
 }
 
 .metrics b {
-  color: #f7f0df;
-  font-weight: 700;
+  color: #f8f0d7;
   text-align: right;
 }
 
-.switcher {
-  bottom: max(14px, env(safe-area-inset-bottom));
+.map-actions {
+  z-index: 30;
+  top: 46px;
+  right: 13px;
+  display: flex;
+  gap: 7px;
+}
+
+.map-actions button {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 6px;
+  background: rgba(12, 20, 17, 0.9);
+  color: #f8f1dc;
+  font-size: 10px;
+  font-weight: 800;
+  backdrop-filter: blur(8px);
+}
+
+.map-actions button.is-active {
+  border-color: #f1d474;
+  background: rgba(241, 212, 116, 0.2);
+  color: #fff0b1;
+}
+
+.prototype-switcher {
+  position: fixed;
+  z-index: 100;
+  bottom: max(12px, env(safe-area-inset-bottom));
   left: 50%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  gap: 7px;
+  padding: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 999px;
-  background: rgba(7, 12, 10, 0.92);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38);
+  background: rgba(6, 11, 9, 0.94);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42);
   transform: translateX(-50%);
 }
 
-.switcher button {
+.prototype-switcher button {
   width: 34px;
   height: 34px;
   padding: 0;
@@ -165,14 +199,13 @@ body {
   border-radius: 50%;
   background: #f6e7b1;
   color: #17201c;
-  font: 800 18px/1 inherit;
-  cursor: pointer;
+  font-size: 18px;
+  font-weight: 900;
 }
 
-.switcher output {
-  min-width: 190px;
+.prototype-switcher output {
+  min-width: 160px;
   padding: 0 8px;
-  color: #fff8e4;
   font-size: 11px;
   font-weight: 800;
   text-align: center;
@@ -180,16 +213,13 @@ body {
 }
 
 .joystick {
+  z-index: 40;
   bottom: max(84px, calc(env(safe-area-inset-bottom) + 70px));
   left: 18px;
-  display: none;
+  display: grid;
   place-items: center;
   color: #f8f2df;
   touch-action: none;
-}
-
-.joystick.is-visible {
-  display: grid;
 }
 
 .joystick-ring {
@@ -221,23 +251,65 @@ body {
   opacity: 0.78;
 }
 
-.rotate-hint {
-  right: 14px;
-  bottom: 74px;
-  max-width: 180px;
-  padding: 6px 8px;
-  border-radius: 5px;
-  background: rgba(12, 18, 16, 0.7);
-  color: #e5e1d5;
-  font: 10px/1.4 ui-sans-serif, system-ui, sans-serif;
-  text-align: right;
+.toast {
+  position: fixed;
+  z-index: 90;
+  top: max(54px, calc(env(safe-area-inset-top) + 44px));
+  left: 50%;
+  max-width: min(350px, calc(100vw - 28px));
+  padding: 9px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 7px;
+  background: rgba(11, 18, 16, 0.94);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34);
+  color: #fff3c7;
+  font: 700 12px/1.45 ui-sans-serif, system-ui, sans-serif;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -8px);
+  transition: opacity 160ms ease, transform 160ms ease;
 }
 
-@media (max-width: 720px) {
+.toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.state-peek {
+  z-index: 30;
+  right: 10px;
+  bottom: 62px;
+  width: min(260px, calc(100vw - 20px));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: rgba(9, 15, 13, 0.9);
+  font-size: 9px;
+}
+
+.state-peek summary {
+  padding: 6px 9px;
+  color: #b8d8cc;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.state-peek pre {
+  max-height: 225px;
+  margin: 0;
+  padding: 8px 9px;
+  overflow: auto;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f6edcf;
+  font: 8px/1.45 "Cascadia Mono", Consolas, monospace;
+  white-space: pre-wrap;
+  user-select: text;
+}
+
+@media (max-width: 840px) {
   .brief {
-    top: 48px;
-    width: min(255px, calc(100vw - 28px));
-    padding: 9px 11px;
+    width: min(260px, calc(100vw - 26px));
+    padding: 9px 10px;
   }
 
   .brief p {
@@ -246,38 +318,79 @@ body {
 
   .metrics {
     top: 46px;
-    right: 10px;
+    right: 9px;
     min-width: 0;
-    padding: 6px 7px;
+    padding: 5px 7px;
   }
 
   .metrics div {
-    gap: 8px;
-    font-size: 9px;
+    gap: 7px;
+    font-size: 8px;
   }
 
   .metrics div:nth-child(3),
-  .metrics div:nth-child(5) {
+  .metrics div:nth-child(5),
+  .metrics div:nth-child(6) {
     display: none;
   }
 
-  .rotate-hint {
-    display: none;
+  .map-actions {
+    top: auto;
+    right: 9px;
+    bottom: 170px;
+    flex-direction: column;
   }
 
-  .switcher output {
-    min-width: 150px;
-    font-size: 10px;
+  .map-actions button {
+    min-height: 34px;
+    padding: 6px 8px;
+    font-size: 9px;
   }
 }
 
 @media (max-width: 430px) {
-  .brief {
-    width: 205px;
+  .prototype-tag {
+    max-width: 170px;
+    font-size: 8px;
   }
 
-  .prototype-tag {
-    max-width: 190px;
+  .brief {
+    top: 42px;
+    left: 8px;
+    width: 196px;
+  }
+
+  .brief strong {
+    font-size: 11px;
+  }
+
+  .brief .chips b {
+    padding: 2px 4px;
+    font-size: 7px;
+  }
+
+  .metrics {
+    display: none;
+  }
+
+  .prototype-switcher output {
+    min-width: 132px;
     font-size: 9px;
+  }
+
+  .joystick-ring {
+    width: 92px;
+    height: 92px;
+  }
+
+  .joystick-thumb {
+    width: 38px;
+    height: 38px;
+  }
+
+  .state-peek {
+    right: 6px;
+    bottom: 58px;
+    width: 205px;
   }
 }

@@ -1,12 +1,12 @@
 {
-  "name": "our-town-town-view-prototype",
+  "name": "our-town-map-layout-prototype",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 127.0.0.1 --port 4174",
+    "dev": "vite --host 127.0.0.1 --port 4177",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1 --port 4174"
+    "preview": "vite preview --host 127.0.0.1 --port 4177"
   },
   "dependencies": {
     "ply2d": "0.1.1"
