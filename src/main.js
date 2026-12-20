@@ -1,4 +1,4 @@
-// PROTOTYPE: Three compact town layouts on one ?variant=A|B|C route.
+// PROTOTYPE: Three avatar identity systems on the selected nature town.
 // Throwaway from day one; no persistence or production assets.
 import { createVolume, packRgba } from "ply2d";
 import { createScene } from "ply2d/scene";
@@ -33,6 +33,36 @@ const BOT_SPECS = [
   { name: "可乐", color: [105, 184, 176] },
   { name: "阿鲤", color: [206, 91, 127] },
 ];
+
+const AVATAR_STYLES = {
+  A: {
+    label: "A · 色块辨识",
+    tag: "A",
+    title: "颜色 + 强轮廓 + 胸前白条",
+    copy: "所有人共用同一种小身体，只靠差异明显的服装主色与高对比轮廓识别；最简单，也最依赖色觉。",
+    chips: ["强暗色描边", "大块主色", "胸前亮条", "零复杂配饰"],
+    traits: ["红橙", "湖蓝", "芥末黄", "葡萄紫", "苔绿", "南瓜橙", "青绿", "莓红"],
+    playerTrait: "暖黄",
+  },
+  B: {
+    label: "B · 头饰辨识",
+    tag: "B",
+    title: "同款衣服，用头顶剪影区分朋友",
+    copy: "身体颜色仍然区分，但真正身份来自草帽、兔耳、花冠、耳机等不同头饰；花海背景里也有较稳定轮廓。",
+    chips: ["独特头饰", "统一身体", "剪影优先", "颜色辅助"],
+    traits: ["草帽", "兔耳", "花冠", "耳机", "鸭舌帽", "蝴蝶结", "渔夫帽", "嫩芽"],
+    playerTrait: "小旗帽",
+  },
+  C: {
+    label: "C · 服装剪影",
+    tag: "C",
+    title: "每个人像一位小镇角色",
+    copy: "用帽子、围裙、背包、工具和服装剪影形成完整身份，最有故事感，也最考验手机尺寸下的辨识。",
+    chips: ["园丁", "渔夫", "画家", "旅人", "茶客", "厨师", "乐手", "采花人"],
+    traits: ["围裙", "背篓", "贝雷帽", "背包", "长衫", "高帽", "耳机", "花篮"],
+    playerTrait: "向导",
+  },
+};
 
 const LAYOUTS = createNatureLayouts();
 
@@ -578,6 +608,43 @@ function createNatureLayouts() {
   };
 }
 
+function buildIdentityRoster(styleKey) {
+  const style = AVATAR_STYLES[styleKey];
+  const entries = [
+    ...BOT_SPECS.map((bot, index) => ({
+      name: bot.name,
+      color: bot.color,
+      trait: style.traits[index],
+    })),
+    {
+      name: "你",
+      color: [246, 210, 99],
+      trait: style.playerTrait,
+    },
+  ];
+  const extraClass = styleKey === "B" ? "is-hat" : styleKey === "C" ? "is-outfit" : "";
+  return `
+    <details class="identity-roster">
+      <summary>身份对照表 · 9 人</summary>
+      <div class="identity-roster-list">
+        ${entries
+          .map(
+            (entry) => `
+              <div class="identity-card ${extraClass}">
+                <span class="identity-dot" style="--avatar-color:rgb(${entry.color.join(",")})"></span>
+                <span>
+                  <b>${entry.name}</b>
+                  <small>${entry.trait}</small>
+                </span>
+              </div>
+            `,
+          )
+          .join("")}
+      </div>
+    </details>
+  `;
+}
+
 function normalizeVariant(value) {
   const key = String(value ?? "A").toUpperCase();
   return order.includes(key) ? key : "A";
@@ -590,7 +657,7 @@ function setVariant(key, updateUrl = true) {
     url.searchParams.set("variant", currentVariant);
     history.replaceState(null, "", url);
   }
-  variantLabel.textContent = LAYOUTS[currentVariant].label;
+  variantLabel.textContent = AVATAR_STYLES[currentVariant].label;
   mountCurrentLayout();
 }
 
@@ -624,8 +691,9 @@ window.addEventListener("resize", () => {
 function mountCurrentLayout() {
   cleanupCurrent?.();
   cleanupCurrent = null;
-  const layout = LAYOUTS[currentVariant];
-  const meta = layout;
+  const layout = LAYOUTS.A;
+  const styleKey = currentVariant;
+  const meta = AVATAR_STYLES[styleKey];
 
   app.innerHTML = `
     <canvas class="map-canvas" aria-label="像素小镇地图原型"></canvas>
@@ -672,8 +740,16 @@ function mountCurrentLayout() {
   const navButton = app.querySelector('[data-action="nav-grid"]');
   const statePre = app.querySelector(".state-peek pre");
 
+  app.querySelector(".prototype-tag").textContent = `PROTOTYPE · 化身 ${styleKey}`;
+  app.querySelector(".brief").insertAdjacentHTML(
+    "afterend",
+    buildIdentityRoster(styleKey),
+  );
+  canvas.setAttribute("aria-label", "化身身份表达原型");
+
   const runtime = createMapRuntime(canvas, layout, {
     miniMapCanvas: app.querySelector(".mini-map"),
+    avatarStyle: styleKey,
     onInvalidTarget: () => showToast("那里走不过去，已寻找最近的可达位置"),
   });
   const keyboard = createKeyboard();
@@ -881,7 +957,7 @@ function createMapRuntime(canvas, layout, callbacks) {
   };
   const cam = { x: player.x, y: player.y };
   const bots = createBots(layout, grid);
-  const volumes = createMapVolumes();
+  const volumes = createMapVolumes(callbacks.avatarStyle);
   let scene = null;
   let offscreen = null;
   let offscreenContext = null;
@@ -1178,6 +1254,7 @@ function createMapRuntime(canvas, layout, callbacks) {
         player,
         bots,
         volumes,
+        callbacks.avatarStyle,
         now,
       );
     }
@@ -1256,6 +1333,7 @@ function createMapRuntime(canvas, layout, callbacks) {
     snapshot() {
       return {
         layout: layout.key,
+        avatarStyle: callbacks.avatarStyle,
         renderer: renderMode,
         logical: {
           width: logicalWidth,
@@ -1406,7 +1484,7 @@ function createMiniMap(canvas, layout) {
   };
 }
 
-function createMapVolumes() {
+function createMapVolumes(avatarStyle = "A") {
   const houses = HOUSE_COLORS.map((colors, index) =>
     createHouseVolume(colors.wall, colors.roof, index),
   );
@@ -1416,12 +1494,14 @@ function createMapVolumes() {
     createTreeVolume(2),
     createTreeVolume(3),
   ];
-  const avatars = BOT_SPECS.map((spec) => createAvatarVolume(spec.color));
+  const avatars = BOT_SPECS.map((spec, index) =>
+    createAvatarVolume(spec.color, avatarStyle, index, false),
+  );
   return {
     houses,
     trees,
     avatars,
-    player: createAvatarVolume([246, 210, 99]),
+    player: createAvatarVolume([246, 210, 99], avatarStyle, 8, true),
     landmarks: {
       fountain: createFountainVolume(),
       clock: createClockVolume(),
@@ -1485,23 +1565,141 @@ function createTreeVolume(kind) {
   return builder.build({ normals: true, name: `map-tree-${kind}` });
 }
 
-function createAvatarVolume(color) {
-  const w = 8;
-  const l = 8;
-  const h = 14;
+function createAvatarVolume(color, style = "A", index = 0, isPlayer = false) {
+  const w = 12;
+  const l = 12;
+  const h = 24;
+  const cx = 6;
+  const cy = 6;
   const builder = createVolume(w, l, h, {
-    name: "map-avatar",
+    name: `map-avatar-${style}-${index}`,
     pivot: [w / 2, l / 2, 0],
   });
+
+  // Shared compact base body, expanded only where a silhouette needs room.
   builder
-    .fillBox(2, 2, 0, 2, 3, 2, [54, 52, 50])
-    .fillBox(5, 4, 0, 5, 5, 2, [54, 52, 50])
-    .fillBox(2, 2, 2, 5, 5, 8, color)
-    .fillBox(2, 3, 8, 5, 5, 12, [231, 191, 149])
-    .fillBox(2, 2, 11, 5, 5, 13, [63, 47, 42])
-    .fillBox(3, 6, 10, 3, 6, 10, [42, 44, 45])
-    .fillBox(5, 6, 10, 5, 6, 10, [42, 44, 45]);
-  return builder.build({ normals: true, name: "map-avatar" });
+    .fillBox(cx - 3, cy - 2, 0, cx - 3, cy - 1, 2, [54, 52, 50])
+    .fillBox(cx + 2, cy - 1, 0, cx + 2, cy, 2, [54, 52, 50])
+    .fillBox(cx - 2, cy - 2, 2, cx + 2, cy + 2, 8, color)
+    .fillBox(cx - 4, cy - 1, 3, cx - 3, cy + 1, 7, [78, 72, 64])
+    .fillBox(cx + 3, cy - 1, 3, cx + 4, cy + 1, 7, [78, 72, 64])
+    .fillBox(cx - 2, cy - 2, 8, cx + 2, cy + 2, 12, [231, 191, 149])
+    .fillBox(cx - 2, cy - 2, 11, cx + 2, cy + 2, 13, [63, 47, 42])
+    .fillBox(cx - 1, cy + 2, 10, cx - 1, cy + 2, 10, [42, 44, 45])
+    .fillBox(cx + 1, cy + 2, 10, cx + 1, cy + 2, 10, [42, 44, 45]);
+
+  const hat = (kind, brimColor = [236, 204, 104]) => {
+    if (kind === 0) {
+      builder
+        .fillBox(cx - 4, cy - 4, 13, cx + 4, cy + 4, 13, brimColor)
+        .fillBox(cx - 2, cy - 2, 14, cx + 2, cy + 2, 16, brimColor)
+        .fillBox(cx - 2, cy + 2, 14, cx + 2, cy + 2, 14, [157, 101, 61]);
+    } else if (kind === 1) {
+      builder
+        .fillBox(cx - 2, cy - 1, 13, cx - 1, cy, 18, [247, 235, 231])
+        .fillBox(cx + 1, cy - 1, 13, cx + 2, cy, 18, [247, 235, 231])
+        .fillBox(cx - 2, cy, 14, cx - 2, cy, 17, [238, 152, 177])
+        .fillBox(cx + 2, cy, 14, cx + 2, cy, 17, [238, 152, 177]);
+    } else if (kind === 2) {
+      builder
+        .fillBox(cx - 2, cy - 1, 14, cx + 2, cy + 1, 16, [242, 154, 176])
+        .fillBox(cx, cy, 15, cx, cy, 15, [247, 212, 93])
+        .fillBox(cx - 3, cy, 15, cx - 3, cy + 1, 16, [242, 154, 176])
+        .fillBox(cx + 3, cy, 15, cx + 3, cy + 1, 16, [242, 154, 176]);
+    } else if (kind === 3) {
+      builder
+        .fillBox(cx - 4, cy - 1, 9, cx - 4, cy, 12, [53, 69, 79])
+        .fillBox(cx + 4, cy - 1, 9, cx + 4, cy, 12, [53, 69, 79])
+        .fillBox(cx - 3, cy - 1, 13, cx + 3, cy, 13, [53, 69, 79])
+        .fillBox(cx - 2, cy - 2, 14, cx + 2, cy + 1, 14, [83, 127, 152]);
+    } else if (kind === 4) {
+      builder
+        .fillBox(cx - 3, cy - 2, 13, cx + 3, cy + 1, 14, [67, 114, 151])
+        .fillBox(cx - 2, cy + 2, 13, cx + 2, cy + 3, 13, [50, 91, 128]);
+    } else if (kind === 5) {
+      builder
+        .fillBox(cx - 3, cy - 1, 14, cx - 1, cy, 15, [232, 128, 167])
+        .fillBox(cx + 1, cy - 1, 14, cx + 3, cy, 15, [232, 128, 167])
+        .fillBox(cx, cy - 1, 14, cx, cy, 15, [250, 218, 134]);
+    } else if (kind === 6) {
+      builder
+        .fillBox(cx - 4, cy - 4, 13, cx + 4, cy + 4, 13, [93, 161, 165])
+        .fillBox(cx - 2, cy - 2, 14, cx + 2, cy + 2, 16, [68, 132, 144])
+        .fillBox(cx - 3, cy - 3, 17, cx + 3, cy + 3, 17, [102, 173, 170]);
+    } else if (kind === 7) {
+      builder
+        .fillBox(cx, cy, 13, cx, cy, 16, [69, 133, 76])
+        .fillBox(cx - 2, cy, 15, cx - 1, cy + 1, 17, [112, 174, 100])
+        .fillBox(cx + 1, cy, 15, cx + 2, cy + 1, 17, [112, 174, 100]);
+    } else {
+      builder
+        .fillBox(cx - 3, cy - 2, 13, cx + 3, cy + 1, 14, [226, 190, 85])
+        .fillBox(cx - 2, cy + 2, 13, cx + 2, cy + 3, 13, [177, 137, 55])
+        .fillBox(cx + 4, cy, 10, cx + 4, cy, 19, [119, 78, 53])
+        .fillBox(cx + 4, cy, 17, cx + 5, cy + 1, 19, [245, 216, 100]);
+    }
+  };
+
+  if (style === "A") {
+    builder.fillBox(cx - 1, cy + 2, 5, cx + 1, cy + 2, 6, [247, 238, 210]);
+  } else if (style === "B") {
+    hat(index);
+  } else {
+    if (index === 0) {
+      builder
+        .fillBox(cx - 2, cy + 2, 3, cx + 2, cy + 2, 7, [94, 139, 78])
+        .fillBox(cx + 3, cy - 1, 2, cx + 5, cy + 1, 5, [84, 143, 154]);
+      hat(0);
+    } else if (index === 1) {
+      builder
+        .fillBox(cx - 2, cy + 2, 3, cx + 2, cy + 2, 7, [61, 119, 137])
+        .fillBox(cx + 4, cy + 1, 5, cx + 4, cy + 1, 20, [112, 78, 54])
+        .fillBox(cx + 4, cy + 1, 20, cx + 5, cy + 2, 21, [224, 217, 183]);
+      hat(6);
+    } else if (index === 2) {
+      builder
+        .fillBox(cx - 2, cy + 2, 3, cx + 2, cy + 2, 8, [235, 220, 188])
+        .fillBox(cx + 5, cy, 4, cx + 3, cy + 2, 6, [205, 151, 81]);
+      hat(4);
+    } else if (index === 3) {
+      builder
+        .fillBox(cx - 3, cy - 4, 3, cx + 3, cy - 3, 9, [131, 88, 59])
+        .fillBox(cx + 4, cy + 1, 0, cx + 4, cy + 1, 13, [116, 82, 55]);
+      hat(4);
+    } else if (index === 4) {
+      builder
+        .fillBox(cx - 3, cy - 2, 12, cx + 3, cy + 2, 13, [81, 59, 82])
+        .fillBox(cx - 2, cy - 2, 2, cx + 2, cy + 2, 8, [122, 82, 126]);
+      hat(5);
+    } else if (index === 5) {
+      builder
+        .fillBox(cx - 2, cy + 2, 3, cx + 2, cy + 2, 8, [240, 234, 215])
+        .fillBox(cx - 3, cy - 2, 14, cx + 3, cy + 1, 18, [244, 240, 226])
+        .fillBox(cx - 2, cy - 2, 13, cx + 2, cy + 1, 13, [224, 219, 203]);
+    } else if (index === 6) {
+      builder
+        .fillBox(cx - 2, cy + 2, 3, cx + 2, cy + 2, 7, [82, 79, 101])
+        .fillBox(cx - 5, cy + 1, 4, cx - 3, cy + 2, 8, [181, 113, 63])
+        .fillBox(cx - 4, cy + 1, 8, cx - 4, cy + 1, 15, [116, 78, 52]);
+      hat(3);
+    } else if (index === 7) {
+      builder
+        .fillBox(cx - 2, cy + 2, 3, cx + 2, cy + 2, 7, [218, 150, 166])
+        .fillBox(cx + 4, cy + 1, 2, cx + 5, cy + 2, 6, [156, 109, 68])
+        .fillBox(cx + 4, cy + 1, 6, cx + 5, cy + 2, 7, [235, 195, 92]);
+      hat(2);
+    } else {
+      builder
+        .fillBox(cx - 3, cy - 4, 3, cx + 3, cy - 3, 9, [131, 88, 59])
+        .fillBox(cx - 2, cy + 2, 8, cx + 2, cy + 2, 9, [245, 222, 122]);
+      hat(8);
+    }
+  }
+
+  return builder.build({
+    normals: true,
+    name: `map-avatar-${style}-${index}-${isPlayer ? "player" : "bot"}`,
+  });
 }
 
 function createFountainVolume() {
@@ -2094,6 +2292,7 @@ function paintFallbackScene(
   player,
   bots,
   volumes,
+  avatarStyle = "A",
   time = 0,
 ) {
   const width = imageData.width;
@@ -2138,8 +2337,26 @@ function paintFallbackScene(
     if (item.kind === "house") drawFallbackHouse(offscreenContext, projected, item.value, item.index);
     if (item.kind === "tree") drawFallbackTree(offscreenContext, projected, item.value);
     if (item.kind === "landmark") drawFallbackLandmark(offscreenContext, projected, item.value);
-    if (item.kind === "bot") drawFallbackAvatar(offscreenContext, projected, item.value.color, false);
-    if (item.kind === "player") drawFallbackAvatar(offscreenContext, projected, [246, 210, 99], true);
+    if (item.kind === "bot") {
+      drawFallbackAvatar(
+        offscreenContext,
+        projected,
+        item.value.color,
+        false,
+        avatarStyle,
+        item.index,
+      );
+    }
+    if (item.kind === "player") {
+      drawFallbackAvatar(
+        offscreenContext,
+        projected,
+        [246, 210, 99],
+        true,
+        avatarStyle,
+        8,
+      );
+    }
   }
 }
 
@@ -2303,19 +2520,160 @@ function drawFallbackLandmark(context, point, landmark) {
   }
 }
 
-function drawFallbackAvatar(context, point, color, isPlayer) {
+function drawFallbackAvatar(
+  context,
+  point,
+  color,
+  isPlayer,
+  style = "A",
+  index = 0,
+) {
+  const x = Math.round(point.x);
+  const y = Math.round(point.y);
   context.fillStyle = "rgba(18, 29, 22, 0.3)";
   context.beginPath();
-  context.ellipse(point.x, point.y + 1, 5, 2.5, 0, 0, Math.PI * 2);
+  context.ellipse(x, y + 1, 6, 3, 0, 0, Math.PI * 2);
   context.fill();
   context.fillStyle = isPlayer ? "#fff2aa" : "rgba(20, 27, 24, 0.55)";
-  context.fillRect(Math.round(point.x - 4), Math.round(point.y - 12), 9, 13);
+  context.fillRect(x - 5, y - 13, 11, 15);
   context.fillStyle = `rgb(${color.join(",")})`;
-  context.fillRect(Math.round(point.x - 3), Math.round(point.y - 11), 7, 8);
+  context.fillRect(x - 4, y - 12, 9, 10);
+  context.fillStyle = "#4a4740";
+  context.fillRect(x - 4, y - 3, 3, 4);
+  context.fillRect(x + 2, y - 3, 3, 4);
   context.fillStyle = "#e8b990";
-  context.fillRect(Math.round(point.x - 3), Math.round(point.y - 14), 6, 5);
+  context.fillRect(x - 4, y - 19, 9, 8);
   context.fillStyle = "#3d312e";
-  context.fillRect(Math.round(point.x - 3), Math.round(point.y - 15), 6, 2);
+  context.fillRect(x - 4, y - 21, 9, 3);
+  context.fillStyle = "#26312e";
+  context.fillRect(x - 2, y - 16, 1, 1);
+  context.fillRect(x + 2, y - 16, 1, 1);
+
+  if (style === "A") {
+    context.fillStyle = "#f7eed2";
+    context.fillRect(x - 2, y - 9, 5, 2);
+    return;
+  }
+
+  if (style === "C") {
+    if (index === 0) {
+      context.fillStyle = "#5e8b4e";
+      context.fillRect(x - 2, y - 11, 5, 8);
+      context.fillStyle = "#548f9a";
+      context.fillRect(x + 6, y - 5, 3, 5);
+    } else if (index === 1) {
+      context.fillStyle = "#3d7789";
+      context.fillRect(x - 4, y - 11, 9, 4);
+      context.strokeStyle = "#705036";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(x + 6, y - 1);
+      context.lineTo(x + 7, y - 24);
+      context.stroke();
+    } else if (index === 2) {
+      context.fillStyle = "#ebdcb8";
+      context.fillRect(x - 4, y - 11, 9, 8);
+      context.fillStyle = "#cd9751";
+      context.fillRect(x + 6, y - 6, 3, 4);
+    } else if (index === 3) {
+      context.fillStyle = "#83583b";
+      context.fillRect(x - 8, y - 11, 4, 8);
+      context.strokeStyle = "#745236";
+      context.beginPath();
+      context.moveTo(x + 6, y - 1);
+      context.lineTo(x + 6, y - 17);
+      context.stroke();
+    } else if (index === 4) {
+      context.fillStyle = "#7a527e";
+      context.fillRect(x - 5, y - 12, 11, 11);
+      context.fillStyle = "#e9d8b8";
+      context.fillRect(x - 1, y - 11, 2, 9);
+    } else if (index === 5) {
+      context.fillStyle = "#f3eee0";
+      context.fillRect(x - 2, y - 11, 5, 9);
+    } else if (index === 6) {
+      context.fillStyle = "#525166";
+      context.fillRect(x - 4, y - 11, 9, 4);
+      context.fillStyle = "#b5713f";
+      context.fillRect(x - 9, y - 7, 5, 6);
+      context.fillStyle = "#735137";
+      context.fillRect(x - 6, y - 4, 2, 10);
+    } else if (index === 7) {
+      context.fillStyle = "#da96a6";
+      context.fillRect(x - 2, y - 11, 5, 8);
+      context.fillStyle = "#9c6d44";
+      context.fillRect(x + 6, y - 6, 4, 5);
+    } else {
+      context.fillStyle = "#83583b";
+      context.fillRect(x - 8, y - 11, 4, 9);
+      context.fillStyle = "#f5de7a";
+      context.fillRect(x - 4, y - 11, 9, 2);
+    }
+  }
+  drawFallbackHeadwear(context, x, y, index);
+}
+
+function drawFallbackHeadwear(context, x, y, kind) {
+  if (kind === 0) {
+    context.fillStyle = "#eacc71";
+    context.fillRect(x - 8, y - 22, 17, 3);
+    context.fillRect(x - 4, y - 26, 9, 5);
+    context.fillStyle = "#a2673f";
+    context.fillRect(x - 4, y - 23, 9, 2);
+  } else if (kind === 1) {
+    context.fillStyle = "#f7ebe7";
+    context.fillRect(x - 4, y - 29, 3, 8);
+    context.fillRect(x + 2, y - 29, 3, 8);
+    context.fillStyle = "#ee98b1";
+    context.fillRect(x - 3, y - 28, 1, 6);
+    context.fillRect(x + 3, y - 28, 1, 6);
+  } else if (kind === 2) {
+    context.fillStyle = "#f29ab0";
+    context.fillRect(x - 3, y - 25, 2, 4);
+    context.fillRect(x + 2, y - 25, 2, 4);
+    context.fillRect(x - 1, y - 24, 3, 3);
+    context.fillStyle = "#f4d45d";
+    context.fillRect(x, y - 24, 1, 1);
+  } else if (kind === 3) {
+    context.strokeStyle = "#35454f";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(x, y - 18, 7, Math.PI, 0);
+    context.stroke();
+    context.fillStyle = "#35454f";
+    context.fillRect(x - 8, y - 19, 3, 6);
+    context.fillRect(x + 6, y - 19, 3, 6);
+  } else if (kind === 4 || kind === 8) {
+    context.fillStyle = kind === 8 ? "#e2be55" : "#437297";
+    context.fillRect(x - 5, y - 25, 11, 4);
+    context.fillRect(x - 3, y - 27, 7, 3);
+    context.fillRect(x - 5, y - 21, 11, 2);
+    if (kind === 8) {
+      context.fillStyle = "#775038";
+      context.fillRect(x + 7, y - 30, 1, 12);
+      context.fillStyle = "#f5d864";
+      context.fillRect(x + 8, y - 30, 5, 3);
+    }
+  } else if (kind === 5) {
+    context.fillStyle = "#e880a7";
+    context.fillRect(x - 6, y - 26, 5, 4);
+    context.fillRect(x + 2, y - 26, 5, 4);
+    context.fillStyle = "#f4d985";
+    context.fillRect(x - 1, y - 25, 3, 3);
+  } else if (kind === 6) {
+    context.fillStyle = "#5da1a5";
+    context.fillRect(x - 8, y - 22, 17, 3);
+    context.fillRect(x - 4, y - 27, 9, 5);
+    context.fillRect(x - 3, y - 28, 7, 2);
+    context.fillStyle = "#448491";
+    context.fillRect(x - 4, y - 23, 9, 2);
+  } else if (kind === 7) {
+    context.fillStyle = "#45854c";
+    context.fillRect(x, y - 27, 2, 7);
+    context.fillStyle = "#70ae64";
+    context.fillRect(x - 4, y - 28, 4, 3);
+    context.fillRect(x + 2, y - 28, 4, 3);
+  }
 }
 
 function drawWorldOverlays(
@@ -2382,11 +2740,11 @@ function drawWorldOverlays(
   }
 
   for (const bot of bots) {
-    const point = project(bot.x, bot.y, 13);
+    const point = project(bot.x, bot.y, 23);
     if (bot.bubble) drawSpeechBubble(context, point.x, point.y - 8, bot.bubble);
     drawName(context, point.x, point.y - 1, bot.name, false);
   }
-  const playerPoint = project(player.x, player.y, 13);
+  const playerPoint = project(player.x, player.y, 23);
   drawName(context, playerPoint.x, playerPoint.y - 1, "你", true);
 }
 
@@ -2438,5 +2796,5 @@ if (!initialUrl.searchParams.has("variant")) {
   initialUrl.searchParams.set("variant", currentVariant);
   history.replaceState(null, "", initialUrl);
 }
-variantLabel.textContent = LAYOUTS[currentVariant].label;
+variantLabel.textContent = AVATAR_STYLES[currentVariant].label;
 mountCurrentLayout();

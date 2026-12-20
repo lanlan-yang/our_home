@@ -53,6 +53,7 @@ button:disabled {
 .brief,
 .metrics,
 .map-actions,
+.identity-roster,
 .mini-map,
 .joystick,
 .state-peek {
@@ -119,6 +120,102 @@ button:disabled {
   background: rgba(255, 255, 255, 0.065);
   color: #f7efd4;
   font-size: 8px;
+}
+
+.identity-roster {
+  z-index: 32;
+  top: 196px;
+  left: 13px;
+  width: min(316px, calc(100vw - 26px));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 7px;
+  background: rgba(11, 18, 16, 0.9);
+  box-shadow: 0 9px 24px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(8px);
+}
+
+.identity-roster summary {
+  padding: 7px 10px;
+  color: #bfe1d2;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.identity-roster-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  padding: 0 8px 8px;
+}
+
+.identity-card {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.identity-dot {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 22px;
+}
+
+.identity-dot::before {
+  position: absolute;
+  right: 4px;
+  bottom: 0;
+  left: 4px;
+  height: 11px;
+  border: 1px solid rgba(20, 27, 24, 0.85);
+  border-radius: 2px;
+  background: var(--avatar-color);
+  content: "";
+}
+
+.identity-dot::after {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  width: 8px;
+  height: 7px;
+  border: 1px solid rgba(20, 27, 24, 0.85);
+  border-radius: 2px;
+  background: #e6b991;
+  content: "";
+}
+
+.identity-card.is-hat .identity-dot {
+  box-shadow: 0 -5px 0 -1px #f0d271;
+}
+
+.identity-card.is-outfit .identity-dot {
+  border-bottom: 3px solid #f2e9ca;
+}
+
+.identity-card b {
+  display: block;
+  overflow: hidden;
+  color: #f8f0d7;
+  font-size: 9px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.identity-card small {
+  display: block;
+  overflow: hidden;
+  color: #a9beb4;
+  font-size: 7px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .metrics {
@@ -346,6 +443,16 @@ button:disabled {
   .metrics div:nth-child(5),
   .metrics div:nth-child(6) {
     display: none;
+  }
+
+  .identity-roster {
+    top: 150px;
+    left: 8px;
+    width: 208px;
+  }
+
+  .identity-roster-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .map-actions {
