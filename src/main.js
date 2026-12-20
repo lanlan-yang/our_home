@@ -938,7 +938,7 @@ function createRoomRenderer(canvas, session, options = {}) {
   };
 
   const resizeObserver = new ResizeObserver(resize);
-  resizeObserver.observe(canvas);
+  resizeObserver.observe(canvas.parentElement ?? canvas);
   resize();
 
   const eventToWorld = (event) => {
@@ -1019,7 +1019,11 @@ function createRoomRenderer(canvas, session, options = {}) {
         preview: { x: hit.x, y: hit.y, valid: true },
       };
       pointerId = event.pointerId;
-      canvas.setPointerCapture(pointerId);
+      try {
+        canvas.setPointerCapture(pointerId);
+      } catch {
+        // Synthetic events do not own an active pointer; real pointers capture normally.
+      }
       event.preventDefault();
       return;
     }
