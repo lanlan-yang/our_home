@@ -53,6 +53,7 @@ button:disabled {
 .brief,
 .metrics,
 .map-actions,
+.mini-map,
 .joystick,
 .state-peek {
   position: absolute;
@@ -173,6 +174,19 @@ button:disabled {
   border-color: #f1d474;
   background: rgba(241, 212, 116, 0.2);
   color: #fff0b1;
+}
+
+.mini-map {
+  z-index: 16;
+  top: 92px;
+  right: 13px;
+  width: 176px;
+  height: auto;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 5px;
+  background: rgba(10, 16, 14, 0.86);
+  box-shadow: 0 9px 24px rgba(0, 0, 0, 0.28);
+  image-rendering: pixelated;
 }
 
 .prototype-switcher {
@@ -345,6 +359,13 @@ button:disabled {
     min-height: 34px;
     padding: 6px 8px;
     font-size: 9px;
+  }
+
+  .mini-map {
+    top: auto;
+    right: 9px;
+    bottom: 258px;
+    width: 116px;
   }
 }
 

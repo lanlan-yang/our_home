@@ -34,16 +34,26 @@ const BOT_SPECS = [
   { name: "阿鲤", color: [206, 91, 127] },
 ];
 
-const LAYOUTS = createLayouts();
+const LAYOUTS = createNatureLayouts();
 
 const TERRAIN = [
-  { rgba: [111, 143, 89], packed: packRgba(111, 143, 89) },
-  { rgba: [103, 135, 83], packed: packRgba(103, 135, 83) },
+  { rgba: [111, 145, 89], packed: packRgba(111, 145, 89) },
+  { rgba: [108, 142, 87], packed: packRgba(108, 142, 87) },
   { rgba: [211, 198, 158], packed: packRgba(211, 198, 158) },
   { rgba: [185, 186, 152], packed: packRgba(185, 186, 152) },
   { rgba: [121, 156, 98], packed: packRgba(121, 156, 98) },
   { rgba: [106, 172, 181], packed: packRgba(106, 172, 181) },
   { rgba: [137, 197, 200], packed: packRgba(137, 197, 200) },
+  { rgba: [196, 179, 132], packed: packRgba(196, 179, 132) },
+  { rgba: [112, 155, 101], packed: packRgba(112, 155, 101) },
+  { rgba: [151, 188, 112], packed: packRgba(151, 188, 112) },
+  { rgba: [151, 108, 69], packed: packRgba(151, 108, 69) },
+  { rgba: [237, 202, 83], packed: packRgba(237, 202, 83) },
+  { rgba: [231, 134, 155], packed: packRgba(231, 134, 155) },
+  { rgba: [180, 128, 202], packed: packRgba(180, 128, 202) },
+  { rgba: [241, 231, 205], packed: packRgba(241, 231, 205) },
+  { rgba: [207, 143, 110], packed: packRgba(207, 143, 110) },
+  { rgba: [119, 82, 55], packed: packRgba(119, 82, 55) },
 ];
 
 const app = document.querySelector("#app");
@@ -250,6 +260,324 @@ function createLayouts() {
   };
 }
 
+function createNatureLayouts() {
+  const flower = (x, y, r, palette, seed) => ({
+    kind: "flower",
+    type: "circle",
+    x,
+    y,
+    r,
+    palette,
+    seed,
+  });
+  const rice = (x, y, w, h) => ({
+    kind: "rice",
+    type: "rect",
+    x,
+    y,
+    w,
+    h,
+  });
+  const house = ([x, y, faceX, faceY, variant]) => ({
+    x,
+    y,
+    angle:
+      faceX === undefined
+        ? 0
+        : Math.atan2(-(faceX - x), faceY - y),
+    variant: variant ?? 0,
+  });
+  const tree = (x, y, type = 0) => ({ x, y, type });
+
+  return {
+    A: {
+      key: "A",
+      label: "A · 溪畔花田",
+      title: "溪水斜穿花田，小屋散落两岸",
+      copy: "西岸花海、东岸稻田和树荫小屋，两座木桥把两片生活串在一起。",
+      chips: ["蜿蜒小溪", "双木桥", "西岸花海", "东岸稻田", "风车小屋"],
+      world: { w: 960, h: 640 },
+      spawn: { x: 480, y: 445 },
+      waters: [
+        {
+          type: "polyline",
+          points: [
+            [-30, 145],
+            [200, 145],
+            [300, 260],
+            [480, 310],
+            [640, 465],
+            [990, 480],
+          ],
+          width: 52,
+        },
+      ],
+      bridges: [
+        { x: 200, y: 145, w: 34, h: 74 },
+        { x: 650, y: 465, w: 34, h: 76 },
+      ],
+      shapes: [
+        { kind: "plaza", type: "circle", x: 480, y: 445, r: 42 },
+        rice(610, 185, 145, 90),
+        rice(790, 335, 150, 110),
+        flower(145, 385, 118, [12, 13, 14, 11, 12, 14, 11, 15], 1),
+        flower(820, 225, 72, [11, 14, 12, 11, 15], 2),
+        flower(600, 555, 68, [13, 12, 14, 11, 15], 3),
+        { kind: "road", type: "segment", ax: 200, ay: 285, bx: 200, by: 82, width: 24 },
+        { kind: "road", type: "segment", ax: 200, ay: 285, bx: 480, by: 445, width: 24 },
+        { kind: "road", type: "segment", ax: 650, ay: 390, bx: 650, by: 555, width: 24 },
+        { kind: "road", type: "segment", ax: 480, ay: 445, bx: 650, by: 390, width: 22 },
+        { kind: "road", type: "segment", ax: 650, ay: 555, bx: 900, by: 555, width: 22 },
+        { kind: "road", type: "segment", ax: 200, ay: 82, bx: 520, by: 135, width: 18 },
+        { kind: "road", type: "segment", ax: 520, ay: 135, bx: 880, by: 145, width: 18 },
+        { kind: "road", type: "segment", ax: 200, ay: 285, bx: 105, by: 530, width: 20 },
+      ],
+      houses: [
+        [105, 95, 210, 180, 0],
+        [350, 78, 300, 230, 1],
+        [545, 92, 480, 300, 2],
+        [760, 85, 650, 300, 3],
+        [910, 120, 820, 225, 4],
+        [100, 550, 200, 300, 5],
+        [310, 565, 350, 420, 6],
+        [475, 575, 480, 445, 7],
+        [760, 590, 650, 500, 8],
+        [910, 560, 820, 450, 9],
+      ].map(house),
+      landmarks: [
+        { kind: "windmill", x: 690, y: 235, radius: 13, blocking: true, angle: 0 },
+        { kind: "pavilion", x: 530, y: 492, radius: 12, blocking: true, angle: 0.2 },
+        { kind: "bench", x: 430, y: 408, radius: 6, blocking: true, angle: 0.4 },
+        { kind: "bench", x: 820, y: 455, radius: 6, blocking: true, angle: -0.2 },
+        { kind: "rock", x: 492, y: 487, radius: 7, blocking: true, angle: 0.6 },
+        { kind: "reeds", x: 448, y: 339, radius: 5, blocking: true, angle: 0 },
+        { kind: "reeds", x: 792, y: 444, radius: 5, blocking: true, angle: 1.2 },
+        { kind: "lantern", x: 392, y: 447, radius: 4, blocking: true, angle: 0 },
+        { kind: "lantern", x: 720, y: 402, radius: 4, blocking: true, angle: 0 },
+      ],
+      trees: [
+        tree(48, 58, 0),
+        tree(182, 48, 1),
+        tree(285, 88, 2),
+        tree(438, 48, 0),
+        tree(640, 45, 1),
+        tree(815, 43, 0),
+        tree(952, 70, 2),
+        tree(45, 260, 2),
+        tree(42, 470, 0),
+        tree(40, 610, 1),
+        tree(210, 625, 0),
+        tree(382, 625, 2),
+        tree(608, 635, 0),
+        tree(825, 635, 1),
+        tree(950, 615, 2),
+        tree(520, 205, 1),
+        tree(735, 165, 2),
+        tree(905, 285, 0),
+        tree(260, 380, 0),
+        tree(910, 405, 1),
+        tree(688, 570, 0),
+        tree(285, 330, 2),
+        tree(755, 338, 0),
+      ],
+    },
+    B: {
+      key: "B",
+      label: "B · 稻田林屋",
+      title: "稻田与树林夹着一条溪流",
+      copy: "北岸是成片稻田和藏在树边的房子，南岸是花地与休憩亭；溪流平缓，木桥连接田间生活。",
+      chips: ["三块稻田", "林间小屋", "三座木桥", "南岸花地", "风车与水亭"],
+      world: { w: 1040, h: 700 },
+      spawn: { x: 520, y: 480 },
+      waters: [
+        {
+          type: "polyline",
+          points: [
+            [-30, 320],
+            [170, 320],
+            [310, 380],
+            [520, 350],
+            [700, 400],
+            [1070, 375],
+          ],
+          width: 56,
+        },
+      ],
+      bridges: [
+        { x: 180, y: 320, w: 34, h: 80 },
+        { x: 570, y: 365, w: 34, h: 84 },
+        { x: 880, y: 390, w: 34, h: 80 },
+      ],
+      shapes: [
+        { kind: "plaza", type: "circle", x: 520, y: 480, r: 42 },
+        rice(330, 190, 220, 125),
+        rice(600, 180, 160, 114),
+        rice(845, 205, 160, 125),
+        flower(175, 490, 105, [12, 11, 14, 15, 12, 13], 4),
+        flower(710, 515, 110, [13, 14, 12, 11, 15], 5),
+        { kind: "road", type: "segment", ax: 180, ay: 270, bx: 570, by: 270, width: 22 },
+        { kind: "road", type: "segment", ax: 570, ay: 270, bx: 880, by: 270, width: 22 },
+        { kind: "road", type: "segment", ax: 570, ay: 270, bx: 570, by: 440, width: 24 },
+        { kind: "road", type: "segment", ax: 520, ay: 480, bx: 570, by: 440, width: 22 },
+        { kind: "road", type: "segment", ax: 180, ay: 370, bx: 180, by: 540, width: 22 },
+        { kind: "road", type: "segment", ax: 180, ay: 540, bx: 520, by: 480, width: 20 },
+        { kind: "road", type: "segment", ax: 570, ay: 440, bx: 880, by: 445, width: 20 },
+        { kind: "road", type: "segment", ax: 880, ay: 270, bx: 880, by: 440, width: 22 },
+      ],
+      houses: [
+        [90, 95, 180, 190, 0],
+        [270, 65, 330, 190, 1],
+        [520, 60, 570, 270, 2],
+        [750, 65, 710, 180, 3],
+        [960, 75, 880, 210, 4],
+        [100, 570, 180, 450, 5],
+        [310, 595, 360, 460, 6],
+        [520, 590, 520, 480, 7],
+        [760, 595, 710, 515, 8],
+        [950, 570, 880, 450, 9],
+      ].map(house),
+      landmarks: [
+        { kind: "windmill", x: 610, y: 288, radius: 13, blocking: true, angle: 0 },
+        { kind: "pavilion", x: 445, y: 455, radius: 12, blocking: true, angle: -0.2 },
+        { kind: "bench", x: 390, y: 505, radius: 6, blocking: true, angle: 0.3 },
+        { kind: "bench", x: 790, y: 455, radius: 6, blocking: true, angle: -0.3 },
+        { kind: "reeds", x: 330, y: 390, radius: 5, blocking: true, angle: 0.4 },
+        { kind: "reeds", x: 730, y: 420, radius: 5, blocking: true, angle: 0 },
+        { kind: "rock", x: 950, y: 430, radius: 7, blocking: true, angle: 0.5 },
+        { kind: "lantern", x: 500, y: 440, radius: 4, blocking: true, angle: 0 },
+        { kind: "lantern", x: 650, y: 470, radius: 4, blocking: true, angle: 0 },
+      ],
+      trees: [
+        tree(45, 68, 2),
+        tree(180, 55, 1),
+        tree(390, 52, 0),
+        tree(625, 55, 1),
+        tree(845, 50, 2),
+        tree(1010, 75, 0),
+        tree(45, 200, 0),
+        tree(1015, 235, 1),
+        tree(45, 420, 1),
+        tree(55, 635, 2),
+        tree(220, 640, 0),
+        tree(405, 640, 1),
+        tree(625, 645, 2),
+        tree(850, 642, 0),
+        tree(1010, 620, 2),
+        tree(460, 95, 0),
+        tree(690, 85, 2),
+        tree(885, 95, 1),
+        tree(285, 330, 0),
+        tree(470, 325, 2),
+        tree(770, 295, 0),
+        tree(965, 330, 1),
+        tree(385, 430, 1),
+        tree(850, 535, 2),
+      ],
+    },
+    C: {
+      key: "C",
+      label: "C · 花海溪湾",
+      title: "溪水绕出几个缓弯，小屋藏在花海里",
+      copy: "大片花海占主导，溪湾、两个池塘和三座木桥把零散小屋串起来，更适合慢慢走。",
+      chips: ["四处花海", "三个溪湾", "两座池塘", "三座木桥", "风车与休憩亭"],
+      world: { w: 1000, h: 720 },
+      spawn: { x: 520, y: 430 },
+      waters: [
+        {
+          type: "polyline",
+          points: [
+            [-30, 150],
+            [180, 150],
+            [280, 230],
+            [430, 230],
+            [500, 310],
+            [660, 310],
+            [740, 230],
+            [880, 230],
+            [1030, 150],
+          ],
+          width: 48,
+        },
+        { type: "circle", x: 240, y: 560, r: 40 },
+        { type: "circle", x: 800, y: 570, r: 44 },
+      ],
+      bridges: [
+        { x: 180, y: 150, w: 34, h: 76 },
+        { x: 500, y: 310, w: 34, h: 76 },
+        { x: 810, y: 230, w: 34, h: 76 },
+      ],
+      shapes: [
+        { kind: "plaza", type: "circle", x: 520, y: 560, r: 44 },
+        rice(72, 90, 112, 82),
+        rice(932, 92, 116, 90),
+        flower(180, 500, 135, [13, 12, 14, 11, 15, 13, 12], 6),
+        flower(520, 95, 140, [11, 12, 15, 11, 14, 12], 7),
+        flower(800, 500, 145, [14, 15, 12, 13, 11], 8),
+        flower(520, 612, 74, [11, 14, 12, 15], 9),
+        { kind: "road", type: "segment", ax: 180, ay: 105, bx: 340, by: 110, width: 20 },
+        { kind: "road", type: "segment", ax: 340, ay: 110, bx: 520, by: 88, width: 20 },
+        { kind: "road", type: "segment", ax: 520, ay: 88, bx: 700, by: 115, width: 20 },
+        { kind: "road", type: "segment", ax: 700, ay: 115, bx: 810, by: 185, width: 20 },
+        { kind: "road", type: "segment", ax: 500, ay: 355, bx: 520, by: 560, width: 24 },
+        { kind: "road", type: "segment", ax: 520, ay: 560, bx: 240, by: 545, width: 22 },
+        { kind: "road", type: "segment", ax: 240, ay: 545, bx: 80, by: 600, width: 20 },
+        { kind: "road", type: "segment", ax: 520, ay: 560, bx: 800, by: 555, width: 22 },
+        { kind: "road", type: "segment", ax: 800, ay: 555, bx: 910, by: 605, width: 20 },
+        { kind: "road", type: "segment", ax: 180, ay: 195, bx: 80, by: 280, width: 20 },
+      ],
+      houses: [
+        [80, 280, 180, 230, 0],
+        [330, 65, 380, 115, 1],
+        [640, 65, 560, 120, 2],
+        [700, 105, 740, 230, 3],
+        [940, 300, 880, 230, 4],
+        [70, 640, 180, 520, 5],
+        [280, 655, 320, 560, 6],
+        [500, 650, 520, 580, 7],
+        [720, 655, 800, 560, 8],
+        [910, 620, 820, 550, 9],
+      ].map(house),
+      landmarks: [
+        { kind: "pavilion", x: 565, y: 610, radius: 12, blocking: true, angle: 0.1 },
+        { kind: "windmill", x: 115, y: 425, radius: 13, blocking: true, angle: 0 },
+        { kind: "bench", x: 430, y: 520, radius: 6, blocking: true, angle: 0.2 },
+        { kind: "bench", x: 610, y: 515, radius: 6, blocking: true, angle: -0.2 },
+        { kind: "bench", x: 885, y: 450, radius: 6, blocking: true, angle: 0.3 },
+        { kind: "reeds", x: 245, y: 520, radius: 5, blocking: true, angle: 0 },
+        { kind: "reeds", x: 765, y: 540, radius: 5, blocking: true, angle: 0.8 },
+        { kind: "rock", x: 475, y: 340, radius: 7, blocking: true, angle: 0.5 },
+        { kind: "rock", x: 860, y: 285, radius: 7, blocking: true, angle: 0 },
+        { kind: "lantern", x: 470, y: 570, radius: 4, blocking: true, angle: 0 },
+        { kind: "lantern", x: 850, y: 520, radius: 4, blocking: true, angle: 0 },
+      ],
+      trees: [
+        tree(42, 52, 2),
+        tree(170, 55, 1),
+        tree(470, 48, 0),
+        tree(585, 45, 1),
+        tree(810, 55, 2),
+        tree(965, 245, 1),
+        tree(42, 390, 0),
+        tree(42, 555, 1),
+        tree(150, 675, 2),
+        tree(390, 690, 0),
+        tree(610, 690, 1),
+        tree(835, 680, 2),
+        tree(960, 570, 0),
+        tree(250, 345, 1),
+        tree(390, 300, 0),
+        tree(610, 210, 2),
+        tree(900, 380, 1),
+        tree(650, 470, 0),
+        tree(350, 480, 2),
+        tree(130, 180, 0),
+        tree(925, 195, 2),
+        tree(735, 360, 1),
+      ],
+    },
+  };
+}
+
 function normalizeVariant(value) {
   const key = String(value ?? "A").toUpperCase();
   return order.includes(key) ? key : "A";
@@ -320,6 +648,7 @@ function mountCurrentLayout() {
       <button type="button" data-action="renderer">切到普通 2D</button>
       <button type="button" data-action="nav-grid">显示导航网格</button>
     </div>
+    <canvas class="mini-map" aria-label="小镇全图小地图"></canvas>
     <div class="joystick">
       <div class="joystick-ring">
         <div class="joystick-thumb"></div>
@@ -344,6 +673,7 @@ function mountCurrentLayout() {
   const statePre = app.querySelector(".state-peek pre");
 
   const runtime = createMapRuntime(canvas, layout, {
+    miniMapCanvas: app.querySelector(".mini-map"),
     onInvalidTarget: () => showToast("那里走不过去，已寻找最近的可达位置"),
   });
   const keyboard = createKeyboard();
@@ -538,6 +868,7 @@ function createMapRuntime(canvas, layout, callbacks) {
 
   const grid = buildNavGrid(layout);
   const navCellCount = grid.walkable.reduce((sum, value) => sum + value, 0);
+  const miniMap = createMiniMap(callbacks.miniMapCanvas, layout);
   const player = {
     x: layout.spawn.x,
     y: layout.spawn.y,
@@ -787,7 +1118,7 @@ function createMapRuntime(canvas, layout, callbacks) {
       for (const tree of layout.trees) {
         scene.add({
           id: `tree-${tree.x}-${tree.y}`,
-          volume: volumes.trees[(tree.x + tree.y) % volumes.trees.length],
+          volume: volumes.trees[tree.type % volumes.trees.length],
           x: tree.x,
           y: tree.y,
           z: 0,
@@ -831,7 +1162,7 @@ function createMapRuntime(canvas, layout, callbacks) {
       });
       const q = scene.render({
         scale: PIXEL_SCALE,
-        onBeforeEntities: (stage) => paintP2dGround(stage, layout, cam),
+        onBeforeEntities: (stage) => paintP2dGround(stage, layout, cam, now),
       });
       offsetX = q.offsetX;
       offsetY = q.offsetY;
@@ -839,7 +1170,16 @@ function createMapRuntime(canvas, layout, callbacks) {
       imageData.data.set(pixels);
       offscreenContext.putImageData(imageData, 0, 0);
     } else {
-      paintFallbackScene(offscreenContext, imageData, layout, cam, player, bots, volumes);
+      paintFallbackScene(
+        offscreenContext,
+        imageData,
+        layout,
+        cam,
+        player,
+        bots,
+        volumes,
+        now,
+      );
     }
 
     context.setTransform(1, 0, 0, 1, 0, 0);
@@ -861,6 +1201,13 @@ function createMapRuntime(canvas, layout, callbacks) {
     const qx = offsetX / PIXEL_SCALE;
     const qy = offsetY / PIXEL_SCALE;
     drawWorldOverlays(context, layout, cam, player, bots, grid, qx, qy, navOverlay);
+    miniMap?.draw(
+      player,
+      bots,
+      cam,
+      logicalWidth,
+      logicalHeight / CAMERA_SQUASH,
+    );
   };
 
   const tick = (now) => {
@@ -988,14 +1335,86 @@ function createBots(layout, grid) {
   });
 }
 
+function createMiniMap(canvas, layout) {
+  if (!canvas) return null;
+  const width = 180;
+  const height = Math.round((width * layout.world.h) / layout.world.w);
+  canvas.width = width;
+  canvas.height = height;
+  canvas.style.aspectRatio = `${layout.world.w} / ${layout.world.h}`;
+  const context = canvas.getContext("2d");
+  const base = context.createImageData(width, height);
+  for (let py = 0; py < height; py += 1) {
+    const worldY = ((py + 0.5) / height) * layout.world.h;
+    for (let px = 0; px < width; px += 1) {
+      const worldX = ((px + 0.5) / width) * layout.world.w;
+      const color = TERRAIN[terrainIndex(layout, worldX, worldY, 0)].rgba;
+      const offset = (py * width + px) * 4;
+      base.data[offset] = color[0];
+      base.data[offset + 1] = color[1];
+      base.data[offset + 2] = color[2];
+      base.data[offset + 3] = 255;
+    }
+  }
+  return {
+    draw(player, bots, camera, viewWidth, viewHeight) {
+      context.putImageData(base, 0, 0);
+      const sx = width / layout.world.w;
+      const sy = height / layout.world.h;
+      for (const house of layout.houses) {
+        const palette = HOUSE_COLORS[house.variant % HOUSE_COLORS.length];
+        context.fillStyle = `rgb(${palette.roof.join(",")})`;
+        context.fillRect(
+          Math.round(house.x * sx - 2),
+          Math.round(house.y * sy - 2),
+          4,
+          3,
+        );
+      }
+      for (const landmark of layout.landmarks) {
+        context.fillStyle =
+          landmark.kind === "windmill" || landmark.kind === "pavilion"
+            ? "#fff0b2"
+            : "#e8dfbd";
+        context.fillRect(
+          Math.round(landmark.x * sx - 1),
+          Math.round(landmark.y * sy - 1),
+          2,
+          2,
+        );
+      }
+      context.fillStyle = "#e98d78";
+      for (const bot of bots) {
+        context.fillRect(Math.round(bot.x * sx), Math.round(bot.y * sy), 2, 2);
+      }
+      context.strokeStyle = "rgba(255,255,255,0.42)";
+      context.lineWidth = 1;
+      context.strokeRect(
+        Math.round((camera.x - viewWidth / 2) * sx) + 0.5,
+        Math.round((camera.y - viewHeight / 2) * sy) + 0.5,
+        Math.max(4, Math.round(viewWidth * sx)),
+        Math.max(4, Math.round(viewHeight * sy)),
+      );
+      context.fillStyle = "#fff4a8";
+      context.fillRect(
+        Math.round(player.x * sx - 2),
+        Math.round(player.y * sy - 2),
+        4,
+        4,
+      );
+    },
+  };
+}
+
 function createMapVolumes() {
   const houses = HOUSE_COLORS.map((colors, index) =>
     createHouseVolume(colors.wall, colors.roof, index),
   );
   const trees = [
-    createTreeVolume([45, 99, 62]),
-    createTreeVolume([54, 111, 67]),
-    createTreeVolume([63, 118, 70]),
+    createTreeVolume(0),
+    createTreeVolume(1),
+    createTreeVolume(2),
+    createTreeVolume(3),
   ];
   const avatars = BOT_SPECS.map((spec) => createAvatarVolume(spec.color));
   return {
@@ -1008,6 +1427,11 @@ function createMapVolumes() {
       clock: createClockVolume(),
       flowerbed: createFlowerbedVolume(),
       bench: createBenchVolume(),
+      windmill: createWindmillVolume(),
+      pavilion: createPavilionVolume(),
+      reeds: createReedsVolume(),
+      rock: createRockVolume(),
+      lantern: createLanternVolume(),
     },
   };
 }
@@ -1031,21 +1455,34 @@ function createHouseVolume(wall, roof, variant) {
   return builder.build({ normals: true, name: `map-house-${variant}` });
 }
 
-function createTreeVolume(canopy) {
+function createTreeVolume(kind) {
   const w = 14;
   const l = 14;
-  const h = 24;
+  const h = kind === 2 ? 27 : 24;
   const builder = createVolume(w, l, h, {
-    name: "map-tree",
+    name: `map-tree-${kind}`,
     pivot: [w / 2, l / 2, 0],
   });
-  builder
-    .fillBox(5, 5, 0, 8, 8, 10, [92, 69, 46])
-    .fillBox(2, 2, 8, 11, 11, 16, canopy)
-    .fillBox(1, 4, 11, 12, 9, 18, canopy)
-    .fillBox(4, 1, 12, 9, 12, 19, canopy)
-    .fillBox(4, 4, 19, 9, 9, 22, [84, 143, 82]);
-  return builder.build({ normals: true, name: "map-tree" });
+  builder.fillBox(5, 5, 0, 8, 8, 10, [92, 69, 46]);
+  if (kind === 2) {
+    builder
+      .fillBox(3, 3, 7, 10, 10, 13, [35, 92, 65])
+      .fillBox(2, 4, 12, 11, 9, 17, [39, 102, 70])
+      .fillBox(4, 2, 12, 9, 11, 18, [39, 102, 70])
+      .fillBox(4, 4, 17, 9, 9, 22, [47, 116, 78])
+      .fillBox(5, 5, 22, 8, 8, 26, [58, 130, 86]);
+  } else {
+    const canopy =
+      kind === 1 ? [221, 137, 166] : kind === 3 ? [209, 166, 74] : [54, 111, 67];
+    const highlight =
+      kind === 1 ? [246, 191, 202] : kind === 3 ? [235, 203, 112] : [84, 143, 82];
+    builder
+      .fillBox(2, 2, 8, 11, 11, 16, canopy)
+      .fillBox(1, 4, 11, 12, 9, 18, canopy)
+      .fillBox(4, 1, 12, 9, 12, 19, canopy)
+      .fillBox(4, 4, 19, 9, 9, 22, highlight);
+  }
+  return builder.build({ normals: true, name: `map-tree-${kind}` });
 }
 
 function createAvatarVolume(color) {
@@ -1139,6 +1576,92 @@ function createBenchVolume() {
   return builder.build({ normals: true, name: "map-bench" });
 }
 
+function createWindmillVolume() {
+  const w = 27;
+  const l = 17;
+  const h = 38;
+  const builder = createVolume(w, l, h, {
+    name: "map-windmill",
+    pivot: [w / 2, l / 2, 0],
+  });
+  builder
+    .fillBox(8, 5, 0, 18, 12, 8, [160, 153, 135])
+    .fillBox(7, 5, 8, 19, 12, 24, [224, 207, 168])
+    .fillBox(6, 4, 23, 20, 13, 27, [143, 79, 62])
+    .fillBox(2, 8, 19, 24, 9, 21, [113, 79, 54])
+    .fillBox(12, 2, 11, 14, 15, 35, [113, 79, 54])
+    .fillBox(9, 8, 27, 17, 9, 29, [239, 218, 151])
+    .fillBox(10, 9, 30, 16, 9, 31, [116, 89, 65]);
+  return builder.build({ normals: true, name: "map-windmill" });
+}
+
+function createPavilionVolume() {
+  const w = 25;
+  const l = 20;
+  const h = 27;
+  const builder = createVolume(w, l, h, {
+    name: "map-pavilion",
+    pivot: [w / 2, l / 2, 0],
+  });
+  builder
+    .fillBox(2, 2, 0, 22, 17, 2, [170, 122, 81])
+    .fillBox(3, 3, 2, 5, 16, 16, [118, 78, 54])
+    .fillBox(19, 3, 2, 21, 16, 16, [118, 78, 54])
+    .fillBox(1, 2, 16, 23, 17, 19, [126, 72, 61])
+    .fillBox(4, 4, 19, 20, 15, 22, [144, 82, 65])
+    .fillBox(8, 7, 22, 16, 12, 25, [156, 91, 70])
+    .fillBox(11, 9, 25, 13, 10, 26, [195, 124, 80]);
+  return builder.build({ normals: true, name: "map-pavilion" });
+}
+
+function createReedsVolume() {
+  const w = 11;
+  const l = 11;
+  const h = 17;
+  const builder = createVolume(w, l, h, {
+    name: "map-reeds",
+    pivot: [w / 2, l / 2, 0],
+  });
+  builder
+    .fillBox(2, 3, 0, 2, 3, 14, [74, 119, 67])
+    .fillBox(4, 5, 0, 4, 5, 16, [89, 136, 73])
+    .fillBox(7, 2, 0, 7, 2, 13, [78, 124, 69])
+    .fillBox(8, 7, 0, 8, 7, 15, [97, 143, 76])
+    .fillBox(4, 5, 14, 4, 5, 16, [157, 111, 73])
+    .fillBox(8, 7, 13, 8, 7, 15, [173, 124, 82]);
+  return builder.build({ normals: true, name: "map-reeds" });
+}
+
+function createRockVolume() {
+  const w = 12;
+  const l = 9;
+  const h = 8;
+  const builder = createVolume(w, l, h, {
+    name: "map-rock",
+    pivot: [w / 2, l / 2, 0],
+  });
+  builder
+    .fillBox(2, 2, 0, 9, 6, 4, [131, 137, 128])
+    .fillBox(3, 1, 4, 8, 7, 6, [156, 162, 149])
+    .fillBox(5, 2, 6, 7, 5, 7, [181, 184, 168]);
+  return builder.build({ normals: true, name: "map-rock" });
+}
+
+function createLanternVolume() {
+  const w = 7;
+  const l = 7;
+  const h = 17;
+  const builder = createVolume(w, l, h, {
+    name: "map-lantern",
+    pivot: [w / 2, l / 2, 0],
+  });
+  builder
+    .fillBox(3, 3, 0, 3, 3, 12, [89, 78, 63])
+    .fillBox(2, 2, 11, 4, 4, 15, [238, 203, 106])
+    .fillBox(3, 3, 15, 3, 3, 16, [255, 231, 156]);
+  return builder.build({ normals: true, name: "map-lantern" });
+}
+
 function buildNavGrid(layout) {
   const cols = Math.floor(layout.world.w / NAV_CELL);
   const rows = Math.floor(layout.world.h / NAV_CELL);
@@ -1176,15 +1699,31 @@ function isBlocked(layout, x, y, radius = 0) {
   for (const tree of layout.trees) {
     if (Math.hypot(x - tree.x, y - tree.y) < 9 + radius) return true;
   }
-  for (const pond of layout.ponds) {
-    if (Math.hypot(x - pond.x, y - pond.y) < pond.r + radius) return true;
-  }
   for (const landmark of layout.landmarks) {
     if (
       landmark.blocking &&
       Math.hypot(x - landmark.x, y - landmark.y) < landmark.radius + radius
     ) {
       return true;
+    }
+  }
+  if (!isBridgeAt(layout, x, y) && isWaterAt(layout, x, y, radius)) {
+    return true;
+  }
+  const terrain = terrainIndex(layout, x, y, 0);
+  if (terrain === 8 || terrain === 9) {
+    return true;
+  }
+  if (terrain !== 2 && terrain !== 3 && terrain !== 10) {
+    for (const shape of layout.shapes) {
+      if (
+        shape.kind === "rice" &&
+        shape.type === "rect" &&
+        Math.abs(x - shape.x) <= shape.w / 2 + radius &&
+        Math.abs(y - shape.y) <= shape.h / 2 + radius
+      ) {
+        return true;
+      }
     }
   }
   return false;
@@ -1395,24 +1934,114 @@ class MinHeap {
   }
 }
 
-function terrainIndex(layout, x, y) {
-  for (const pond of layout.ponds) {
-    if (Math.hypot(x - pond.x, y - pond.y) <= pond.r) {
-      const hash = Math.abs(Math.sin(x * 0.091 + y * 0.173));
-      return hash > 0.82 ? 6 : 5;
-    }
+function terrainIndex(layout, x, y, time = 0) {
+  if (isBridgeAt(layout, x, y)) {
+    return Math.floor((x + y) / 5) % 3 === 0 ? 16 : 10;
   }
-  let result = (Math.floor(x / 32) + Math.floor(y / 32)) % 2 === 0 ? 0 : 1;
+  if (isWaterAt(layout, x, y)) {
+    const wave =
+      Math.sin(x * 0.11 + y * 0.07 + time * 0.002) +
+      Math.sin(x * 0.045 - y * 0.13 + time * 0.0013);
+    return wave > 0.78 ? 6 : 5;
+  }
+  let result = (Math.floor(x / 64) + Math.floor(y / 64)) % 2 === 0 ? 0 : 1;
   let bestPriority = 0;
   for (const shape of layout.shapes) {
     if (!shapeContains(shape, x, y)) continue;
-    const priority = shape.kind === "plaza" ? 3 : shape.kind === "road" ? 2 : 1;
+    let priority = 0;
+    let candidate = result;
+    if (shape.kind === "plaza") {
+      priority = 6;
+      candidate = 3;
+    } else if (shape.kind === "road") {
+      priority = 5;
+      candidate = 2;
+    } else if (shape.kind === "rice") {
+      priority = 4;
+      candidate = Math.floor((y + shape.x * 0.013) / 6) % 2 === 0 ? 8 : 9;
+    } else if (shape.kind === "flower") {
+      priority = 3;
+      const cellX = Math.floor((x + shape.seed * 11) / 3);
+      const cellY = Math.floor((y + shape.seed * 7) / 3);
+      const hash = fract(
+        Math.sin(cellX * 12.9898 + cellY * 78.233 + shape.seed * 4.1) * 43758.5453,
+      );
+      candidate =
+        hash < 0.3
+          ? 4
+          : shape.palette[Math.floor(hash * shape.palette.length) % shape.palette.length];
+    } else if (shape.kind === "garden") {
+      priority = 2;
+      candidate = 4;
+    }
     if (priority > bestPriority) {
       bestPriority = priority;
-      result = shape.kind === "plaza" ? 3 : shape.kind === "road" ? 2 : 4;
+      result = candidate;
     }
   }
+  if (bestPriority < 5) {
+    const bankDistance = distanceToWater(layout, x, y);
+    if (bankDistance > 0 && bankDistance <= 7) return 7;
+  }
   return result;
+}
+
+function isBridgeAt(layout, x, y) {
+  for (const bridge of layout.bridges ?? []) {
+    if (
+      Math.abs(x - bridge.x) <= bridge.w / 2 &&
+      Math.abs(y - bridge.y) <= bridge.h / 2
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function isWaterAt(layout, x, y, radius = 0) {
+  for (const water of layout.waters ?? []) {
+    if (water.type === "circle") {
+      if (Math.hypot(x - water.x, y - water.y) <= water.r + radius) return true;
+    } else if (water.type === "polyline") {
+      for (let index = 1; index < water.points.length; index += 1) {
+        const [ax, ay] = water.points[index - 1];
+        const [bx, by] = water.points[index];
+        if (distanceToSegment(x, y, ax, ay, bx, by) <= water.width / 2 + radius) {
+          return true;
+        }
+      }
+    }
+  }
+  for (const pond of layout.ponds ?? []) {
+    if (Math.hypot(x - pond.x, y - pond.y) <= pond.r + radius) return true;
+  }
+  return false;
+}
+
+function distanceToWater(layout, x, y) {
+  let minimum = Infinity;
+  for (const water of layout.waters ?? []) {
+    if (water.type === "circle") {
+      minimum = Math.min(minimum, Math.hypot(x - water.x, y - water.y) - water.r);
+    } else if (water.type === "polyline") {
+      for (let index = 1; index < water.points.length; index += 1) {
+        const [ax, ay] = water.points[index - 1];
+        const [bx, by] = water.points[index];
+        minimum = Math.min(
+          minimum,
+          distanceToSegment(x, y, ax, ay, bx, by) - water.width / 2,
+        );
+      }
+    }
+  }
+  for (const pond of layout.ponds ?? []) {
+    minimum = Math.min(minimum, Math.hypot(x - pond.x, y - pond.y) - pond.r);
+  }
+  return minimum;
+}
+
+function fract(value) {
+  return value - Math.floor(value);
 }
 
 function shapeContains(shape, x, y) {
@@ -1444,7 +2073,7 @@ function distanceToSegment(px, py, ax, ay, bx, by) {
   return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
 }
 
-function paintP2dGround(stage, layout, camera) {
+function paintP2dGround(stage, layout, camera, time = 0) {
   const aw = stage.aw;
   const ah = stage.ah;
   for (let sy = 0; sy < ah; sy += 1) {
@@ -1452,7 +2081,7 @@ function paintP2dGround(stage, layout, camera) {
     const row = sy * aw;
     for (let sx = 0; sx < aw; sx += 1) {
       const worldX = sx - aw / 2 + camera.x;
-      stage.buf32[row + sx] = TERRAIN[terrainIndex(layout, worldX, worldY)].packed;
+      stage.buf32[row + sx] = TERRAIN[terrainIndex(layout, worldX, worldY, time)].packed;
     }
   }
 }
@@ -1465,6 +2094,7 @@ function paintFallbackScene(
   player,
   bots,
   volumes,
+  time = 0,
 ) {
   const width = imageData.width;
   const height = imageData.height;
@@ -1473,7 +2103,7 @@ function paintFallbackScene(
     const worldY = (sy - height / 2) / CAMERA_SQUASH + camera.y;
     for (let sx = 0; sx < width; sx += 1) {
       const worldX = sx - width / 2 + camera.x;
-      const color = TERRAIN[terrainIndex(layout, worldX, worldY)].rgba;
+      const color = TERRAIN[terrainIndex(layout, worldX, worldY, time)].rgba;
       const offset = (sy * width + sx) * 4;
       data[offset] = color[0];
       data[offset + 1] = color[1];
@@ -1506,7 +2136,7 @@ function paintFallbackScene(
       continue;
     }
     if (item.kind === "house") drawFallbackHouse(offscreenContext, projected, item.value, item.index);
-    if (item.kind === "tree") drawFallbackTree(offscreenContext, projected, item.index);
+    if (item.kind === "tree") drawFallbackTree(offscreenContext, projected, item.value);
     if (item.kind === "landmark") drawFallbackLandmark(offscreenContext, projected, item.value);
     if (item.kind === "bot") drawFallbackAvatar(offscreenContext, projected, item.value.color, false);
     if (item.kind === "player") drawFallbackAvatar(offscreenContext, projected, [246, 210, 99], true);
@@ -1534,21 +2164,44 @@ function drawFallbackHouse(context, point, house, index) {
   context.fillRect(Math.round(point.x + 8), Math.round(point.y - 10), 4, 4);
 }
 
-function drawFallbackTree(context, point, index) {
+function drawFallbackTree(context, point, tree) {
   context.fillStyle = "rgba(18, 28, 22, 0.26)";
   context.beginPath();
   context.ellipse(point.x + 2, point.y + 1, 8, 4, 0, 0, Math.PI * 2);
   context.fill();
   context.fillStyle = "#624a34";
   context.fillRect(Math.round(point.x - 1), Math.round(point.y - 9), 3, 9);
-  context.fillStyle = index % 2 === 0 ? "#2f6842" : "#3d7649";
-  context.beginPath();
-  context.arc(point.x, point.y - 13, 7, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = "rgba(190, 219, 130, 0.35)";
-  context.beginPath();
-  context.arc(point.x - 2, point.y - 15, 2.4, 0, Math.PI * 2);
-  context.fill();
+  if (tree.type === 2) {
+    context.fillStyle = "#285d42";
+    context.beginPath();
+    context.moveTo(point.x, point.y - 24);
+    context.lineTo(point.x + 8, point.y - 8);
+    context.lineTo(point.x - 8, point.y - 8);
+    context.closePath();
+    context.fill();
+    context.fillStyle = "#377a55";
+    context.beginPath();
+    context.moveTo(point.x, point.y - 20);
+    context.lineTo(point.x + 6, point.y - 11);
+    context.lineTo(point.x - 6, point.y - 11);
+    context.closePath();
+    context.fill();
+  } else {
+    context.fillStyle =
+      tree.type === 1 ? "#dd89a6" : tree.type === 3 ? "#d1a64a" : "#3d7649";
+    context.beginPath();
+    context.arc(point.x, point.y - 13, 7, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle =
+      tree.type === 1
+        ? "rgba(255, 205, 215, 0.42)"
+        : tree.type === 3
+          ? "rgba(248, 222, 137, 0.38)"
+          : "rgba(190, 219, 130, 0.35)";
+    context.beginPath();
+    context.arc(point.x - 2, point.y - 15, 2.4, 0, Math.PI * 2);
+    context.fill();
+  }
 }
 
 function drawFallbackLandmark(context, point, landmark) {
@@ -1591,6 +2244,62 @@ function drawFallbackLandmark(context, point, landmark) {
     context.fillStyle = "#6c665b";
     context.fillRect(Math.round(point.x - 7), Math.round(point.y - 2), 2, 4);
     context.fillRect(Math.round(point.x + 5), Math.round(point.y - 2), 2, 4);
+  } else if (landmark.kind === "windmill") {
+    context.fillStyle = "#e0cfaa";
+    context.fillRect(Math.round(point.x - 5), Math.round(point.y - 24), 10, 24);
+    context.fillStyle = "#8f4f3e";
+    context.beginPath();
+    context.moveTo(point.x - 7, point.y - 24);
+    context.lineTo(point.x, point.y - 31);
+    context.lineTo(point.x + 7, point.y - 24);
+    context.closePath();
+    context.fill();
+    context.strokeStyle = "#72543a";
+    context.lineWidth = 2;
+    context.beginPath();
+    context.moveTo(point.x - 11, point.y - 17);
+    context.lineTo(point.x + 11, point.y - 17);
+    context.moveTo(point.x, point.y - 28);
+    context.lineTo(point.x, point.y - 6);
+    context.stroke();
+  } else if (landmark.kind === "pavilion") {
+    context.fillStyle = "#b47d52";
+    context.fillRect(Math.round(point.x - 12), Math.round(point.y - 4), 24, 5);
+    context.fillStyle = "#755039";
+    context.fillRect(Math.round(point.x - 10), Math.round(point.y - 17), 3, 14);
+    context.fillRect(Math.round(point.x + 7), Math.round(point.y - 17), 3, 14);
+    context.fillStyle = "#825047";
+    context.beginPath();
+    context.moveTo(point.x - 14, point.y - 17);
+    context.lineTo(point.x, point.y - 25);
+    context.lineTo(point.x + 14, point.y - 17);
+    context.closePath();
+    context.fill();
+  } else if (landmark.kind === "reeds") {
+    context.strokeStyle = "#55794f";
+    context.lineWidth = 1.5;
+    for (let index = -2; index <= 2; index += 1) {
+      context.beginPath();
+      context.moveTo(point.x + index * 2, point.y);
+      context.lineTo(point.x + index * 2, point.y - 10 - Math.abs(index));
+      context.stroke();
+    }
+    context.fillStyle = "#a36c47";
+    context.fillRect(Math.round(point.x - 3), Math.round(point.y - 12), 3, 3);
+  } else if (landmark.kind === "rock") {
+    context.fillStyle = "#8c9287";
+    context.beginPath();
+    context.ellipse(point.x, point.y - 2, 7, 5, 0, 0, Math.PI * 2);
+    context.fill();
+    context.fillStyle = "#b0b3a3";
+    context.beginPath();
+    context.ellipse(point.x - 2, point.y - 4, 3, 2, 0, 0, Math.PI * 2);
+    context.fill();
+  } else if (landmark.kind === "lantern") {
+    context.fillStyle = "#655a49";
+    context.fillRect(Math.round(point.x - 1), Math.round(point.y - 12), 2, 12);
+    context.fillStyle = "#efcc6b";
+    context.fillRect(Math.round(point.x - 3), Math.round(point.y - 16), 6, 5);
   }
 }
 
