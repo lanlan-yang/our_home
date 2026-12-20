@@ -1,10 +1,10 @@
-# Town View and Movement Prototype
+# Cabin Decoration and Save Prototype
 
-> **Throwaway prototype.** This branch compares views, cameras, and desktop/mobile controls. It is not production code and saves no state.
+> **Throwaway prototype.** This branch compares three cabin-decoration workflows. It saves only in page memory and reloads the initial room.
 
 ## Question
 
-Which town view, camera, and movement model feels clearest and most comfortable for the same small group on both desktop and mobile?
+How should an ordinary owner select, place, move, rotate, remove, undo, and save furniture inside one cabin, and which parts work on both desktop and mobile without making the phone experience fragile?
 
 ## Run
 
@@ -13,28 +13,28 @@ npm install
 npm run dev
 ```
 
-Open <http://127.0.0.1:4174/?variant=A>. Use the bottom pill or left/right arrow keys to switch variants. To try on a phone connected to the same LAN:
+Open <http://127.0.0.1:4176/?variant=A>. Use the bottom pill or left/right arrow keys to switch variants. To try on a phone connected to the same LAN:
 
 ```powershell
 npm run dev -- --host 0.0.0.0
 ```
 
-Then open `http://<computer-lan-ip>:4174/?variant=B` on the phone.
+Then open `http://<computer-lan-ip>:4176/?variant=A` on the phone.
 
 ## Variants
 
-- **A — Fixed angled diorama:** no camera movement, whole compact town at once, click/touch destination plus WASD.
-- **B — Smooth top-down follow:** zoomed-in scrolling town, camera follows the player, on-screen joystick plus WASD.
-- **C — Ply2D Sprite Stack follow:** low-resolution 2.5D scene with depth sorting, outlines, and shadows, camera follows the player, joystick plus WASD.
+- **A — Room-first:** the room fills the screen. Pick furniture from a bottom drawer and drag it; controls stay beside the room. Hard grid snap and 45° rotation.
+- **B — Workstation:** catalog, room, and inspector sit in three desktop panels. Free placement is the default; a 16-unit grid and 15° rotation are available. Mobile collapses the panels but remains the more advanced workflow.
+- **C — Stamp deck:** pick a large furniture card, tap the room to stamp it, then adjust with one-shot placement and large controls. Mobile-first, hard grid snap and 90° rotation.
 
-All variants use the same compact town layout, ten cabins, a pond, trees, one player, and eight moving friends. The top-right readout exposes FPS, viewport, logical canvas size, entity count, camera mode, and active input family.
+All variants share the same `ply2d` 2.5D room, seven furniture catalog entries, collision checks, an in-memory working copy, an undo stack, one saved layout, and a read-only visitor preview.
 
-## What to judge
+## What to test
 
-1. Can you tell where you are and where you can go within a few seconds?
-2. Does movement feel controllable rather than slippery or cramped?
-3. Can you recognize friends and read their names on a phone without the scene becoming noise?
-4. Which view makes cabins and public space feel most like a place you want to stay in?
-5. Where does Ply2D’s CPU-rendered 2.5D look help, and where does its resolution or cost hurt?
+1. Add furniture, drag it, rotate it, remove it, and undo several times.
+2. Try to place blocking furniture into a wall or another blocking item; the footprint should turn invalid.
+3. Make changes without saving, open **访客视角**, and confirm only the saved layout is visible.
+4. Save, reopen visitor view, and confirm the new layout becomes visible.
+5. Try the most awkward operation on a representative phone viewport: adding, moving, rotating, and removing.
 
-No persistence, collisions beyond the prototype obstacles, networking, accounts, or publishing are implemented.
+No backend, networking, accounts, image assets, persistence, or production code are included.

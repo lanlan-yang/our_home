@@ -1,122 +1,119 @@
-// PROTOTYPE: Three structurally different town views and control models,
+// PROTOTYPE: Three structurally different cabin-decoration workflows,
 // switchable with ?variant=A|B|C. Throwaway from day one; no persistence.
 import { createVolume, packRgba } from "ply2d";
 import { createScene } from "ply2d/scene";
 import "./style.css";
 
+const STAGE_W = 240;
+const STAGE_H = 180;
 const PIXEL_SCALE = 3;
-const LOGICAL_HEIGHT = 280;
-const WORLD = { w: 960, h: 640 };
+const CAMERA = { x: 112, y: 92, squash: 0.72 };
+const BOUNDS = { minX: 24, maxX: 200, minY: 50, maxY: 138 };
 
-const ROADS = [
-  { x: 480, y: 320, w: 76, h: 640 },
-  { x: 480, y: 320, w: 960, h: 66 },
-  { x: 480, y: 106, w: 860, h: 36 },
-  { x: 480, y: 536, w: 860, h: 42 },
-  { x: 106, y: 322, w: 38, h: 530 },
-  { x: 850, y: 322, w: 38, h: 530 },
+const CATALOG = [
+  {
+    key: "rug",
+    name: "编织地毯",
+    category: "地面",
+    color: [176, 83, 72],
+    swatch: "#b05348",
+    radius: 25,
+    blocking: false,
+  },
+  {
+    key: "sofa",
+    name: "双人沙发",
+    category: "座椅",
+    color: [91, 126, 143],
+    swatch: "#5b7e8f",
+    radius: 19,
+    blocking: true,
+  },
+  {
+    key: "table",
+    name: "矮木桌",
+    category: "桌几",
+    color: [151, 104, 68],
+    swatch: "#976844",
+    radius: 15,
+    blocking: true,
+  },
+  {
+    key: "chair",
+    name: "软垫椅",
+    category: "座椅",
+    color: [197, 143, 72],
+    swatch: "#c58f48",
+    radius: 8,
+    blocking: true,
+  },
+  {
+    key: "shelf",
+    name: "矮书架",
+    category: "收纳",
+    color: [124, 93, 65],
+    swatch: "#7c5d41",
+    radius: 14,
+    blocking: true,
+  },
+  {
+    key: "lamp",
+    name: "落地灯",
+    category: "灯光",
+    color: [232, 196, 98],
+    swatch: "#e8c462",
+    radius: 7,
+    blocking: true,
+  },
+  {
+    key: "plant",
+    name: "绿植",
+    category: "绿植",
+    color: [75, 134, 79],
+    swatch: "#4b864f",
+    radius: 9,
+    blocking: true,
+  },
 ];
 
-const POND = { x: 512, y: 414, r: 39 };
+const CATALOG_BY_KEY = new Map(CATALOG.map((item) => [item.key, item]));
+const CATEGORIES = [...new Set(CATALOG.map((item) => item.category))];
 
-const HOUSES = [
-  { x: 132, y: 106, wall: [215, 184, 137], roof: [153, 78, 67] },
-  { x: 304, y: 108, wall: [208, 196, 158], roof: [78, 119, 109] },
-  { x: 654, y: 105, wall: [216, 173, 139], roof: [113, 87, 128] },
-  { x: 826, y: 110, wall: [190, 202, 157], roof: [150, 91, 58] },
-  { x: 136, y: 312, wall: [207, 177, 146], roof: [74, 102, 137] },
-  { x: 824, y: 312, wall: [215, 194, 145], roof: [131, 78, 68] },
-  { x: 174, y: 544, wall: [198, 197, 159], roof: [89, 116, 83] },
-  { x: 354, y: 548, wall: [218, 185, 151], roof: [131, 91, 116] },
-  { x: 616, y: 548, wall: [195, 192, 152], roof: [101, 108, 142] },
-  { x: 802, y: 546, wall: [217, 180, 139], roof: [143, 78, 61] },
-];
-
-const TREES = [
-  [48, 78],
-  [232, 70],
-  [394, 76],
-  [564, 76],
-  [738, 74],
-  [910, 92],
-  [58, 228],
-  [76, 422],
-  [244, 402],
-  [284, 238],
-  [704, 236],
-  [742, 392],
-  [910, 442],
-  [272, 602],
-  [490, 598],
-  [704, 606],
-  [916, 600],
-].map(([x, y]) => ({ x, y }));
-
-const BOT_SPECS = [
-  { name: "小满", color: [240, 121, 92], x: 438, y: 278 },
-  { name: "阿岚", color: [82, 153, 191], x: 520, y: 266 },
-  { name: "木木", color: [221, 173, 75], x: 374, y: 340 },
-  { name: "团子", color: [185, 120, 191], x: 588, y: 330 },
-  { name: "山茶", color: [112, 171, 104], x: 436, y: 362 },
-  { name: "十七", color: [217, 134, 78], x: 692, y: 318 },
-  { name: "可乐", color: [105, 184, 176], x: 248, y: 328 },
-  { name: "阿鲤", color: [206, 91, 127], x: 716, y: 508 },
-];
+const INITIAL_LAYOUT = [
+  { key: "rug", x: 102, y: 109, angle: 0 },
+  { key: "sofa", x: 78, y: 70, angle: 0 },
+  { key: "table", x: 112, y: 99, angle: 0 },
+  { key: "chair", x: 145, y: 104, angle: 90 },
+  { key: "shelf", x: 181, y: 122, angle: 0 },
+  { key: "lamp", x: 184, y: 66, angle: 0 },
+  { key: "plant", x: 42, y: 124, angle: 0 },
+].map((item, index) => ({ ...item, id: `seed-${index + 1}` }));
 
 const VARIANTS = {
   A: {
-    label: "A · 固定斜俯视",
-    kicker: "A · 固定斜俯视",
-    title: "整座小镇像一张桌面模型",
-    copy: "相机不动，一眼看见全貌和所有朋友。用点击/触摸目的地测试“指哪走哪”；键盘仍可用 WASD。",
-    controls: ["WASD / 方向键", "点击或触摸目的地", "固定相机"],
-    camera: "固定全图",
-    input: "键盘 / 点击",
+    label: "A · 房间优先",
+    title: "房间就是编辑器",
+    copy: "底部抽屉选家具，点一下加入房间，再拖动、旋转或移除。固定 20 单位网格与 45° 旋转。",
   },
   B: {
-    label: "B · 跟随俯视",
-    kicker: "B · 跟随俯视",
-    title: "镜头贴着人物，街道持续展开",
-    copy: "更像传统俯视小镇：相机平滑跟随，地图可以更大。左侧摇杆同时支持触摸和鼠标拖动，键盘用 WASD。",
-    controls: ["WASD / 方向键", "屏幕摇杆", "相机跟随"],
-    camera: "平滑跟随",
-    input: "键盘 / 摇杆",
+    label: "B · 工作台",
+    title: "目录、房间、检查器三栏工作台",
+    copy: "从左侧选家具，在房间点位置放置；右侧精确查看坐标、角度和碰撞。默认自由摆放，可开启 16 单位网格。",
   },
   C: {
-    label: "C · Ply2D 2.5D",
-    kicker: "C · Ply2D Sprite Stack",
-    title: "有厚度的小屋与化身，低分辨率像素画面",
-    copy: "直接使用 ply2d 场景、深度排序和轮廓。相机跟随，左侧摇杆或 WASD 移动；这里同时暴露 CPU 渲染和拾取边界。",
-    controls: ["WASD / 方向键", "屏幕摇杆", "ply2d 场景"],
-    camera: "2.5D 跟随",
-    input: "键盘 / 摇杆",
+    label: "C · 家具牌盖章",
+    title: "先挑一张家具牌，再点房间放下",
+    copy: "手机优先的大按钮流程。家具牌 → 点房间盖章 → 直接拖动或用大按钮旋转。固定 20 单位网格与 90° 旋转。",
   },
 };
 
 const app = document.querySelector("#app");
-const canvas = document.querySelector("#scene");
-const ctx = canvas.getContext("2d", { alpha: false });
-const joystickElement = document.querySelector("#joystick");
-const joystickThumb = document.querySelector("#joystick-thumb");
-const joystickRing = joystickElement.querySelector(".joystick-ring");
-
 const variantLabel = document.querySelector("#variant-label");
-const variantKicker = document.querySelector("#variant-kicker");
-const variantTitle = document.querySelector("#variant-title");
-const variantCopy = document.querySelector("#variant-copy");
-const variantControls = document.querySelector("#variant-controls");
-const metricFps = document.querySelector("#metric-fps");
-const metricViewport = document.querySelector("#metric-viewport");
-const metricLogical = document.querySelector("#metric-logical");
-const metricEntities = document.querySelector("#metric-entities");
-const metricCamera = document.querySelector("#metric-camera");
-const metricInput = document.querySelector("#metric-input");
-
+const toastElement = document.querySelector("#toast");
 const order = ["A", "B", "C"];
 let currentVariant = normalizeVariant(new URLSearchParams(location.search).get("variant"));
-let variantCleanup = null;
-let resizeFrame = 0;
-let viewport = { cssW: 1, cssH: 1, w: 140, h: LOGICAL_HEIGHT };
+let cleanupCurrent = null;
+let toastTimer = 0;
 
 function normalizeVariant(value) {
   const key = String(value ?? "A").toUpperCase();
@@ -131,7 +128,7 @@ function setVariant(key, updateUrl = true) {
     history.replaceState(null, "", url);
   }
   variantLabel.textContent = VARIANTS[currentVariant].label;
-  mountCurrentVariant();
+  mountVariant();
 }
 
 function cycleVariant(step) {
@@ -141,12 +138,10 @@ function cycleVariant(step) {
 
 document.querySelector("#prev-variant").addEventListener("click", () => cycleVariant(-1));
 document.querySelector("#next-variant").addEventListener("click", () => cycleVariant(1));
-
 window.addEventListener("keydown", (event) => {
-  const target = event.target;
   if (
-    target instanceof HTMLElement &&
-    target.matches("input, textarea, select, [contenteditable]")
+    event.target instanceof HTMLElement &&
+    event.target.matches("input, textarea, select, [contenteditable]")
   ) {
     return;
   }
@@ -159,966 +154,1115 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-window.addEventListener("resize", () => {
-  cancelAnimationFrame(resizeFrame);
-  resizeFrame = requestAnimationFrame(() => mountCurrentVariant());
-});
-
-function resizePrimaryCanvas() {
-  const rect = app.getBoundingClientRect();
-  const cssW = Math.max(1, rect.width);
-  const cssH = Math.max(1, rect.height);
-  const w = Math.max(140, Math.round((LOGICAL_HEIGHT * cssW) / cssH));
-  const h = LOGICAL_HEIGHT;
-  viewport = { cssW, cssH, w, h };
-  canvas.width = w * PIXEL_SCALE;
-  canvas.height = h * PIXEL_SCALE;
-  ctx.imageSmoothingEnabled = false;
-  ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
-  metricViewport.textContent = `${Math.round(cssW)}×${Math.round(cssH)}`;
-  metricLogical.textContent = `${w}×${h} @${PIXEL_SCALE}×`;
-}
-
-function mountCurrentVariant() {
-  variantCleanup?.();
-  variantCleanup = null;
-  resizePrimaryCanvas();
-  const meta = VARIANTS[currentVariant];
-  variantKicker.textContent = meta.kicker;
-  variantTitle.textContent = meta.title;
-  variantCopy.textContent = meta.copy;
-  variantControls.replaceChildren(
-    ...meta.controls.map((label) => {
-      const item = document.createElement("b");
-      item.textContent = label;
-      return item;
-    }),
-  );
-  metricCamera.textContent = meta.camera;
-  metricInput.textContent = meta.input;
-  metricFps.textContent = "--";
+function mountVariant() {
+  cleanupCurrent?.();
+  cleanupCurrent = null;
+  app.className = "";
+  app.innerHTML = "";
+  const session = createDecorationSession();
+  let destroyRenderer = () => {};
+  let unsubscribeState = () => {};
+  let unsubscribePeek = () => {};
 
   if (currentVariant === "A") {
-    variantCleanup = mountFixedDiorama(viewport);
+    const mounted = mountVariantA(session);
+    destroyRenderer = mounted.destroyRenderer;
+    unsubscribeState = mounted.unsubscribe;
+    unsubscribePeek = mounted.unsubscribePeek;
   } else if (currentVariant === "B") {
-    variantCleanup = mountTopDownFollow(viewport);
+    const mounted = mountVariantB(session);
+    destroyRenderer = mounted.destroyRenderer;
+    unsubscribeState = mounted.unsubscribe;
+    unsubscribePeek = mounted.unsubscribePeek;
   } else {
-    variantCleanup = mountPly2dFollow(viewport);
+    const mounted = mountVariantC(session);
+    destroyRenderer = mounted.destroyRenderer;
+    unsubscribeState = mounted.unsubscribe;
+    unsubscribePeek = mounted.unsubscribePeek;
   }
+
+  cleanupCurrent = () => {
+    unsubscribeState();
+    unsubscribePeek();
+    destroyRenderer();
+    app.innerHTML = "";
+  };
 }
 
-function createKeyboard() {
-  const controller = new AbortController();
-  const keys = new Set();
-  window.addEventListener(
-    "keydown",
-    (event) => {
-      if (isTypingTarget(event.target)) return;
-      if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)) {
-        keys.add(event.code);
-        if (event.code.startsWith("Arrow")) event.preventDefault();
+function createDecorationSession() {
+  const listeners = new Set();
+  const state = {
+    working: clone(INITIAL_LAYOUT),
+    saved: clone(INITIAL_LAYOUT),
+    undoStack: [],
+    selectedId: null,
+    armedKey: null,
+    preview: false,
+    nextId: 1,
+  };
+
+  const emit = () => {
+    for (const listener of listeners) listener();
+  };
+
+  const selectedItem = () =>
+    state.working.find((item) => item.id === state.selectedId) ?? null;
+
+  const dirty = () =>
+    JSON.stringify(state.working) !== JSON.stringify(state.saved);
+
+  const pushUndo = () => {
+    state.undoStack.push(clone(state.working));
+    if (state.undoStack.length > 30) state.undoStack.shift();
+  };
+
+  const canPlace = (key, x, y, ignoreId = null) => {
+    const definition = CATALOG_BY_KEY.get(key);
+    if (!definition) return false;
+    const radius = definition.radius;
+    if (
+      x - radius < BOUNDS.minX ||
+      x + radius > BOUNDS.maxX ||
+      y - radius < BOUNDS.minY ||
+      y + radius > BOUNDS.maxY
+    ) {
+      return false;
+    }
+    if (!definition.blocking) return true;
+    for (const item of state.working) {
+      if (item.id === ignoreId) continue;
+      const other = CATALOG_BY_KEY.get(item.key);
+      if (!other?.blocking) continue;
+      const minimum = radius + other.radius - 2;
+      if (Math.hypot(x - item.x, y - item.y) < minimum) return false;
+    }
+    return true;
+  };
+
+  const findFreeSpot = (key) => {
+    const step = 8;
+    for (let ring = 0; ring < 12; ring += 1) {
+      for (let y = 66 + ring * step; y <= 132 - ring * step; y += step) {
+        for (let x = 48 + ring * step; x <= 176 - ring * step; x += step) {
+          if (canPlace(key, x, y)) return { x, y };
+        }
       }
-    },
-    { signal: controller.signal },
-  );
-  window.addEventListener(
-    "keyup",
-    (event) => keys.delete(event.code),
-    { signal: controller.signal },
-  );
-  window.addEventListener(
-    "blur",
-    () => keys.clear(),
-    { signal: controller.signal },
-  );
-  return {
-    read() {
-      const x =
-        (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) -
-        (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
-      const y =
-        (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) -
-        (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0);
-      const length = Math.hypot(x, y);
-      return length > 0 ? { x: x / length, y: y / length } : { x: 0, y: 0 };
-    },
-    destroy() {
-      controller.abort();
-      keys.clear();
-    },
-  };
-}
-
-function createJoystick(showJoystick) {
-  const controller = new AbortController();
-  let pointerId = null;
-  let vector = { x: 0, y: 0 };
-  joystickElement.classList.toggle("is-visible", showJoystick);
-  joystickThumb.style.transform = "translate(-50%, -50%)";
-
-  const update = (event) => {
-    if (event.pointerId !== pointerId) return;
-    const rect = joystickRing.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const max = rect.width * 0.34;
-    let dx = event.clientX - cx;
-    let dy = event.clientY - cy;
-    const length = Math.hypot(dx, dy);
-    if (length > max) {
-      dx = (dx / length) * max;
-      dy = (dy / length) * max;
     }
-    joystickThumb.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
-    vector = { x: dx / max, y: dy / max };
+    return null;
   };
-
-  const release = (event) => {
-    if (pointerId !== null && event.pointerId !== pointerId) return;
-    pointerId = null;
-    vector = { x: 0, y: 0 };
-    joystickThumb.style.transform = "translate(-50%, -50%)";
-  };
-
-  joystickRing.addEventListener(
-    "pointerdown",
-    (event) => {
-      pointerId = event.pointerId;
-      joystickRing.setPointerCapture(event.pointerId);
-      update(event);
-      event.preventDefault();
-    },
-    { signal: controller.signal },
-  );
-  joystickRing.addEventListener("pointermove", update, { signal: controller.signal });
-  joystickRing.addEventListener("pointerup", release, { signal: controller.signal });
-  joystickRing.addEventListener("pointercancel", release, { signal: controller.signal });
 
   return {
-    read() {
-      return vector;
+    state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
     },
-    destroy() {
-      controller.abort();
-      joystickElement.classList.remove("is-visible");
-      joystickThumb.style.transform = "translate(-50%, -50%)";
+    selected() {
+      return selectedItem();
     },
-  };
-}
-
-function isTypingTarget(target) {
-  return (
-    target instanceof HTMLElement &&
-    target.matches("input, textarea, select, [contenteditable]")
-  );
-}
-
-function createPlayer() {
-  return {
-    x: 424,
-    y: 302,
-    vx: 0,
-    vy: 0,
-    yaw: 0,
-    target: null,
-    bump: 0,
-  };
-}
-
-function createBots() {
-  return BOT_SPECS.map((spec, index) => ({
-    ...spec,
-    yaw: index % 2 === 0 ? 0.4 : -2.2,
-    vx: 0,
-    vy: 0,
-    tx: spec.x + ((index % 3) - 1) * 50,
-    ty: spec.y + ((index % 4) - 1.5) * 34,
-    timer: 0.8 + index * 0.21,
-    seed: 1709 + index * 97,
-    bubble: index === 0 ? "今晚都在呀" : "",
-  }));
-}
-
-function updateBots(bots, dt) {
-  for (const bot of bots) {
-    bot.timer -= dt;
-    const dx = bot.tx - bot.x;
-    const dy = bot.ty - bot.y;
-    const distance = Math.hypot(dx, dy);
-    if (bot.timer <= 0 || distance < 8) {
-      chooseBotTarget(bot);
-    }
-
-    const length = Math.max(0.001, Math.hypot(bot.tx - bot.x, bot.ty - bot.y));
-    const speed = 25 + (bot.seed % 15);
-    const nx = ((bot.tx - bot.x) / length) * speed;
-    const ny = ((bot.ty - bot.y) / length) * speed;
-    bot.vx += (nx - bot.vx) * Math.min(1, dt * 5);
-    bot.vy += (ny - bot.vy) * Math.min(1, dt * 5);
-    const moved = moveWithCollision(bot, bot.vx * dt, bot.vy * dt, 7);
-    if (!moved) {
-      chooseBotTarget(bot);
-    }
-    if (Math.hypot(bot.vx, bot.vy) > 2) {
-      bot.yaw = Math.atan2(bot.vy, bot.vx);
-    }
-  }
-}
-
-function chooseBotTarget(bot) {
-  for (let attempt = 0; attempt < 16; attempt += 1) {
-    bot.seed = (bot.seed * 1664525 + 1013904223) >>> 0;
-    const rx = (bot.seed % 1000) / 1000;
-    bot.seed = (bot.seed * 1664525 + 1013904223) >>> 0;
-    const ry = (bot.seed % 1000) / 1000;
-    const x = 70 + rx * (WORLD.w - 140);
-    const y = 70 + ry * (WORLD.h - 140);
-    if (!isBlocked(x, y, 10)) {
-      bot.tx = x;
-      bot.ty = y;
-      bot.timer = 3.5 + rx * 4.5;
-      return;
-    }
-  }
-  bot.tx = 480;
-  bot.ty = 270;
-  bot.timer = 2.5;
-}
-
-function updatePlayer(player, dt, keyboard, joystick, allowClickTarget = true) {
-  const keyVector = keyboard.read();
-  const stickVector = joystick.read();
-  const stickLength = Math.hypot(stickVector.x, stickVector.y);
-  let ix = 0;
-  let iy = 0;
-  let hasDirectInput = false;
-
-  if (stickLength > 0.12) {
-    ix = stickVector.x;
-    iy = stickVector.y;
-    hasDirectInput = true;
-  } else if (Math.hypot(keyVector.x, keyVector.y) > 0.05) {
-    ix = keyVector.x;
-    iy = keyVector.y;
-    hasDirectInput = true;
-  }
-
-  if (hasDirectInput) {
-    player.target = null;
-  } else if (allowClickTarget && player.target) {
-    const dx = player.target.x - player.x;
-    const dy = player.target.y - player.y;
-    const distance = Math.hypot(dx, dy);
-    if (distance < 5) {
-      player.target = null;
-    } else {
-      ix = dx / distance;
-      iy = dy / distance;
-    }
-  }
-
-  const desiredSpeed = player.target ? 72 : 94;
-  const desiredVx = ix * desiredSpeed;
-  const desiredVy = iy * desiredSpeed;
-  const response = Math.min(1, dt * 11);
-  player.vx += (desiredVx - player.vx) * response;
-  player.vy += (desiredVy - player.vy) * response;
-
-  if (Math.hypot(player.vx, player.vy) > 2) {
-    player.yaw = Math.atan2(player.vy, player.vx);
-  }
-
-  const moved = moveWithCollision(player, player.vx * dt, player.vy * dt, 7);
-  if (!moved && player.target) {
-    player.target = null;
-  }
-  player.bump = Math.max(0, player.bump - dt);
-}
-
-function moveWithCollision(entity, dx, dy, radius) {
-  let moved = false;
-  if (!isBlocked(entity.x + dx, entity.y, radius)) {
-    entity.x += dx;
-    moved = true;
-  } else {
-    entity.vx = 0;
-    entity.bump = 0.18;
-  }
-  if (!isBlocked(entity.x, entity.y + dy, radius)) {
-    entity.y += dy;
-    moved = true;
-  } else {
-    entity.vy = 0;
-    entity.bump = 0.18;
-  }
-  return moved;
-}
-
-function isBlocked(x, y, radius = 7) {
-  if (x < radius + 12 || y < radius + 12 || x > WORLD.w - radius - 12 || y > WORLD.h - radius - 12) {
-    return true;
-  }
-  for (const house of HOUSES) {
-    if (
-      Math.abs(x - house.x) < 31 + radius &&
-      Math.abs(y - house.y) < 21 + radius
-    ) {
+    visibleItems() {
+      return state.preview ? state.saved : state.working;
+    },
+    dirty,
+    canPlace,
+    findFreeSpot,
+    select(id) {
+      if (state.preview || !state.working.some((item) => item.id === id)) return;
+      state.selectedId = id;
+      state.armedKey = null;
+      emit();
+    },
+    clearSelection() {
+      if (state.selectedId === null) return;
+      state.selectedId = null;
+      emit();
+    },
+    arm(key) {
+      if (state.preview || !CATALOG_BY_KEY.has(key)) return;
+      state.armedKey = state.armedKey === key ? null : key;
+      state.selectedId = null;
+      emit();
+    },
+    place(key, x, y) {
+      if (state.preview || !canPlace(key, x, y)) return null;
+      pushUndo();
+      const item = { id: `placed-${state.nextId++}`, key, x, y, angle: 0 };
+      state.working.push(item);
+      state.selectedId = item.id;
+      state.armedKey = null;
+      emit();
+      return item;
+    },
+    move(id, x, y) {
+      const item = state.working.find((candidate) => candidate.id === id);
+      if (!item || state.preview || !canPlace(item.key, x, y, id)) return false;
+      if (Math.hypot(item.x - x, item.y - y) < 0.01) return true;
+      pushUndo();
+      item.x = x;
+      item.y = y;
+      emit();
       return true;
-    }
-  }
-  if (Math.hypot(x - POND.x, y - POND.y) < POND.r + radius) {
-    return true;
-  }
-  for (const tree of TREES) {
-    if (Math.hypot(x - tree.x, y - tree.y) < 9 + radius) {
+    },
+    rotate(id, delta) {
+      const item = state.working.find((candidate) => candidate.id === id);
+      if (!item || state.preview) return false;
+      pushUndo();
+      item.angle = normalizeAngle(item.angle + delta);
+      emit();
       return true;
-    }
-  }
-  return false;
+    },
+    setAngle(id, angle) {
+      const item = state.working.find((candidate) => candidate.id === id);
+      if (!item || state.preview) return false;
+      const normalized = normalizeAngle(angle);
+      if (normalizeAngle(item.angle) === normalized) return false;
+      pushUndo();
+      item.angle = normalized;
+      emit();
+      return true;
+    },
+    remove(id) {
+      const index = state.working.findIndex((candidate) => candidate.id === id);
+      if (index < 0 || state.preview) return false;
+      pushUndo();
+      state.working.splice(index, 1);
+      state.selectedId = null;
+      emit();
+      return true;
+    },
+    undo() {
+      if (state.preview || state.undoStack.length === 0) return false;
+      state.working = state.undoStack.pop();
+      if (!state.working.some((item) => item.id === state.selectedId)) {
+        state.selectedId = null;
+      }
+      emit();
+      return true;
+    },
+    discard() {
+      if (state.preview) return false;
+      state.working = clone(state.saved);
+      state.undoStack = [];
+      state.selectedId = null;
+      state.armedKey = null;
+      emit();
+      return true;
+    },
+    save() {
+      if (state.preview || !dirty()) return false;
+      state.saved = clone(state.working);
+      state.undoStack = [];
+      emit();
+      return true;
+    },
+    setPreview(preview) {
+      state.preview = Boolean(preview);
+      state.selectedId = null;
+      state.armedKey = null;
+      emit();
+    },
+  };
 }
 
-function startLoop(update, draw) {
-  let previous = performance.now();
-  let reportAt = previous;
-  let frames = 0;
-  let frameHandle = 0;
-  let stopped = false;
+function mountVariantA(session) {
+  const meta = VARIANTS.A;
+  app.innerHTML = `
+    <article class="variant-a">
+      <div class="prototype-tag">PROTOTYPE · 小屋布置 A</div>
+      <div class="canvas-wrap room-stage">
+        <canvas class="room-canvas" aria-label="小屋内部布置画布"></canvas>
+      </div>
+      <div class="a-top">
+        <div class="a-brief">
+          <strong>${meta.title}</strong>
+          <div class="status-line" id="a-copy">${meta.copy}</div>
+          <div class="status-line" id="a-status"></div>
+        </div>
+        <div class="a-actions">
+          <button class="ghost-button" data-action="preview">访客视角</button>
+          <button class="ghost-button" data-action="undo">撤销</button>
+          <button class="save-button" data-action="save">保存</button>
+        </div>
+      </div>
+      <div class="selection-bar" id="a-selection" hidden>
+        <span class="selection-tag" id="a-selected-name"></span>
+        <button class="tool-button" data-action="rotate-left">↺ 45°</button>
+        <button class="tool-button" data-action="rotate-right">↻ 45°</button>
+        <button class="danger-button" data-action="remove">移除</button>
+      </div>
+      <div class="catalog-drawer" id="a-catalog">
+        <div class="drawer-label">点家具即加入<br>再拖到位置</div>
+        ${CATALOG.map((item) => furnitureCardHtml(item)).join("")}
+      </div>
+      <div class="visitor-banner" id="a-visitor-banner" hidden></div>
+      <details class="state-peek">
+        <summary>STATUS · 当前工作副本</summary>
+        <pre></pre>
+      </details>
+    </article>
+  `;
 
-  const tick = (now) => {
-    if (stopped) return;
-    const dt = Math.min(0.05, Math.max(0, (now - previous) / 1000));
-    previous = now;
-    update(dt, now);
-    draw(now);
-    frames += 1;
-    if (now - reportAt >= 500) {
-      const fps = Math.round((frames * 1000) / (now - reportAt));
-      metricFps.textContent = `${fps}`;
-      frames = 0;
-      reportAt = now;
-    }
-    frameHandle = requestAnimationFrame(tick);
-  };
-  frameHandle = requestAnimationFrame(tick);
-  return () => {
-    stopped = true;
-    cancelAnimationFrame(frameHandle);
-  };
-}
+  const root = app.querySelector(".variant-a");
+  const canvas = root.querySelector("canvas");
+  const status = root.querySelector("#a-status");
+  const selectionBar = root.querySelector("#a-selection");
+  const selectedName = root.querySelector("#a-selected-name");
+  const catalog = root.querySelector("#a-catalog");
+  const previewButton = root.querySelector('[data-action="preview"]');
+  const undoButton = root.querySelector('[data-action="undo"]');
+  const saveButton = root.querySelector('[data-action="save"]');
+  const rotateLeft = root.querySelector('[data-action="rotate-left"]');
+  const rotateRight = root.querySelector('[data-action="rotate-right"]');
+  const removeButton = root.querySelector('[data-action="remove"]');
+  const visitorBanner = root.querySelector("#a-visitor-banner");
 
-function mountFixedDiorama(viewport) {
-  const { w: W, h: H } = viewport;
-  const keyboard = createKeyboard();
-  const joystick = createJoystick(false);
-  const player = createPlayer();
-  const bots = createBots();
-  const geometry = fixedGeometry(W, H);
-  const pointerController = new AbortController();
-
-  const setDestination = (event) => {
-    const rect = canvas.getBoundingClientRect();
-    const lx = ((event.clientX - rect.left) / rect.width) * W;
-    const ly = ((event.clientY - rect.top) / rect.height) * H;
-    const worldX = (lx - geometry.ox) / geometry.s;
-    const worldY = (ly - geometry.oy) / (geometry.s * geometry.squash);
-    if (
-      worldX < 12 ||
-      worldY < 12 ||
-      worldX > WORLD.w - 12 ||
-      worldY > WORLD.h - 12 ||
-      isBlocked(worldX, worldY, 7)
-    ) {
-      return;
-    }
-    player.target = { x: worldX, y: worldY };
-  };
-
-  canvas.addEventListener("pointerdown", setDestination, {
-    signal: pointerController.signal,
+  const renderer = createRoomRenderer(canvas, session, {
+    snapStep: () => 20,
+    onInvalid: () => showToast("这里会撞到墙或其他家具，换个位置试试"),
   });
-  metricEntities.textContent = String(HOUSES.length + TREES.length + bots.length + 1);
+  const unsubscribePeek = attachStatePeek(root, session);
 
-  const stop = startLoop(
-    (dt) => {
-      updatePlayer(player, dt, keyboard, joystick, true);
-      updateBots(bots, dt);
-    },
-    () => {
-      ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
-      ctx.imageSmoothingEnabled = false;
-      drawFixedDiorama(ctx, W, H, geometry, player, bots);
-    },
-  );
+  catalog.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-key]");
+    if (!button || session.state.preview) return;
+    const key = button.dataset.key;
+    const spot = session.findFreeSpot(key);
+    if (!spot) {
+      showToast("房间里没有足够的空位");
+      return;
+    }
+    const item = session.place(key, spot.x, spot.y);
+    if (item) {
+      showToast(`${CATALOG_BY_KEY.get(key).name} 已加入，拖动它安排位置`);
+    }
+  });
 
-  return () => {
-    stop();
-    pointerController.abort();
-    keyboard.destroy();
-    joystick.destroy();
+  previewButton.addEventListener("click", () => {
+    session.setPreview(!session.state.preview);
+  });
+  undoButton.addEventListener("click", () => {
+    if (session.undo()) showToast("已撤销上一步");
+  });
+  saveButton.addEventListener("click", () => {
+    if (session.save()) showToast("已保存，访客现在能看到这版布置");
+  });
+  rotateLeft.addEventListener("click", () => rotateSelected(session, -45));
+  rotateRight.addEventListener("click", () => rotateSelected(session, 45));
+  removeButton.addEventListener("click", () => {
+    const item = session.selected();
+    if (item && session.remove(item.id)) showToast("已移除所选家具");
+  });
+
+  const update = () => {
+    const selected = session.selected();
+    const preview = session.state.preview;
+    const dirty = session.dirty();
+    status.innerHTML = `<strong>${session.state.working.length} 件</strong> 布置 · ${
+      dirty ? `<strong>${countChangedItems(session)} 处</strong> 尚未保存` : "已与访客视图一致"
+    }`;
+    previewButton.textContent = preview ? "返回编辑" : "访客视角";
+    undoButton.disabled = preview || session.state.undoStack.length === 0;
+    saveButton.disabled = preview || !dirty;
+    selectionBar.hidden = preview || !selected;
+    if (selected) selectedName.textContent = CATALOG_BY_KEY.get(selected.key).name;
+    rotateLeft.disabled = preview || !selected;
+    rotateRight.disabled = preview || !selected;
+    removeButton.disabled = preview || !selected;
+    for (const button of catalog.querySelectorAll("[data-key]")) {
+      button.disabled = preview;
+      button.classList.toggle("is-selected", selected?.key === button.dataset.key);
+    }
+    visitorBanner.hidden = !preview;
+    visitorBanner.textContent = preview
+      ? dirty
+        ? `访客视角 · 访客只看到已保存布置；你还有 ${countChangedItems(session)} 处修改未保存`
+        : "访客视角 · 当前显示的就是访客看到的已保存布置"
+      : "";
   };
-}
 
-function fixedGeometry(W, H) {
-  const squash = 0.68;
-  const s = Math.min(
-    (W - 18) / WORLD.w,
-    (H - 38) / (WORLD.h * squash),
-  );
-  const ox = (W - WORLD.w * s) * 0.5;
-  const oy = 18 + Math.max(0, (H - 30 - WORLD.h * s * squash) * 0.5);
-  return { s, ox, oy, squash };
-}
-
-function fixedProject(x, y, geometry) {
+  const unsubscribe = session.subscribe(update);
+  update();
   return {
-    x: geometry.ox + x * geometry.s,
-    y: geometry.oy + y * geometry.s * geometry.squash,
+    destroyRenderer: () => renderer.destroy(),
+    unsubscribe,
+    unsubscribePeek,
   };
 }
 
-function drawFixedDiorama(context, W, H, geometry, player, bots) {
-  const { s, ox, oy, squash } = geometry;
-  context.fillStyle = "#486b49";
-  context.fillRect(0, 0, W, H);
-  context.fillStyle = "#38553d";
-  context.fillRect(0, 0, W, 14);
-  context.fillRect(0, H - 14, W, 14);
+function mountVariantB(session) {
+  const meta = VARIANTS.B;
+  let snapEnabled = false;
+  const groups = CATEGORIES.map(
+    (category) => `
+      <section class="category-group">
+        <h3>${category}</h3>
+        <div class="catalog-grid">
+          ${CATALOG.filter((item) => item.category === category)
+            .map((item) => furnitureCardHtml(item))
+            .join("")}
+        </div>
+      </section>
+    `,
+  ).join("");
 
-  const worldLeft = ox;
-  const worldTop = oy;
-  const worldWidth = WORLD.w * s;
-  const worldHeight = WORLD.h * s * squash;
-  context.fillStyle = "#78905d";
-  context.fillRect(worldLeft, worldTop, worldWidth, worldHeight);
+  app.innerHTML = `
+    <article class="variant-b">
+      <div class="prototype-tag">PROTOTYPE · 小屋布置 B</div>
+      <header class="b-header">
+        <div class="b-title">
+          <strong>${meta.title}</strong>
+          <span id="b-status"></span>
+        </div>
+        <div class="b-header-actions">
+          <button class="ghost-button" data-action="preview">访客视角</button>
+          <button class="ghost-button" data-action="discard">还原</button>
+          <button class="save-button" data-action="save">保存</button>
+        </div>
+      </header>
+      <div class="b-workspace">
+        <aside class="b-panel catalog-panel">
+          <p class="panel-kicker">Catalog · 选家具后点房间</p>
+          ${groups}
+        </aside>
+        <section class="room-column">
+          <div class="canvas-wrap">
+            <canvas class="room-canvas" aria-label="小屋内部布置画布"></canvas>
+            <div class="visitor-banner" id="b-visitor-banner" hidden></div>
+          </div>
+          <div class="b-room-toolbar">
+            <div class="status-line" id="b-toolbar-status"></div>
+            <label class="snap-toggle">
+              <input id="b-snap" type="checkbox" />
+              16 网格吸附
+            </label>
+            <button class="icon-step" data-action="undo">撤销</button>
+          </div>
+        </section>
+        <aside class="b-panel inspector-panel is-empty" id="b-inspector">
+          <p class="panel-kicker">Inspector</p>
+          <div class="inspector-empty" id="b-inspector-empty">
+            选择房间里的家具，或从左侧挑一件家具准备放置。
+          </div>
+          <div id="b-inspector-content" hidden>
+            <div class="inspector-card">
+              <div class="stat-row"><span>当前对象</span><b id="b-item-name">--</b></div>
+              <div class="stat-row"><span>类别</span><b id="b-item-category">--</b></div>
+              <div class="stat-row"><span>位置</span><b id="b-item-position">--</b></div>
+              <div class="stat-row"><span>占位</span><b id="b-item-blocking">--</b></div>
+              <div class="rotation-row">
+                <button class="icon-step" data-action="rotate-15-left">−15°</button>
+                <input id="b-rotation" type="range" min="0" max="345" step="15" />
+                <button class="icon-step" data-action="rotate-15-right">+15°</button>
+              </div>
+              <div class="stat-row"><span>角度</span><b id="b-item-angle">0°</b></div>
+            </div>
+            <div class="inspector-card">
+              <div class="inspector-buttons">
+                <button class="danger-button" data-action="remove">移除</button>
+                <button class="ghost-button" data-action="undo-inspector">撤销</button>
+                <button class="ghost-button" data-action="discard-inspector">放弃更改</button>
+                <button class="save-button" data-action="save-inspector">保存布置</button>
+              </div>
+            </div>
+          </div>
+        </aside>
+      </div>
+      <details class="state-peek">
+        <summary>STATUS · 当前工作副本</summary>
+        <pre></pre>
+      </details>
+    </article>
+  `;
 
-  for (let gy = 0; gy < 10; gy += 1) {
-    for (let gx = 0; gx < 15; gx += 1) {
-      if ((gx + gy) % 3 === 0) {
-        context.fillStyle = "rgba(34, 73, 47, 0.12)";
-        context.fillRect(
-          Math.round(worldLeft + (gx * WORLD.w * 0.067) * s),
-          Math.round(worldTop + (gy * WORLD.h * 0.1) * s * squash),
-          Math.ceil(17 * s),
-          Math.ceil(10 * s),
-        );
-      }
+  const root = app.querySelector(".variant-b");
+  const canvas = root.querySelector("canvas");
+  const status = root.querySelector("#b-status");
+  const toolbarStatus = root.querySelector("#b-toolbar-status");
+  const catalog = root.querySelector(".catalog-panel");
+  const inspector = root.querySelector("#b-inspector");
+  const inspectorEmpty = root.querySelector("#b-inspector-empty");
+  const inspectorContent = root.querySelector("#b-inspector-content");
+  const itemName = root.querySelector("#b-item-name");
+  const itemCategory = root.querySelector("#b-item-category");
+  const itemPosition = root.querySelector("#b-item-position");
+  const itemBlocking = root.querySelector("#b-item-blocking");
+  const rotation = root.querySelector("#b-rotation");
+  const itemAngle = root.querySelector("#b-item-angle");
+  const snapInput = root.querySelector("#b-snap");
+  const previewBanner = root.querySelector("#b-visitor-banner");
+  const previewButton = root.querySelector('[data-action="preview"]');
+  const discardButton = root.querySelector('[data-action="discard"]');
+  const saveButton = root.querySelector('[data-action="save"]');
+  const undoButton = root.querySelector('[data-action="undo"]');
+  const removeButton = root.querySelector('[data-action="remove"]');
+  const rotateLeft = root.querySelector('[data-action="rotate-15-left"]');
+  const rotateRight = root.querySelector('[data-action="rotate-15-right"]');
+  const saveInspector = root.querySelector('[data-action="save-inspector"]');
+  const undoInspector = root.querySelector('[data-action="undo-inspector"]');
+  const discardInspector = root.querySelector('[data-action="discard-inspector"]');
+
+  const renderer = createRoomRenderer(canvas, session, {
+    snapStep: () => (snapEnabled ? 16 : 0),
+    onInvalid: () => showToast("位置被墙或其他家具占用，放置失败"),
+  });
+  const unsubscribePeek = attachStatePeek(root, session);
+
+  catalog.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-key]");
+    if (!button || session.state.preview) return;
+    const key = button.dataset.key;
+    session.arm(key);
+    if (session.state.armedKey) {
+      showToast(`已拿起 ${CATALOG_BY_KEY.get(key).name}，在房间空位点一下`);
     }
+  });
+  snapInput.addEventListener("change", () => {
+    snapEnabled = snapInput.checked;
+    showToast(snapEnabled ? "已开启 16 单位吸附" : "已切换到自由摆放");
+  });
+  previewButton.addEventListener("click", () => session.setPreview(!session.state.preview));
+  discardButton.addEventListener("click", discardChanges);
+  saveButton.addEventListener("click", saveChanges);
+  saveInspector.addEventListener("click", saveChanges);
+  undoButton.addEventListener("click", undoAction);
+  undoInspector.addEventListener("click", undoAction);
+  discardInspector.addEventListener("click", discardChanges);
+  removeButton.addEventListener("click", () => {
+    const item = session.selected();
+    if (item && session.remove(item.id)) showToast("已移除所选家具");
+  });
+  rotateLeft.addEventListener("click", () => rotateSelected(session, -15));
+  rotateRight.addEventListener("click", () => rotateSelected(session, 15));
+  rotation.addEventListener("change", () => {
+    const item = session.selected();
+    if (item) session.setAngle(item.id, Number(rotation.value));
+  });
+
+  function saveChanges() {
+    if (session.save()) showToast("已保存，访客现在能看到这版布置");
+  }
+  function discardChanges() {
+    if (session.discard()) showToast("已还原到上一次保存的布置");
+  }
+  function undoAction() {
+    if (session.undo()) showToast("已撤销上一步");
   }
 
-  for (const road of ROADS) drawFixedWorldRect(context, road, "#d3c69e", geometry);
-  drawFixedWorldRect(context, { x: 480, y: 320, w: 72, h: 58 }, "#bcc09c", geometry);
+  const update = () => {
+    const selected = session.selected();
+    const armedKey = session.state.armedKey;
+    const preview = session.state.preview;
+    const dirty = session.dirty();
+    const changed = countChangedItems(session);
 
-  const pond = fixedProject(POND.x, POND.y, geometry);
-  context.fillStyle = "#7eb4b5";
-  context.beginPath();
-  context.ellipse(pond.x, pond.y, POND.r * s, POND.r * s * squash, 0, 0, Math.PI * 2);
-  context.fill();
-  context.strokeStyle = "#e5dbb8";
-  context.lineWidth = 1;
-  context.stroke();
+    status.textContent = `${session.state.working.length} 件 · ${
+      dirty ? `${changed} 处未保存` : "与访客视图一致"
+    }`;
+    toolbarStatus.innerHTML = preview
+      ? "<strong>只读访客视图</strong> · 不显示未保存修改"
+      : dirty
+        ? `<strong>${changed} 处修改</strong> 仅在保存后对访客可见`
+        : "访客看到的就是当前布置";
 
-  const entities = [
-    ...HOUSES.map((value, index) => ({ kind: "house", y: value.y, value, index })),
-    ...TREES.map((value, index) => ({ kind: "tree", y: value.y, value, index })),
-    ...bots.map((value, index) => ({ kind: "bot", y: value.y, value, index })),
-    { kind: "player", y: player.y, value: player, index: 0 },
-  ].sort((a, b) => a.y - b.y);
+    previewButton.textContent = preview ? "返回编辑" : "访客视角";
+    saveButton.disabled = preview || !dirty;
+    saveInspector.disabled = preview || !dirty;
+    discardButton.disabled = preview || !dirty;
+    undoButton.disabled = preview || session.state.undoStack.length === 0;
+    undoInspector.disabled = preview || session.state.undoStack.length === 0;
+    discardInspector.disabled = preview || !dirty;
+    snapInput.disabled = preview;
 
-  for (const item of entities) {
-    if (item.kind === "house") drawFixedHouse(context, item.value, geometry, item.index);
-    if (item.kind === "tree") drawFixedTree(context, item.value, geometry, item.index);
-    if (item.kind === "bot") {
-      const point = fixedProject(item.value.x, item.value.y, geometry);
-      drawAvatar(context, point.x, point.y, item.value.color, false, item.value.bump > 0);
-      if (W > 255) drawName(context, point.x, point.y - 17, item.value.name, false);
-      if (item.value.bubble && W > 310) {
-        drawSpeechBubble(context, point.x, point.y - 25, item.value.bubble);
-      }
-    }
-    if (item.kind === "player") {
-      const point = fixedProject(player.x, player.y, geometry);
-      drawAvatar(context, point.x, point.y, [246, 210, 99], true, player.bump > 0);
-      if (W > 240) drawName(context, point.x, point.y - 17, "你", true);
-      if (player.target) {
-        const destination = fixedProject(player.target.x, player.target.y, geometry);
-        context.strokeStyle = "#fff4b0";
-        context.lineWidth = 1;
-        context.beginPath();
-        context.arc(destination.x, destination.y, 3, 0, Math.PI * 2);
-        context.stroke();
-      }
-    }
-  }
-}
+    inspector.classList.toggle("is-empty", !preview && !selected && !armedKey);
+    inspectorEmpty.hidden = Boolean(selected || armedKey);
+    inspectorContent.hidden = !selected;
 
-function drawFixedWorldRect(context, rect, color, geometry) {
-  context.fillStyle = color;
-  context.fillRect(
-    Math.round(geometry.ox + (rect.x - rect.w * 0.5) * geometry.s),
-    Math.round(geometry.oy + (rect.y - rect.h * 0.5) * geometry.s * geometry.squash),
-    Math.max(1, Math.round(rect.w * geometry.s)),
-    Math.max(1, Math.round(rect.h * geometry.s * geometry.squash)),
-  );
-}
-
-function drawFixedHouse(context, house, geometry, index) {
-  const point = fixedProject(house.x, house.y, geometry);
-  const s = geometry.s;
-  const wallW = Math.max(11, 30 * s);
-  const wallH = Math.max(7, 12 * s);
-  const roofH = Math.max(5, 9 * s);
-  const wall = `rgb(${house.wall.join(",")})`;
-  const roof = `rgb(${house.roof.join(",")})`;
-  context.fillStyle = "rgba(20, 31, 25, 0.3)";
-  context.beginPath();
-  context.ellipse(point.x + 2, point.y + 1, wallW * 0.65, wallH * 0.5, 0, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = wall;
-  context.fillRect(Math.round(point.x - wallW / 2), Math.round(point.y - wallH), Math.ceil(wallW), Math.ceil(wallH));
-  context.fillStyle = roof;
-  context.beginPath();
-  context.moveTo(Math.round(point.x - wallW * 0.6), Math.round(point.y - wallH));
-  context.lineTo(Math.round(point.x - wallW * 0.42), Math.round(point.y - wallH - roofH));
-  context.lineTo(Math.round(point.x + wallW * 0.42), Math.round(point.y - wallH - roofH));
-  context.lineTo(Math.round(point.x + wallW * 0.6), Math.round(point.y - wallH));
-  context.closePath();
-  context.fill();
-  context.fillStyle = index % 2 === 0 ? "#5e493d" : "#455e61";
-  context.fillRect(Math.round(point.x - 2), Math.round(point.y - wallH * 0.62), 4, Math.max(3, Math.round(wallH * 0.62)));
-}
-
-function drawFixedTree(context, tree, geometry, index) {
-  const point = fixedProject(tree.x, tree.y, geometry);
-  const s = geometry.s;
-  const trunkH = Math.max(3, 7 * s);
-  const crown = Math.max(4, 10 * s);
-  context.fillStyle = "#624b35";
-  context.fillRect(Math.round(point.x - 1), Math.round(point.y - trunkH), 2, Math.ceil(trunkH));
-  context.fillStyle = index % 2 === 0 ? "#2c6745" : "#3d764a";
-  context.beginPath();
-  context.arc(point.x, point.y - trunkH - crown * 0.35, crown * 0.62, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = "rgba(180, 211, 126, 0.35)";
-  context.beginPath();
-  context.arc(point.x - crown * 0.18, point.y - trunkH - crown * 0.6, crown * 0.25, 0, Math.PI * 2);
-  context.fill();
-}
-
-function mountTopDownFollow(viewport) {
-  const { w: W, h: H } = viewport;
-  const keyboard = createKeyboard();
-  const joystick = createJoystick(true);
-  const player = createPlayer();
-  const bots = createBots();
-  const camera = { x: player.x, y: player.y };
-  metricEntities.textContent = String(HOUSES.length + TREES.length + bots.length + 1);
-
-  const stop = startLoop(
-    (dt) => {
-      updatePlayer(player, dt, keyboard, joystick, false);
-      updateBots(bots, dt);
-      const follow = Math.min(1, dt * 5.5);
-      camera.x += (player.x - camera.x) * follow;
-      camera.y += (player.y - camera.y) * follow;
-      camera.x = clamp(camera.x, Math.min(WORLD.w / 2, W / 2), Math.max(WORLD.w / 2, WORLD.w - W / 2));
-      camera.y = clamp(camera.y, Math.min(WORLD.h / 2, H / 2), Math.max(WORLD.h / 2, WORLD.h - H / 2));
-    },
-    () => {
-      ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
-      ctx.imageSmoothingEnabled = false;
-      drawTopDown(ctx, W, H, camera, player, bots);
-    },
-  );
-
-  return () => {
-    stop();
-    keyboard.destroy();
-    joystick.destroy();
-  };
-}
-
-function drawTopDown(context, W, H, camera, player, bots) {
-  const left = camera.x - W / 2;
-  const top = camera.y - H / 2;
-  context.fillStyle = "#6f8d59";
-  context.fillRect(0, 0, W, H);
-
-  const tile = 24;
-  const startX = Math.floor(left / tile) * tile;
-  const startY = Math.floor(top / tile) * tile;
-  for (let y = startY; y < top + H + tile; y += tile) {
-    for (let x = startX; x < left + W + tile; x += tile) {
-      const tx = Math.floor(x / tile);
-      const ty = Math.floor(y / tile);
-      context.fillStyle = (tx + ty) % 2 === 0 ? "#789961" : "#73915c";
-      context.fillRect(Math.round(x - left), Math.round(y - top), tile, tile);
-      if ((tx * 7 + ty * 11) % 13 === 0) {
-        context.fillStyle = "rgba(37, 82, 46, 0.18)";
-        context.fillRect(Math.round(x - left + 4), Math.round(y - top + 5), 8, 3);
-      }
-    }
-  }
-
-  for (const road of ROADS) {
-    context.fillStyle = "#d2c69f";
-    context.fillRect(
-      Math.round(road.x - road.w * 0.5 - left),
-      Math.round(road.y - road.h * 0.5 - top),
-      Math.round(road.w),
-      Math.round(road.h),
-    );
-    context.fillStyle = "rgba(104, 94, 68, 0.38)";
-    const horizontal = road.w > road.h;
-    if (horizontal) {
-      for (let x = Math.floor((left - road.w) / 14) * 14; x < left + W + 14; x += 14) {
-        if (x > road.x - road.w / 2 && x < road.x + road.w / 2) {
-          context.fillRect(Math.round(x - left), Math.round(road.y - top - 1), 7, 2);
-        }
-      }
+    if (selected) {
+      const definition = CATALOG_BY_KEY.get(selected.key);
+      itemName.textContent = definition.name;
+      itemCategory.textContent = definition.category;
+      itemPosition.textContent = `${selected.x.toFixed(0)}, ${selected.y.toFixed(0)}`;
+      itemBlocking.textContent = definition.blocking ? "阻挡通行" : "可穿行 / 可叠放";
+      rotation.value = String(normalizeAngle(selected.angle));
+      itemAngle.textContent = `${normalizeAngle(selected.angle)}°`;
+      rotateLeft.disabled = preview;
+      rotateRight.disabled = preview;
+      removeButton.disabled = preview;
+      rotation.disabled = preview;
     } else {
-      for (let y = Math.floor((top - road.h) / 14) * 14; y < top + H + 14; y += 14) {
-        if (y > road.y - road.h / 2 && y < road.y + road.h / 2) {
-          context.fillRect(Math.round(road.x - left - 1), Math.round(y - top), 2, 7);
-        }
-      }
+      rotateLeft.disabled = true;
+      rotateRight.disabled = true;
+      removeButton.disabled = true;
+      rotation.disabled = true;
     }
-  }
 
-  context.fillStyle = "#70aeb3";
-  context.beginPath();
-  context.arc(POND.x - left, POND.y - top, POND.r, 0, Math.PI * 2);
-  context.fill();
-  context.strokeStyle = "#e7ddbb";
-  context.lineWidth = 2;
-  context.stroke();
-
-  const visible = [
-    ...HOUSES.map((value, index) => ({ kind: "house", y: value.y, value, index })),
-    ...TREES.map((value, index) => ({ kind: "tree", y: value.y, value, index })),
-    ...bots.map((value, index) => ({ kind: "bot", y: value.y, value, index })),
-    { kind: "player", y: player.y, value: player, index: 0 },
-  ]
-    .filter((item) => valueInView(item.value, left, top, W, H, 50))
-    .sort((a, b) => a.y - b.y);
-
-  for (const item of visible) {
-    const value = item.value;
-    const px = value.x - left;
-    const py = value.y - top;
-    if (item.kind === "house") drawTopDownHouse(context, px, py, value);
-    if (item.kind === "tree") drawTopDownTree(context, px, py, item.index);
-    if (item.kind === "bot") {
-      drawAvatar(context, px, py, value.color, false, value.bump > 0);
-      drawName(context, px, py - 17, value.name, false);
-      if (value.bubble) drawSpeechBubble(context, px, py - 25, value.bubble);
+    for (const button of catalog.querySelectorAll("[data-key]")) {
+      const key = button.dataset.key;
+      button.disabled = preview;
+      button.classList.toggle("is-armed", key === armedKey);
+      button.classList.toggle("is-selected", key === selected?.key);
     }
-    if (item.kind === "player") {
-      drawAvatar(context, px, py, [246, 210, 99], true, player.bump > 0);
-      drawName(context, px, py - 17, "你", true);
-    }
+
+    previewBanner.hidden = !preview;
+    previewBanner.textContent = preview
+      ? dirty
+        ? `访客视角 · 有 ${changed} 处修改尚未保存，访客暂时看不到`
+        : "访客视角 · 正在查看已保存布置"
+      : "";
+  };
+
+  const unsubscribe = session.subscribe(update);
+  update();
+  return {
+    destroyRenderer: () => renderer.destroy(),
+    unsubscribe,
+    unsubscribePeek,
+  };
+}
+
+function mountVariantC(session) {
+  const meta = VARIANTS.C;
+  let activeCategory = "全部";
+
+  app.innerHTML = `
+    <article class="variant-c">
+      <div class="prototype-tag">PROTOTYPE · 小屋布置 C</div>
+      <header class="c-header">
+        <div class="c-title">
+          <strong>${meta.title}</strong>
+          <span id="c-status"></span>
+        </div>
+        <div class="c-header-actions">
+          <button class="ghost-button" data-action="preview">访客视角</button>
+          <button class="save-button" data-action="save">保存</button>
+        </div>
+      </header>
+      <div class="canvas-wrap c-room">
+        <canvas class="room-canvas" aria-label="小屋内部布置画布"></canvas>
+        <div class="visitor-banner" id="c-visitor-banner" hidden></div>
+      </div>
+      <div class="c-tool-strip">
+        <span class="selection-tag" id="c-selection-name">未选中家具</span>
+        <div class="c-tool-group">
+          <button class="tool-button" data-action="rotate-left">↺ 90°</button>
+          <button class="tool-button" data-action="rotate-right">↻ 90°</button>
+          <button class="danger-button" data-action="remove">移除</button>
+          <button class="tool-button" data-action="undo">撤销</button>
+        </div>
+      </div>
+      <div class="c-deck">
+        <div class="category-tabs" id="c-categories"></div>
+        <div class="deck-cards" id="c-deck-cards"></div>
+        <div class="c-footer-note" id="c-footer-note"></div>
+      </div>
+      <details class="state-peek">
+        <summary>STATUS · 当前工作副本</summary>
+        <pre></pre>
+      </details>
+    </article>
+  `;
+
+  const root = app.querySelector(".variant-c");
+  const canvas = root.querySelector("canvas");
+  const status = root.querySelector("#c-status");
+  const selectionName = root.querySelector("#c-selection-name");
+  const categoriesElement = root.querySelector("#c-categories");
+  const deckCards = root.querySelector("#c-deck-cards");
+  const footerNote = root.querySelector("#c-footer-note");
+  const previewBanner = root.querySelector("#c-visitor-banner");
+  const previewButton = root.querySelector('[data-action="preview"]');
+  const saveButton = root.querySelector('[data-action="save"]');
+  const rotateLeft = root.querySelector('[data-action="rotate-left"]');
+  const rotateRight = root.querySelector('[data-action="rotate-right"]');
+  const removeButton = root.querySelector('[data-action="remove"]');
+  const undoButton = root.querySelector('[data-action="undo"]');
+
+  const renderer = createRoomRenderer(canvas, session, {
+    snapStep: () => 20,
+    onInvalid: () => showToast("这里放不下：会碰到墙或其他家具"),
+  });
+  const unsubscribePeek = attachStatePeek(root, session);
+
+  categoriesElement.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-category]");
+    if (!button || session.state.preview) return;
+    activeCategory = button.dataset.category;
+    renderDeck();
+  });
+  deckCards.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-key]");
+    if (!button || session.state.preview) return;
+    session.arm(button.dataset.key);
+  });
+  previewButton.addEventListener("click", () => session.setPreview(!session.state.preview));
+  saveButton.addEventListener("click", () => {
+    if (session.save()) showToast("已保存，访客现在能看到这版布置");
+  });
+  undoButton.addEventListener("click", () => {
+    if (session.undo()) showToast("已撤销上一步");
+  });
+  rotateLeft.addEventListener("click", () => rotateSelected(session, -90));
+  rotateRight.addEventListener("click", () => rotateSelected(session, 90));
+  removeButton.addEventListener("click", () => {
+    const item = session.selected();
+    if (item && session.remove(item.id)) showToast("已移除所选家具");
+  });
+
+  function renderDeck() {
+    const preview = session.state.preview;
+    const armedKey = session.state.armedKey;
+    const selected = session.selected();
+    const tabs = ["全部", ...CATEGORIES];
+    categoriesElement.innerHTML = tabs
+      .map(
+        (category) =>
+          `<button type="button" data-category="${category}" class="${
+            category === activeCategory ? "is-active" : ""
+          }" ${preview ? "disabled" : ""}>${category}</button>`,
+      )
+      .join("");
+    const items =
+      activeCategory === "全部"
+        ? CATALOG
+        : CATALOG.filter((item) => item.category === activeCategory);
+    deckCards.innerHTML = items
+      .map((item) =>
+        furnitureCardHtml(item, {
+          armed: item.key === armedKey,
+          selected: item.key === selected?.key,
+          disabled: preview,
+        }),
+      )
+      .join("");
   }
 
-  drawMinimap(context, W, H, camera, player, bots);
+  const update = () => {
+    const selected = session.selected();
+    const armedKey = session.state.armedKey;
+    const preview = session.state.preview;
+    const dirty = session.dirty();
+    const changed = countChangedItems(session);
+
+    status.textContent = `${session.state.working.length} 件 · ${
+      dirty ? `${changed} 处未保存` : "已与访客视图一致"
+    }`;
+    previewButton.textContent = preview ? "返回编辑" : "访客视角";
+    saveButton.disabled = preview || !dirty;
+    undoButton.disabled = preview || session.state.undoStack.length === 0;
+    rotateLeft.disabled = preview || !selected;
+    rotateRight.disabled = preview || !selected;
+    removeButton.disabled = preview || !selected;
+    selectionName.textContent = selected
+      ? CATALOG_BY_KEY.get(selected.key).name
+      : armedKey
+        ? `准备放置：${CATALOG_BY_KEY.get(armedKey).name}`
+        : "未选中家具";
+
+    footerNote.textContent = preview
+      ? dirty
+        ? `访客只看到已保存布置；你还有 ${changed} 处修改未保存`
+        : "访客视角：正在查看已保存布置"
+      : armedKey
+        ? `在房间空位点一下，放下「${CATALOG_BY_KEY.get(armedKey).name}」`
+        : selected
+          ? "拖动已选家具；用上方大按钮旋转 90° 或移除"
+          : "先点一张家具牌，再点房间放置；已放家具可直接拖动";
+
+    previewBanner.hidden = !preview;
+    previewBanner.textContent = preview ? footerNote.textContent : "";
+    renderDeck();
+  };
+
+  const unsubscribe = session.subscribe(update);
+  update();
+  return {
+    destroyRenderer: () => renderer.destroy(),
+    unsubscribe,
+    unsubscribePeek,
+  };
 }
 
-function valueInView(value, left, top, W, H, margin) {
-  return (
-    value.x > left - margin &&
-    value.x < left + W + margin &&
-    value.y > top - margin &&
-    value.y < top + H + margin
-  );
-}
-
-function drawTopDownHouse(context, px, py, house) {
-  const width = 31;
-  const height = 21;
-  context.fillStyle = "rgba(20, 30, 24, 0.28)";
-  context.fillRect(Math.round(px - width / 2 + 3), Math.round(py - height + 4), width, height);
-  context.fillStyle = `rgb(${house.wall.join(",")})`;
-  context.fillRect(Math.round(px - width / 2), Math.round(py - height), width, height);
-  context.fillStyle = `rgb(${house.roof.join(",")})`;
-  context.beginPath();
-  context.moveTo(Math.round(px - width / 2 - 3), Math.round(py - height));
-  context.lineTo(Math.round(px), Math.round(py - height - 9));
-  context.lineTo(Math.round(px + width / 2 + 3), Math.round(py - height));
-  context.closePath();
-  context.fill();
-  context.fillStyle = "#4f4439";
-  context.fillRect(Math.round(px - 2), Math.round(py - 7), 4, 7);
-  context.fillStyle = "#f4d777";
-  context.fillRect(Math.round(px + 7), Math.round(py - 14), 4, 4);
-}
-
-function drawTopDownTree(context, px, py, index) {
-  context.fillStyle = "rgba(18, 30, 22, 0.25)";
-  context.beginPath();
-  context.ellipse(px + 2, py + 1, 7, 4, 0, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = "#5e4732";
-  context.fillRect(Math.round(px - 1), Math.round(py - 8), 3, 8);
-  context.fillStyle = index % 2 === 0 ? "#2f6841" : "#3d7748";
-  context.beginPath();
-  context.arc(px, py - 11, 6.5, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = "rgba(191, 220, 128, 0.35)";
-  context.beginPath();
-  context.arc(px - 2, py - 13, 2.2, 0, Math.PI * 2);
-  context.fill();
-}
-
-function drawMinimap(context, W, H, camera, player, bots) {
-  if (W < 185) return;
-  const width = 54;
-  const height = 38;
-  const x = W - width - 7;
-  const y = 7;
-  context.fillStyle = "rgba(11, 18, 16, 0.78)";
-  context.fillRect(x, y, width, height);
-  context.strokeStyle = "rgba(255,255,255,.35)";
-  context.lineWidth = 1;
-  context.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
-  const sx = width / WORLD.w;
-  const sy = height / WORLD.h;
-  context.fillStyle = "#d1c59f";
-  context.fillRect(x + 480 * sx - 2, y + 14 * sy, 4, height - 28 * sy);
-  context.fillRect(x + 24 * sx, y + 320 * sy - 2, width - 48 * sx, 4);
-  context.fillStyle = "#d5cf72";
-  for (const house of HOUSES) {
-    context.fillRect(Math.round(x + house.x * sx - 1), Math.round(y + house.y * sy - 1), 3, 2);
-  }
-  context.fillStyle = "#f4e4a2";
-  context.fillRect(Math.round(x + player.x * sx - 1), Math.round(y + player.y * sy - 1), 3, 3);
-  context.fillStyle = "#df806b";
-  for (const bot of bots) {
-    context.fillRect(Math.round(x + bot.x * sx), Math.round(y + bot.y * sy), 2, 2);
-  }
-  context.strokeStyle = "rgba(255,255,255,.38)";
-  context.strokeRect(
-    Math.round(x + (camera.x - W / 2) * sx),
-    Math.round(y + (camera.y - H / 2) * sy),
-    Math.max(3, Math.round(W * sx)),
-    Math.max(3, Math.round(H * sy)),
-  );
-}
-
-function mountPly2dFollow(viewport) {
-  const { w: W, h: H } = viewport;
-  const keyboard = createKeyboard();
-  const joystick = createJoystick(true);
-  const player = createPlayer();
-  const bots = createBots();
-
-  const scene = createScene(W, H, {
-    background: packRgba(104, 137, 86),
-    squash: 0.68,
+function createRoomRenderer(canvas, session, options = {}) {
+  const context = canvas.getContext("2d", { alpha: false });
+  const scene = createScene(STAGE_W, STAGE_H, {
+    background: packRgba(29, 39, 35),
+    squash: CAMERA.squash,
     lift: 1,
     outline: true,
     shadows: true,
     outlineOpts: {
-      outlineCol: packRgba(23, 29, 28),
-      creaseCol: packRgba(48, 55, 52),
-      creaseDepth: 2.4,
+      outlineCol: packRgba(23, 28, 27),
+      creaseCol: packRgba(49, 54, 50),
+      creaseDepth: 2.2,
     },
   });
+  scene.camera.snap(CAMERA.x, CAMERA.y);
 
-  const minX = Math.min(WORLD.w / 2, W / 2);
-  const maxX = Math.max(WORLD.w / 2, WORLD.w - W / 2);
-  const halfWorldY = H / (2 * scene.camera.squash);
-  const minY = Math.min(WORLD.h / 2, halfWorldY);
-  const maxY = Math.max(WORLD.h / 2, WORLD.h - halfWorldY);
-  scene.camera.bounds = { minX, maxX, minY, maxY };
-  scene.camera.snap(player.x, player.y);
-
-  const houseVolumes = HOUSES.map((house, index) =>
-    createHouseVolume(house.wall, house.roof, index),
-  );
-  const treeVolumes = [
-    createTreeVolume([45, 99, 62]),
-    createTreeVolume([54, 111, 67]),
-  ];
-  const avatarVolumes = BOT_SPECS.map((spec) => createAvatarVolume(spec.color));
-  const playerVolume = createAvatarVolume([246, 210, 99]);
-
-  HOUSES.forEach((house, index) => {
-    scene.add({
-      id: `house-${index}`,
-      volume: houseVolumes[index],
-      x: house.x,
-      y: house.y,
-      z: 0,
-      radius: 18,
-      shadow: true,
-    });
-  });
-  TREES.forEach((tree, index) => {
-    scene.add({
-      id: `tree-${index}`,
-      volume: treeVolumes[index % treeVolumes.length],
-      x: tree.x,
-      y: tree.y,
-      z: 0,
-      radius: 8,
-      shadow: true,
-    });
-  });
-  const botEntities = bots.map((bot, index) => {
-    const entity = scene.add({
-      id: `bot-${index}`,
-      volume: avatarVolumes[index],
-      x: bot.x,
-      y: bot.y,
-      z: 0,
-      radius: 5,
-      shadow: true,
-    });
-    return { bot, entity };
-  });
-  const playerEntity = scene.add({
-    id: "player",
-    volume: playerVolume,
-    x: player.x,
-    y: player.y,
-    z: 0,
-    radius: 5,
-    shadow: true,
-  });
-
+  const volumes = createFurnitureVolumes();
   const offscreen = document.createElement("canvas");
-  offscreen.width = W;
-  offscreen.height = H;
+  offscreen.width = STAGE_W;
+  offscreen.height = STAGE_H;
   const offscreenContext = offscreen.getContext("2d", { alpha: false });
-  const image = offscreenContext.createImageData(W, H);
+  const image = offscreenContext.createImageData(STAGE_W, STAGE_H);
   const pixels = new Uint8ClampedArray(scene.stage.buf32.buffer);
 
-  metricEntities.textContent = String(scene.list().length);
+  let cssW = 1;
+  let cssH = 1;
+  let displayRect = { x: 0, y: 0, w: 1, h: 1 };
+  let pointerId = null;
+  let drag = null;
+  let placementHover = null;
+  let frameHandle = 0;
+  let lastDraw = 0;
+  let destroyed = false;
 
-  const stop = startLoop(
-    (dt) => {
-      updatePlayer(player, dt, keyboard, joystick, false);
-      updateBots(bots, dt);
-      playerEntity.x = player.x;
-      playerEntity.y = player.y;
-      playerEntity.yaw = player.yaw + Math.PI * 0.5;
-      for (const { bot, entity } of botEntities) {
-        entity.x = bot.x;
-        entity.y = bot.y;
-        entity.yaw = bot.yaw + Math.PI * 0.5;
+  const resize = () => {
+    const rect = canvas.getBoundingClientRect();
+    cssW = Math.max(1, rect.width);
+    cssH = Math.max(1, rect.height);
+    const targetWidth = Math.max(1, Math.round(cssW * PIXEL_SCALE));
+    const targetHeight = Math.max(1, Math.round(cssH * PIXEL_SCALE));
+    if (canvas.width !== targetWidth || canvas.height !== targetHeight) {
+      canvas.width = targetWidth;
+      canvas.height = targetHeight;
+    }
+    const fit = Math.min(cssW / STAGE_W, cssH / STAGE_H);
+    const width = STAGE_W * fit;
+    const height = STAGE_H * fit;
+    displayRect = {
+      x: (cssW - width) / 2,
+      y: (cssH - height) / 2,
+      w: width,
+      h: height,
+    };
+  };
+
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(canvas);
+  resize();
+
+  const eventToWorld = (event) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = event.clientX - rect.left;
+    const y = event.clientY - rect.top;
+    if (
+      x < displayRect.x ||
+      x > displayRect.x + displayRect.w ||
+      y < displayRect.y ||
+      y > displayRect.y + displayRect.h
+    ) {
+      return null;
+    }
+    const sx = ((x - displayRect.x) / displayRect.w) * STAGE_W;
+    const sy = ((y - displayRect.y) / displayRect.h) * STAGE_H;
+    const [wx, wy] = scene.camera.unproject(sx, sy, 0, STAGE_W, STAGE_H);
+    return { x: wx, y: wy };
+  };
+
+  const snapStep = () => Math.max(0, Number(options.snapStep?.() ?? 0) || 0);
+  const snappedPoint = (world, keepInBounds = true) => {
+    const step = snapStep();
+    let x = step > 0 ? Math.round(world.x / step) * step : world.x;
+    let y = step > 0 ? Math.round(world.y / step) * step : world.y;
+    if (keepInBounds) {
+      x = clamp(x, BOUNDS.minX, BOUNDS.maxX);
+      y = clamp(y, BOUNDS.minY, BOUNDS.maxY);
+    }
+    return { x, y };
+  };
+
+  const hitTest = (world) => {
+    const items = session
+      .visibleItems()
+      .map((item) => ({ item, definition: CATALOG_BY_KEY.get(item.key) }))
+      .filter(({ definition }) => definition);
+    const blocking = items
+      .filter(({ definition }) => definition.blocking)
+      .sort((a, b) => b.item.y - a.item.y);
+    const floor = items
+      .filter(({ definition }) => !definition.blocking)
+      .sort((a, b) => b.item.y - a.item.y);
+    for (const entry of [...blocking, ...floor]) {
+      const radius = entry.definition.radius + 3;
+      if (Math.hypot(world.x - entry.item.x, world.y - entry.item.y) <= radius) {
+        return entry.item;
       }
-      scene.camera.follow(player.x, player.y, dt);
-    },
-    () => {
-      let q;
-      q = scene.render({
-        scale: PIXEL_SCALE,
-        onBeforeEntities: (stage) => {
-          paintPlyGround(stage, scene.camera);
-        },
-      });
-      image.data.set(pixels);
-      offscreenContext.putImageData(image, 0, 0);
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = "#17201c";
-      ctx.fillRect(0, 0, W * PIXEL_SCALE, H * PIXEL_SCALE);
-      ctx.drawImage(
-        offscreen,
-        0,
-        0,
-        W,
-        H,
-        q.offsetX,
-        q.offsetY,
-        W * PIXEL_SCALE,
-        H * PIXEL_SCALE,
-      );
-      ctx.setTransform(PIXEL_SCALE, 0, 0, PIXEL_SCALE, 0, 0);
-      drawPlyLabels(W, H, q, scene, bots, player);
-    },
-  );
+    }
+    return null;
+  };
 
-  return () => {
-    stop();
-    keyboard.destroy();
-    joystick.destroy();
+  const placeAt = (key, world) => {
+    const point = snappedPoint(world);
+    const item = session.place(key, point.x, point.y);
+    if (!item) {
+      options.onInvalid?.(key, point.x, point.y);
+      return false;
+    }
+    return true;
+  };
+
+  const onPointerDown = (event) => {
+    if (session.state.preview) return;
+    const world = eventToWorld(event);
+    if (!world) return;
+    const hit = hitTest(world);
+    if (hit) {
+      session.select(hit.id);
+      drag = {
+        id: hit.id,
+        key: hit.key,
+        offsetX: world.x - hit.x,
+        offsetY: world.y - hit.y,
+        startX: world.x,
+        startY: world.y,
+        moved: false,
+        preview: { x: hit.x, y: hit.y, valid: true },
+      };
+      pointerId = event.pointerId;
+      canvas.setPointerCapture(pointerId);
+      event.preventDefault();
+      return;
+    }
+    if (session.state.armedKey) {
+      placeAt(session.state.armedKey, world);
+      placementHover = null;
+      event.preventDefault();
+      return;
+    }
+    session.clearSelection();
+  };
+
+  const onPointerMove = (event) => {
+    if (session.state.preview) return;
+    const world = eventToWorld(event);
+    if (!world) return;
+    if (drag && event.pointerId === pointerId) {
+      const point = snappedPoint({
+        x: world.x - drag.offsetX,
+        y: world.y - drag.offsetY,
+      });
+      const valid = session.canPlace(drag.key, point.x, point.y, drag.id);
+      drag.preview = { x: point.x, y: point.y, valid };
+      if (Math.hypot(world.x - drag.startX, world.y - drag.startY) > 1.8) {
+        drag.moved = true;
+      }
+      event.preventDefault();
+      return;
+    }
+    if (session.state.armedKey) {
+      const point = snappedPoint(world);
+      placementHover = {
+        key: session.state.armedKey,
+        x: point.x,
+        y: point.y,
+        valid: session.canPlace(session.state.armedKey, point.x, point.y),
+      };
+    } else {
+      placementHover = null;
+    }
+  };
+
+  const finishDrag = (event) => {
+    if (!drag || (pointerId !== null && event.pointerId !== pointerId)) return;
+    if (drag.moved) {
+      if (drag.preview.valid) {
+        session.move(drag.id, drag.preview.x, drag.preview.y);
+      } else {
+        options.onInvalid?.(drag.key, drag.preview.x, drag.preview.y);
+      }
+    }
+    drag = null;
+    pointerId = null;
+  };
+
+  const onPointerLeave = () => {
+    if (!drag) placementHover = null;
+  };
+
+  canvas.addEventListener("pointerdown", onPointerDown);
+  canvas.addEventListener("pointermove", onPointerMove);
+  canvas.addEventListener("pointerup", finishDrag);
+  canvas.addEventListener("pointercancel", finishDrag);
+  canvas.addEventListener("pointerleave", onPointerLeave);
+
+  const syncScene = () => {
+    scene.clear();
+    for (const item of session.visibleItems()) {
+      const volume = volumes.get(item.key);
+      if (!volume) continue;
+      scene.add({
+        id: item.id,
+        volume,
+        x: item.x,
+        y: item.y,
+        z: 0,
+        yaw: (item.angle * Math.PI) / 180,
+        radius: CATALOG_BY_KEY.get(item.key).radius,
+        shadow: true,
+      });
+    }
+  };
+
+  const deltaTransform = () => {
+    const scaleX = canvas.width / cssW;
+    const scaleY = canvas.height / cssH;
+    context.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+  };
+
+  const worldToDisplay = (x, y, z = 0) => {
+    const point = scene.camera.project(x, y, z, STAGE_W, STAGE_H);
+    return {
+      x: displayRect.x + (point.x / STAGE_W) * displayRect.w,
+      y: displayRect.y + (point.y / STAGE_H) * displayRect.h,
+    };
+  };
+
+  const drawFootprint = (x, y, key, color, label = "") => {
+    const definition = CATALOG_BY_KEY.get(key);
+    if (!definition) return;
+    const point = worldToDisplay(x, y, 0);
+    const scale = displayRect.w / STAGE_W;
+    const radiusX = definition.radius * scale;
+    const radiusY = definition.radius * scale * CAMERA.squash;
+    context.save();
+    context.lineWidth = 1.5;
+    context.strokeStyle = color;
+    context.fillStyle = `${color}22`;
+    context.setLineDash([4, 3]);
+    context.beginPath();
+    context.ellipse(point.x, point.y, radiusX, radiusY, 0, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    if (label) {
+      context.setLineDash([]);
+      context.font = '700 9px "Cascadia Mono", Consolas, monospace';
+      context.textAlign = "center";
+      context.fillStyle = "#f8f3df";
+      context.strokeStyle = "rgba(11,16,14,.9)";
+      context.lineWidth = 2.5;
+      context.strokeText(label, point.x, point.y - radiusY - 5);
+      context.fillText(label, point.x, point.y - radiusY - 5);
+    }
+    context.restore();
+  };
+
+  const draw = () => {
+    syncScene();
+    scene.render({
+      onBeforeEntities: (stage) => paintRoomGround(stage),
+    });
+    image.data.set(pixels);
+    offscreenContext.putImageData(image, 0, 0);
+
+    deltaTransform();
+    context.imageSmoothingEnabled = false;
+    context.fillStyle = "#1f2a26";
+    context.fillRect(0, 0, cssW, cssH);
+    context.drawImage(
+      offscreen,
+      0,
+      0,
+      STAGE_W,
+      STAGE_H,
+      displayRect.x,
+      displayRect.y,
+      displayRect.w,
+      displayRect.h,
+    );
+
+    const selected = session.selected();
+    if (!session.state.preview && selected) {
+      drawFootprint(
+        selected.x,
+        selected.y,
+        selected.key,
+        "#f5df86",
+        CATALOG_BY_KEY.get(selected.key).name,
+      );
+    }
+
+    const ghost = drag
+      ? {
+          key: drag.key,
+          x: drag.preview.x,
+          y: drag.preview.y,
+          valid: drag.preview.valid,
+        }
+      : placementHover;
+    if (!session.state.preview && ghost) {
+      drawFootprint(
+        ghost.x,
+        ghost.y,
+        ghost.key,
+        ghost.valid ? "#7be091" : "#ff806d",
+        ghost.valid ? "可放置" : "位置冲突",
+      );
+    }
+  };
+
+  const tick = (now) => {
+    if (destroyed) return;
+    if (now - lastDraw >= 32) {
+      draw();
+      lastDraw = now;
+    }
+    frameHandle = requestAnimationFrame(tick);
+  };
+  frameHandle = requestAnimationFrame(tick);
+
+  return {
+    destroy() {
+      destroyed = true;
+      cancelAnimationFrame(frameHandle);
+      resizeObserver.disconnect();
+      canvas.removeEventListener("pointerdown", onPointerDown);
+      canvas.removeEventListener("pointermove", onPointerMove);
+      canvas.removeEventListener("pointerup", finishDrag);
+      canvas.removeEventListener("pointercancel", finishDrag);
+      canvas.removeEventListener("pointerleave", onPointerLeave);
+    },
   };
 }
 
-function createHouseVolume(wall, roof, variant) {
-  const w = 32;
-  const l = 24;
-  const h = 25;
-  const builder = createVolume(w, l, h, {
-    name: `prototype-house-${variant}`,
-    pivot: [w / 2, l / 2, 0],
-  });
-  builder
-    .fillBox(4, 4, 1, 27, 19, 12, wall)
-    .fillBox(2, 2, 11, 29, 21, 16, roof)
-    .fillBox(4, 4, 16, 27, 19, 20, roof)
-    .fillBox(13, 20, 2, 18, 22, 8, [86, 62, 47])
-    .fillBox(7, 20, 7, 11, 21, 10, [244, 207, 105])
-    .fillBox(20, 20, 7, 24, 21, 10, [244, 207, 105])
-    .fillBox(14, 7, 21, 18, 16, 23, roof);
-  return builder.build({ normals: true, name: `prototype-house-${variant}` });
-}
+function paintRoomGround(stage) {
+  const dark = packRgba(27, 37, 33);
+  const wall = packRgba(209, 195, 163);
+  const wallShade = packRgba(179, 163, 132);
+  const floor = packRgba(184, 143, 100);
+  const floorDark = packRgba(150, 110, 75);
+  const floorLight = packRgba(199, 160, 113);
+  const windowBlue = packRgba(118, 169, 181);
+  const windowLight = packRgba(184, 220, 218);
+  const frame = packRgba(94, 73, 54);
 
-function createTreeVolume(canopy) {
-  const w = 14;
-  const l = 14;
-  const h = 24;
-  const builder = createVolume(w, l, h, {
-    name: "prototype-tree",
-    pivot: [w / 2, l / 2, 0],
-  });
-  builder
-    .fillBox(5, 5, 0, 8, 8, 10, [92, 69, 46])
-    .fillBox(2, 2, 8, 11, 11, 16, canopy)
-    .fillBox(1, 4, 11, 12, 9, 18, canopy)
-    .fillBox(4, 1, 12, 9, 12, 19, canopy)
-    .fillBox(4, 4, 19, 9, 9, 22, [84, 143, 82]);
-  return builder.build({ normals: true, name: "prototype-tree" });
-}
+  fillStageRect(stage, 0, 0, STAGE_W, STAGE_H, dark);
+  fillStageRect(stage, 12, 31, 228, 53, wall);
+  fillStageRect(stage, 12, 50, 228, 54, wallShade);
+  fillStageRect(stage, 20, 52, 220, 132, floor);
 
-function createAvatarVolume(color) {
-  const w = 8;
-  const l = 8;
-  const h = 14;
-  const builder = createVolume(w, l, h, {
-    name: "prototype-avatar",
-    pivot: [w / 2, l / 2, 0],
-  });
-  builder
-    .fillBox(2, 2, 0, 2, 3, 2, [54, 52, 50])
-    .fillBox(5, 4, 0, 5, 5, 2, [54, 52, 50])
-    .fillBox(2, 2, 2, 5, 5, 8, color)
-    .fillBox(2, 3, 8, 5, 5, 12, [231, 191, 149])
-    .fillBox(2, 2, 11, 5, 5, 13, [63, 47, 42])
-    .fillBox(3, 6, 10, 3, 6, 10, [42, 44, 45])
-    .fillBox(5, 6, 10, 5, 6, 10, [42, 44, 45]);
-  return builder.build({ normals: true, name: "prototype-avatar" });
-}
-
-function paintPlyGround(stage, camera) {
-  const grassA = packRgba(118, 149, 92);
-  const grassB = packRgba(108, 140, 83);
-  for (let y = 0; y < stage.ah; y += 12) {
-    for (let x = 0; x < stage.aw; x += 12) {
-      if ((Math.floor(x / 12) + Math.floor(y / 12)) % 2 === 0) {
-        fillStageRect(stage, x, y, x + 12, y + 12, grassB);
-      } else {
-        fillStageRect(stage, x, y, x + 12, y + 12, grassA);
-      }
+  for (let y = 59; y < 132; y += 8) {
+    fillStageRect(stage, 20, y, 220, y + 1, floorDark);
+    const offset = ((y - 59) / 8) % 2 === 0 ? 0 : 18;
+    for (let x = 34 + offset; x < 220; x += 36) {
+      fillStageRect(stage, x, y, x + 1, Math.min(y + 8, 132), floorDark);
     }
   }
-  const road = packRgba(210, 197, 156);
-  const plaza = packRgba(188, 190, 155);
-  for (const item of ROADS) {
-    paintWorldRectOnStage(stage, camera, item.x, item.y, item.w, item.h, road);
+  for (let x = 28; x < 216; x += 28) {
+    fillStageRect(stage, x, 55, x + 12, 57, floorLight);
   }
-  paintWorldRectOnStage(stage, camera, 480, 320, 74, 58, plaza);
-  paintPondOnStage(stage, camera, POND.x, POND.y, POND.r, packRgba(108, 174, 181));
-  paintPondOnStage(stage, camera, POND.x, POND.y, POND.r - 5, packRgba(122, 190, 192));
+  fillStageRect(stage, 20, 52, 220, 54, frame);
+  fillStageRect(stage, 20, 130, 220, 132, frame);
+  fillStageRect(stage, 20, 52, 22, 132, frame);
+  fillStageRect(stage, 218, 52, 220, 132, frame);
+
+  fillStageRect(stage, 91, 35, 149, 48, frame);
+  fillStageRect(stage, 94, 37, 146, 46, windowBlue);
+  fillStageRect(stage, 96, 38, 117, 44, windowLight);
+  fillStageRect(stage, 120, 36, 122, 47, frame);
+  fillStageRect(stage, 91, 40, 149, 42, frame);
+
+  fillStageRect(stage, 34, 34, 38, 51, frame);
+  fillStageRect(stage, 31, 32, 70, 36, frame);
 }
 
 function fillStageRect(stage, x0, y0, x1, y1, color) {
@@ -1134,111 +1278,221 @@ function fillStageRect(stage, x0, y0, x1, y1, color) {
   }
 }
 
-function paintWorldRectOnStage(stage, camera, x, y, width, height, color) {
-  const center = camera.project(x, y, 0, stage.aw, stage.ah);
-  const halfW = width * 0.5;
-  const halfH = height * 0.5 * camera.squash;
-  fillStageRect(
-    stage,
-    center.x - halfW,
-    center.y - halfH,
-    center.x + halfW,
-    center.y + halfH,
-    color,
+function createFurnitureVolumes() {
+  const volumes = new Map();
+  const build = (name, w, l, h, painter) => {
+    const builder = createVolume(w, l, h, {
+      name: `prototype-cabin-${name}`,
+      pivot: [w / 2, l / 2, 0],
+    });
+    painter(builder);
+    return builder.build({ normals: true, name: `prototype-cabin-${name}` });
+  };
+
+  volumes.set(
+    "rug",
+    build("rug", 40, 28, 2, (builder) => {
+      builder
+        .fillBox(1, 1, 0, 38, 26, 0, [121, 58, 55])
+        .fillBox(3, 3, 1, 36, 24, 1, [186, 91, 78])
+        .fillBox(7, 6, 1, 12, 21, 1, [224, 161, 108])
+        .fillBox(28, 6, 1, 33, 21, 1, [224, 161, 108])
+        .fillBox(15, 10, 1, 24, 17, 1, [215, 132, 92]);
+    }),
   );
+  volumes.set(
+    "sofa",
+    build("sofa", 28, 15, 15, (builder) => {
+      builder
+        .fillBox(1, 2, 1, 26, 12, 6, [68, 91, 105])
+        .fillBox(3, 2, 6, 24, 11, 8, [91, 126, 143])
+        .fillBox(1, 11, 5, 26, 13, 14, [74, 101, 117])
+        .fillBox(0, 2, 5, 2, 12, 11, [72, 96, 110])
+        .fillBox(25, 2, 5, 27, 12, 11, [72, 96, 110])
+        .fillBox(5, 7, 8, 11, 11, 10, [145, 168, 175])
+        .fillBox(17, 7, 8, 23, 11, 10, [145, 168, 175]);
+    }),
+  );
+  volumes.set(
+    "table",
+    build("table", 20, 16, 13, (builder) => {
+      builder
+        .fillBox(0, 0, 9, 19, 15, 12, [171, 121, 79])
+        .fillBox(2, 2, 10, 17, 13, 12, [198, 151, 101])
+        .fillBox(2, 2, 0, 4, 4, 8, [104, 74, 51])
+        .fillBox(15, 2, 0, 17, 4, 8, [104, 74, 51])
+        .fillBox(2, 11, 0, 4, 13, 8, [104, 74, 51])
+        .fillBox(15, 11, 0, 17, 13, 8, [104, 74, 51]);
+    }),
+  );
+  volumes.set(
+    "chair",
+    build("chair", 11, 11, 14, (builder) => {
+      builder
+        .fillBox(1, 2, 4, 9, 9, 6, [191, 136, 66])
+        .fillBox(2, 3, 7, 8, 8, 7, [222, 174, 97])
+        .fillBox(1, 8, 7, 9, 10, 13, [160, 108, 51])
+        .fillBox(1, 2, 0, 2, 3, 4, [91, 67, 48])
+        .fillBox(8, 2, 0, 9, 3, 4, [91, 67, 48])
+        .fillBox(1, 8, 0, 2, 9, 4, [91, 67, 48])
+        .fillBox(8, 8, 0, 9, 9, 4, [91, 67, 48]);
+    }),
+  );
+  volumes.set(
+    "shelf",
+    build("shelf", 23, 10, 23, (builder) => {
+      builder
+        .fillBox(1, 2, 0, 2, 8, 22, [105, 78, 54])
+        .fillBox(20, 2, 0, 21, 8, 22, [105, 78, 54])
+        .fillBox(1, 6, 1, 21, 8, 21, [122, 91, 62])
+        .fillBox(2, 2, 6, 20, 7, 7, [151, 112, 76])
+        .fillBox(2, 2, 13, 20, 7, 14, [151, 112, 76])
+        .fillBox(2, 2, 20, 20, 7, 21, [151, 112, 76])
+        .fillBox(5, 3, 7, 6, 6, 11, [185, 75, 67])
+        .fillBox(8, 3, 8, 9, 6, 12, [76, 124, 141])
+        .fillBox(14, 3, 14, 15, 6, 18, [219, 173, 81]);
+    }),
+  );
+  volumes.set(
+    "lamp",
+    build("lamp", 9, 9, 25, (builder) => {
+      builder
+        .fillBox(3, 3, 0, 5, 5, 2, [76, 74, 68])
+        .fillBox(4, 4, 2, 4, 4, 17, [99, 91, 73])
+        .fillBox(2, 2, 15, 6, 6, 23, [236, 202, 108])
+        .fillBox(3, 3, 23, 5, 5, 24, [255, 232, 157]);
+    }),
+  );
+  volumes.set(
+    "plant",
+    build("plant", 13, 13, 21, (builder) => {
+      builder
+        .fillBox(3, 3, 0, 9, 9, 6, [152, 85, 61])
+        .fillBox(4, 4, 1, 8, 8, 5, [192, 111, 77])
+        .fillBox(5, 5, 6, 7, 7, 14, [52, 108, 65])
+        .fillBox(2, 4, 9, 10, 8, 15, [67, 132, 75])
+        .fillBox(4, 2, 11, 8, 10, 18, [78, 148, 84])
+        .fillBox(5, 5, 15, 7, 8, 20, [105, 174, 96]);
+    }),
+  );
+  return volumes;
 }
 
-function paintPondOnStage(stage, camera, x, y, radius, color) {
-  const center = camera.project(x, y, 0, stage.aw, stage.ah);
-  const rx = radius;
-  const ry = radius * camera.squash;
-  for (let py = Math.max(0, Math.floor(center.y - ry)); py <= Math.min(stage.ah - 1, Math.ceil(center.y + ry)); py += 1) {
-    for (let px = Math.max(0, Math.floor(center.x - rx)); px <= Math.min(stage.aw - 1, Math.ceil(center.x + rx)); px += 1) {
-      const nx = (px - center.x) / rx;
-      const ny = (py - center.y) / ry;
-      if (nx * nx + ny * ny <= 1) {
-        stage.buf32[py * stage.aw + px] = color;
-      }
-    }
+function rotateSelected(session, delta) {
+  const item = session.selected();
+  if (item) session.rotate(item.id, delta);
+}
+
+function countChangedItems(session) {
+  const savedByKey = new Map(
+    session.state.saved.map((item, index) => [
+      item.id || `saved-${index}`,
+      JSON.stringify(item),
+    ]),
+  );
+  const workingByKey = new Map(
+    session.state.working.map((item, index) => [
+      item.id || `work-${index}`,
+      JSON.stringify(item),
+    ]),
+  );
+  let changed = 0;
+  for (const [id, value] of workingByKey) {
+    if (savedByKey.get(id) !== value) changed += 1;
   }
-}
-
-function drawPlyLabels(W, H, q, scene, bots, player) {
-  const offX = q.offsetX / PIXEL_SCALE;
-  const offY = q.offsetY / PIXEL_SCALE;
-  for (const bot of bots) {
-    const projected = scene.camera.project(bot.x, bot.y, 13, W, H);
-    const x = projected.x + offX;
-    const y = projected.y + offY;
-    drawName(ctx, x, y - 1, bot.name, false);
-    if (bot.bubble) drawSpeechBubble(ctx, x, y - 9, bot.bubble);
+  for (const id of savedByKey.keys()) {
+    if (!workingByKey.has(id)) changed += 1;
   }
-  const projected = scene.camera.project(player.x, player.y, 13, W, H);
-  drawName(ctx, projected.x + offX, projected.y + offY - 1, "你", true);
+  return changed;
 }
 
-function drawAvatar(context, x, y, color, isPlayer, bumped) {
-  const sx = Math.round(x);
-  const sy = Math.round(y);
-  const offset = bumped ? 1 : 0;
-  context.fillStyle = "rgba(18, 29, 22, 0.32)";
-  context.beginPath();
-  context.ellipse(sx + 1, sy + 1, 5, 2.5, 0, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = isPlayer ? "#fff2aa" : "rgba(20, 27, 24, 0.55)";
-  context.fillRect(sx - 4, sy - 12 + offset, 9, 13);
-  context.fillStyle = `rgb(${color.join(",")})`;
-  context.fillRect(sx - 3, sy - 11 + offset, 7, 8);
-  context.fillStyle = "#e8b990";
-  context.fillRect(sx - 3, sy - 14 + offset, 6, 5);
-  context.fillStyle = "#3d312e";
-  context.fillRect(sx - 3, sy - 15 + offset, 6, 2);
-  context.fillStyle = "#25302e";
-  context.fillRect(sx - 2, sy - 12 + offset, 1, 1);
-  context.fillRect(sx + 1, sy - 12 + offset, 1, 1);
+function attachStatePeek(root, session) {
+  const pre = root.querySelector(".state-peek pre");
+  const update = () => {
+    const selected = session.selected();
+    pre.textContent = JSON.stringify(
+      {
+        mode: session.state.preview ? "visitor-preview" : "edit",
+        selected: selected
+          ? {
+              id: selected.id,
+              key: selected.key,
+              x: Number(selected.x.toFixed(1)),
+              y: Number(selected.y.toFixed(1)),
+              angle: normalizeAngle(selected.angle),
+            }
+          : null,
+        armedKey: session.state.armedKey,
+        workingCount: session.state.working.length,
+        savedCount: session.state.saved.length,
+        dirty: session.dirty(),
+        changedItems: countChangedItems(session),
+        undoDepth: session.state.undoStack.length,
+        working: session.state.working.map((item) => ({
+          ...item,
+          x: Number(item.x.toFixed(1)),
+          y: Number(item.y.toFixed(1)),
+          angle: normalizeAngle(item.angle),
+        })),
+        saved: session.state.saved.map((item) => ({
+          ...item,
+          x: Number(item.x.toFixed(1)),
+          y: Number(item.y.toFixed(1)),
+          angle: normalizeAngle(item.angle),
+        })),
+      },
+      null,
+      2,
+    );
+  };
+  update();
+  return session.subscribe(update);
 }
 
-function drawName(context, x, y, name, isPlayer) {
-  context.font = '700 5px "Cascadia Mono", Consolas, monospace';
-  context.textAlign = "center";
-  context.textBaseline = "bottom";
-  context.lineWidth = 1.3;
-  context.strokeStyle = "rgba(13, 21, 18, 0.86)";
-  context.strokeText(name, Math.round(x), Math.round(y));
-  context.fillStyle = isPlayer ? "#fff1a8" : "#f8f2df";
-  context.fillText(name, Math.round(x), Math.round(y));
+function furnitureCardHtml(item, options = {}) {
+  const classes = ["furniture-card"];
+  if (options.armed) classes.push("is-armed");
+  if (options.selected) classes.push("is-selected");
+  return `
+    <button
+      type="button"
+      class="${classes.join(" ")}"
+      data-key="${item.key}"
+      aria-pressed="${Boolean(options.armed || options.selected)}"
+      ${options.disabled ? "disabled" : ""}
+    >
+      <span class="furniture-swatch" style="background:${item.swatch}"></span>
+      <span>${item.name}</span>
+      <small>${item.blocking ? `${item.category} · 占位` : `${item.category} · 可叠放`}</small>
+    </button>
+  `;
 }
 
-function drawSpeechBubble(context, x, y, text) {
-  context.font = '700 5px "Cascadia Mono", Consolas, monospace';
-  const width = Math.max(20, context.measureText(text).width + 7);
-  const left = Math.round(x - width / 2);
-  const top = Math.round(y - 8);
-  context.fillStyle = "rgba(19, 28, 24, 0.34)";
-  context.fillRect(left + 1, top + 2, width, 8);
-  context.fillStyle = "#fff4cf";
-  context.fillRect(left, top, width, 8);
-  context.fillStyle = "#fff4cf";
-  context.beginPath();
-  context.moveTo(Math.round(x - 2), top + 8);
-  context.lineTo(Math.round(x), top + 11);
-  context.lineTo(Math.round(x + 3), top + 8);
-  context.closePath();
-  context.fill();
-  context.fillStyle = "#27332f";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText(text, Math.round(x), top + 4);
+function showToast(message) {
+  clearTimeout(toastTimer);
+  toastElement.textContent = message;
+  toastElement.classList.add("is-visible");
+  toastTimer = window.setTimeout(() => {
+    toastElement.classList.remove("is-visible");
+  }, 2200);
+}
+
+function normalizeAngle(angle) {
+  return ((Math.round(angle) % 360) + 360) % 360;
 }
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-const initial = new URL(location.href);
-if (!initial.searchParams.has("variant")) {
-  initial.searchParams.set("variant", currentVariant);
-  history.replaceState(null, "", initial);
+function clone(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+const initialUrl = new URL(location.href);
+if (!initialUrl.searchParams.has("variant")) {
+  initialUrl.searchParams.set("variant", currentVariant);
+  history.replaceState(null, "", initialUrl);
 }
 variantLabel.textContent = VARIANTS[currentVariant].label;
-mountCurrentVariant();
+mountVariant();
