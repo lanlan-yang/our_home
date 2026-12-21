@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      DATA_DIR: ${{ github.workspace }}/.ci-data
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # 锁定依赖：干净工作区必须能装、能查、能构建。
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+
+      # 显式迁移 + 真实进程启动，确认服务端能在 CI 的干净数据目录里跑起来。
+      - name: Migrate and run server
+        run: |
+          set -eu
+          npm run db:migrate
+          node --experimental-sqlite packages/server/dist/index.js &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8787/healthz; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "server did not become healthy" >&2
+          exit 1

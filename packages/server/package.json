@@ -1,0 +1,23 @@
+{
+  "name": "@our-town/server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "dev": "node --experimental-sqlite --import tsx --watch src/index.ts",
+    "start": "node --experimental-sqlite dist/index.js",
+    "db:migrate": "node --experimental-sqlite --import tsx src/cli/migrate.ts",
+    "test": "node --experimental-sqlite --import tsx --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@our-town/protocol": "*",
+    "@our-town/simulation": "*",
+    "fastify": "^5.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.1"
+  }
+}

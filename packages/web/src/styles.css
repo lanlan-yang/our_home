@@ -1,0 +1,144 @@
+:root {
+  color-scheme: light;
+  --ink: #1f2a20;
+  --ink-soft: #4a5a4b;
+  --leaf: #6f9b63;
+  --leaf-deep: #3f6b46;
+  --meadow: #dbe7cf;
+  --meadow-deep: #b9cdaa;
+  --paper: #f6f4ea;
+  --bad: #a8443c;
+  --ok: #3f6b46;
+  font-family: 'Inter', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 20% 0%, #eef3e2 0%, transparent 55%),
+    linear-gradient(180deg, #f8f6ee 0%, #e8eeda 100%);
+  color: var(--ink);
+}
+
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 48px 24px 72px;
+}
+
+.page__eyebrow {
+  margin: 0 0 8px;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.page__title {
+  margin: 0;
+  font-size: clamp(32px, 6vw, 52px);
+  letter-spacing: 0.04em;
+  color: var(--leaf-deep);
+}
+
+.page__lede {
+  max-width: 46ch;
+  margin: 12px 0 20px;
+  line-height: 1.7;
+  color: var(--ink-soft);
+}
+
+.badge {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--meadow-deep);
+  background: var(--paper);
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.badge--ok {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+
+.badge--bad {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.notice {
+  padding: 16px 20px;
+  border-radius: 14px;
+  background: var(--paper);
+  border: 1px solid var(--meadow-deep);
+  color: var(--ink-soft);
+}
+
+.notice--error {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.town {
+  margin-top: 28px;
+}
+
+.town__ground {
+  position: relative;
+  width: 100%;
+  border-radius: 20px;
+  border: 1px solid var(--meadow-deep);
+  background:
+    repeating-linear-gradient(135deg, rgba(111, 155, 99, 0.07) 0 12px, transparent 12px 24px),
+    linear-gradient(180deg, var(--meadow) 0%, #cfdfc0 100%);
+  box-shadow: inset 0 0 60px rgba(63, 107, 70, 0.12);
+  overflow: hidden;
+}
+
+.plot {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px dashed rgba(63, 107, 70, 0.55);
+  background: rgba(255, 255, 255, 0.42);
+  text-align: center;
+}
+
+.plot__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--leaf-deep);
+}
+
+.plot__hint {
+  font-size: 11px;
+  color: var(--ink-soft);
+}
+
+.town__footnote {
+  margin-top: 14px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 560px) {
+  .page {
+    padding: 32px 16px 56px;
+  }
+
+  .plot__label,
+  .plot__hint {
+    font-size: 10px;
+  }
+}

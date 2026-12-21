@@ -1,0 +1,91 @@
+import { Worker } from 'node:worker_threads';
+import type { Town } from '@our-town/protocol';
+import type { DbRequest, DbResponseMessage, DbResult, DbStatus, MigrationReport } from './messages.js';
+
+const moduleUrl = new URL(import.meta.url);
+// 源码里 worker 是 .ts（由 tsx 加载），构建后是 .js；按当前模块的扩展名选择，避免两套入口。
+const workerExtension = moduleUrl.pathname.endsWith('.ts') ? '.ts' : '.js';
+const workerUrl = new URL(`./db-worker${workerExtension}`, moduleUrl);
+
+interface Pending {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+}
+
+/** 主线程侧的数据库入口：把命令发给专用 Worker，主线程自身不加载同步驱动。 */
+export class DbClient {
+  readonly #worker: Worker;
+  readonly #pending = new Map<number, Pending>();
+  #nextId = 1;
+  #closed = false;
+
+  constructor(dataDir: string) {
+    this.#worker = new Worker(workerUrl, { workerData: { dataDir } });
+    this.#worker.on('message', (message: DbResponseMessage) => {
+      const pending = this.#pending.get(message.id);
+      if (pending === undefined) {
+        return;
+      }
+      this.#pending.delete(message.id);
+      if (message.ok) {
+        pending.resolve(message.data);
+      } else {
+        pending.reject(new Error(message.error));
+      }
+    });
+    this.#worker.on('error', (error: Error) => {
+      this.#failAll(error);
+    });
+    this.#worker.on('exit', (code) => {
+      this.#closed = true;
+      if (code !== 0) {
+        this.#failAll(new Error(`database worker exited with code ${code}`));
+      }
+    });
+  }
+
+  #failAll(error: Error): void {
+    for (const pending of this.#pending.values()) {
+      pending.reject(error);
+    }
+    this.#pending.clear();
+  }
+
+  #call<T extends DbRequest>(request: T): Promise<DbResult<T>> {
+    if (this.#closed) {
+      return Promise.reject(new Error('database worker is closed'));
+    }
+    const id = this.#nextId;
+    this.#nextId += 1;
+    return new Promise<DbResult<T>>((resolve, reject) => {
+      this.#pending.set(id, {
+        resolve: resolve as (value: unknown) => void,
+        reject,
+      });
+      this.#worker.postMessage({ id, request });
+    });
+  }
+
+  /** 读写游标是否可用，以及数据库结构版本与代码期望是否一致。 */
+  ping(): Promise<DbStatus> {
+    return this.#call({ type: 'ping' });
+  }
+
+  getTown(): Promise<Town> {
+    return this.#call({ type: 'town' });
+  }
+
+  /** 显式迁移：只由 CLI 或显式脚本调用，应用启动不会自动执行。 */
+  migrate(): Promise<MigrationReport> {
+    return this.#call({ type: 'migrate' });
+  }
+
+  async close(): Promise<void> {
+    if (this.#closed) {
+      return;
+    }
+    this.#closed = true;
+    this.#failAll(new Error('database worker is closing'));
+    await this.#worker.terminate();
+  }
+}

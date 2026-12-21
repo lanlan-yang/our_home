@@ -1,0 +1,28 @@
+import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export interface RuntimeConfig {
+  /** 应用只监听回环，公网入口由 Nginx 终止 TLS 后转发。 */
+  host: string;
+  port: number;
+  /** 数据库文件所在目录，位于发布目录之外，随部署保留。 */
+  dataDir: string;
+}
+
+const DEFAULT_HOST = '127.0.0.1';
+const DEFAULT_PORT = 8787;
+/** 默认数据目录固定指向仓库根（src 与 dist 到根都是三层），与启动时的工作目录无关。 */
+const DEFAULT_DATA_DIR = fileURLToPath(new URL('../../../data', import.meta.url));
+
+export function resolveConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConfig {
+  const rawPort = env.PORT;
+  const port = rawPort === undefined || rawPort === '' ? DEFAULT_PORT : Number.parseInt(rawPort, 10);
+  if (!Number.isInteger(port) || port < 0 || port > 65535) {
+    throw new Error(`invalid PORT: ${String(rawPort)}`);
+  }
+  const rawDataDir = env.DATA_DIR;
+  const dataDir = resolve(
+    rawDataDir === undefined || rawDataDir === '' ? DEFAULT_DATA_DIR : rawDataDir,
+  );
+  return { host: env.HOST ?? DEFAULT_HOST, port, dataDir };
+}
