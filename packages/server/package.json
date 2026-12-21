@@ -10,9 +10,11 @@
     "dev": "node --experimental-sqlite --import tsx --watch src/index.ts",
     "start": "node --experimental-sqlite dist/index.js",
     "db:migrate": "node --experimental-sqlite --import tsx src/cli/migrate.ts",
+    "admin": "node --experimental-sqlite --import tsx src/cli/admin.ts",
     "test": "node --experimental-sqlite --import tsx --test test/*.test.ts"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.6",
     "@our-town/protocol": "*",
     "@our-town/simulation": "*",
     "fastify": "^5.2.1"

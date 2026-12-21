@@ -7,6 +7,13 @@ import { z } from 'zod';
 export const API_VERSION = 1 as const;
 export const API_BASE_PATH = '/api/v1' as const;
 export const HEALTH_PATH = '/healthz' as const;
+/** 用一次性登录码激活账号（首次同时设置昵称）。 */
+export const AUTH_ACTIVATE_PATH = `${API_BASE_PATH}/auth/activate` as const;
+/** 当前登录镇民的身份查询。 */
+export const ME_PATH = `${API_BASE_PATH}/me` as const;
+
+/** 昵称长度上限（按用户感知字符计）；客户端提示与服务端校验共用同一个值。 */
+export const NICKNAME_MAX_LENGTH = 20 as const;
 
 /** 一个预设地块在小镇中的固定位置与尺寸，单位为小镇坐标。 */
 export const PlotSchema = z.object({
@@ -43,3 +50,48 @@ export const HealthResponseSchema = z.object({
   persistence: z.enum(['ready', 'unavailable']),
 });
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+/** 当前镇民的身份：只包含对外可见的镇民 id 与昵称。 */
+export const ResidentSchema = z.object({
+  id: z.string().uuid(),
+  nickname: z.string().min(1),
+});
+export type Resident = z.infer<typeof ResidentSchema>;
+
+/** 激活请求只提交登录码；昵称仅在首次激活时必填。 */
+export const ActivateRequestSchema = z.object({
+  code: z.string().min(1),
+  nickname: z.string().optional(),
+});
+export type ActivateRequest = z.infer<typeof ActivateRequestSchema>;
+
+/** 激活成功与身份查询返回相同的身份形状。 */
+export const IdentityResponseSchema = z.object({
+  apiVersion: z.literal(API_VERSION),
+  resident: ResidentSchema,
+});
+export type IdentityResponse = z.infer<typeof IdentityResponseSchema>;
+export const ActivateResponseSchema = IdentityResponseSchema;
+export const MeResponseSchema = IdentityResponseSchema;
+export type ActivateResponse = z.infer<typeof ActivateResponseSchema>;
+export type MeResponse = z.infer<typeof MeResponseSchema>;
+
+/** 所有 API 错误都由稳定的错误码与可理解的中文提示组成。 */
+export const ApiErrorCodeSchema = z.enum([
+  'invalid_code',
+  'nickname_required',
+  'nickname_invalid',
+  'nickname_taken',
+  'rate_limited',
+  'unauthorized',
+  'invalid_request',
+  'not_found',
+  'internal_error',
+]);
+export type ApiErrorCode = z.infer<typeof ApiErrorCodeSchema>;
+
+export const ApiErrorSchema = z.object({
+  error: ApiErrorCodeSchema,
+  message: z.string().min(1),
+});
+export type ApiError = z.infer<typeof ApiErrorSchema>;

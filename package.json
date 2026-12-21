@@ -17,6 +17,7 @@
     "typecheck": "npm run build -w @our-town/protocol && npm run build -w @our-town/simulation && npm run typecheck -w @our-town/protocol && npm run typecheck -w @our-town/simulation && npm run typecheck -w @our-town/server && npm run typecheck -w @our-town/web",
     "test": "npm run build -w @our-town/protocol && npm run build -w @our-town/simulation && npm run test -w @our-town/simulation && npm run test -w @our-town/server",
     "db:migrate": "npm run db:migrate -w @our-town/server",
+    "admin": "npm run admin -w @our-town/server --",
     "dev": "npm run build -w @our-town/protocol && npm run build -w @our-town/simulation && npm run db:migrate && concurrently -n server,web -c blue,green \"npm run dev -w @our-town/server\" \"npm run dev -w @our-town/web\"",
     "start": "npm run start -w @our-town/server"
   },

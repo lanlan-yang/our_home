@@ -1,4 +1,4 @@
-import type { Town } from '@our-town/protocol';
+import type { Resident, Town } from '@our-town/protocol';
 
 /** 数据库 Worker 对外暴露的命令集合，每条命令都有明确的返回类型。 */
 export interface DbCommands {
@@ -6,10 +6,77 @@ export interface DbCommands {
   town: { request: { type: 'town' }; result: Town };
   migrate: { request: { type: 'migrate' }; result: MigrationReport };
   close: { request: { type: 'close' }; result: { closed: true } };
+  'admin:create-resident': {
+    request: {
+      type: 'admin:create-resident';
+      accountId: string;
+      residentId: string;
+      createdAt: string;
+      loginCode: LoginCodeInput;
+    };
+    result: { accountId: string; residentId: string };
+  };
+  'admin:regenerate-login-code': {
+    request: {
+      type: 'admin:regenerate-login-code';
+      residentId: string;
+      loginCode: LoginCodeInput;
+    };
+    result: RegenerateLoginCodeOutcome;
+  };
+  'auth:activate': {
+    request: {
+      type: 'auth:activate';
+      codeHash: string;
+      now: string;
+      nickname?: string;
+      session: NewSessionInput;
+    };
+    result: ActivateOutcome;
+  };
+  'auth:resolve-access': {
+    request: { type: 'auth:resolve-access'; tokenHash: string; now: string };
+    result: Resident | null;
+  };
 }
 
 export type DbRequest = DbCommands[keyof DbCommands]['request'];
 export type DbResult<T extends DbRequest> = DbCommands[T['type']]['result'];
+
+/** 一次性登录码：主线程只把摘要与有效期交给 Worker，明文不进入数据库边界。 */
+export interface LoginCodeInput {
+  id: string;
+  codeHash: string;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface SessionTokenInput {
+  id: string;
+  hash: string;
+  expiresAt: string;
+}
+
+/** 激活成功时要写入的初始双令牌会话：摘要由主线程计算，Worker 只负责事务落库。 */
+export interface NewSessionInput {
+  id: string;
+  createdAt: string;
+  refreshExpiresAt: string;
+  accessToken: SessionTokenInput;
+  refreshToken: SessionTokenInput;
+}
+
+/** 激活事务的结果：业务错误以稳定码返回，不依赖异常文本。 */
+export type ActivateOutcome =
+  | { outcome: 'ok'; resident: Resident; sessionId: string }
+  | { outcome: 'invalid_code' }
+  | { outcome: 'nickname_required' }
+  | { outcome: 'nickname_invalid' }
+  | { outcome: 'nickname_taken' };
+
+export type RegenerateLoginCodeOutcome =
+  | { outcome: 'ok'; accountId: string }
+  | { outcome: 'resident_not_found' };
 
 /** 持久化状态：健康检查与启动校验共用的最小事实。 */
 export interface DbStatus {

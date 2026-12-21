@@ -1,118 +1,23 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
 import { TOWN_NAME, PLOT_COUNT } from '@our-town/simulation';
 import { HealthResponseSchema, TownResponseSchema, type TownResponse } from '@our-town/protocol';
 import { buildApp } from '../src/app.js';
 import { DbClient } from '../src/db/client.js';
+import {
+  MIGRATE_ENTRY,
+  SERVER_ENTRY,
+  runNode,
+  startServer,
+} from './harness.js';
 
 /**
  * 运行系统测试：从 HTTP 进入真实的 Fastify 进程与真实的临时 SQLite 数据目录，
  * 不 mock Repository、handler 或数据库；只通过外部可观察行为验收本票闭环。
  */
-
-const SERVER_ENTRY = fileURLToPath(new URL('../src/index.ts', import.meta.url));
-const MIGRATE_ENTRY = fileURLToPath(new URL('../src/cli/migrate.ts', import.meta.url));
-const TSX_ARGS = ['--experimental-sqlite', '--import', 'tsx'];
-
-interface CliResult {
-  code: number | null;
-  stdout: string;
-  stderr: string;
-}
-
-function runNode(entry: string, env: NodeJS.ProcessEnv): Promise<CliResult> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [...TSX_ARGS, entry], {
-      env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stdout = '';
-    let stderr = '';
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      stdout += chunk;
-    });
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on('error', reject);
-    child.on('close', (code) => {
-      resolve({ code, stdout, stderr });
-    });
-  });
-}
-
-interface RunningServer {
-  url: string;
-  stop: () => Promise<void>;
-}
-
-function startServer(dataDir: string): Promise<RunningServer> {
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [...TSX_ARGS, SERVER_ENTRY], {
-      env: { ...process.env, DATA_DIR: dataDir, PORT: '0', HOST: '127.0.0.1' },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    let stderr = '';
-    let settled = false;
-    const timer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        child.kill();
-        reject(new Error(`server did not start in time; stderr: ${stderr}`));
-      }
-    }, 30_000);
-
-    child.stdout.setEncoding('utf8');
-    child.stdout.on('data', (chunk: string) => {
-      const match = /listening on (http:\/\/127\.0\.0\.1:\d+)/.exec(chunk);
-      if (match !== null && !settled) {
-        settled = true;
-        clearTimeout(timer);
-        const url = match[1]!;
-        resolve({
-          url,
-          stop: async () => {
-            if (child.exitCode !== null) {
-              return;
-            }
-            const closed = new Promise<void>((done) => {
-              child.once('close', () => {
-                done();
-              });
-            });
-            child.kill();
-            await closed;
-          },
-        });
-      }
-    });
-    child.stderr.setEncoding('utf8');
-    child.stderr.on('data', (chunk: string) => {
-      stderr += chunk;
-    });
-    child.on('error', (error) => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(timer);
-        reject(error);
-      }
-    });
-    child.on('close', (code) => {
-      if (!settled) {
-        settled = true;
-        clearTimeout(timer);
-        reject(new Error(`server exited early with code ${String(code)}; stderr: ${stderr}`));
-      }
-    });
-  });
-}
 
 test('干净数据目录：显式迁移幂等，进程可服务，小镇空壳持久一致', async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), 'our-town-'));
@@ -120,12 +25,12 @@ test('干净数据目录：显式迁移幂等，进程可服务，小镇空壳�
 
   try {
     await t.test('显式迁移可以重复执行且不产生重复实体', async () => {
-      const first = await runNode(MIGRATE_ENTRY, env);
+      const first = await runNode(MIGRATE_ENTRY, [], env);
       assert.equal(first.code, 0, first.stderr);
-      assert.match(first.stdout, /schema version: 1\b/);
-      assert.match(first.stdout, /applied: 1\b/);
+      assert.match(first.stdout, /schema version: 2\b/);
+      assert.match(first.stdout, /applied: 1, 2\b/);
 
-      const second = await runNode(MIGRATE_ENTRY, env);
+      const second = await runNode(MIGRATE_ENTRY, [], env);
       assert.equal(second.code, 0, second.stderr);
       assert.match(second.stdout, /already up to date/);
     });
@@ -174,7 +79,7 @@ test('干净数据目录：显式迁移幂等，进程可服务，小镇空壳�
 test('未迁移的数据目录会拒绝启动，而不是自动迁移', async () => {
   const dataDir = await mkdtemp(join(tmpdir(), 'our-town-unmigrated-'));
   try {
-    const result = await runNode(SERVER_ENTRY, { ...process.env, DATA_DIR: dataDir, PORT: '0' });
+    const result = await runNode(SERVER_ENTRY, [], { ...process.env, DATA_DIR: dataDir, PORT: '0' });
     assert.equal(result.code, 1);
     assert.match(result.stderr, /npm run db:migrate/);
   } finally {

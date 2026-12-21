@@ -1,6 +1,16 @@
 import { Worker } from 'node:worker_threads';
-import type { Town } from '@our-town/protocol';
-import type { DbRequest, DbResponseMessage, DbResult, DbStatus, MigrationReport } from './messages.js';
+import type { Resident, Town } from '@our-town/protocol';
+import type {
+  ActivateOutcome,
+  DbRequest,
+  DbResponseMessage,
+  DbResult,
+  DbStatus,
+  LoginCodeInput,
+  MigrationReport,
+  NewSessionInput,
+  RegenerateLoginCodeOutcome,
+} from './messages.js';
 
 const moduleUrl = new URL(import.meta.url);
 // 源码里 worker 是 .ts（由 tsx 加载），构建后是 .js；按当前模块的扩展名选择，避免两套入口。
@@ -78,6 +88,39 @@ export class DbClient {
   /** 显式迁移：只由 CLI 或显式脚本调用，应用启动不会自动执行。 */
   migrate(): Promise<MigrationReport> {
     return this.#call({ type: 'migrate' });
+  }
+
+  /** 管理员 CLI：创建账号、镇民与第一枚一次性登录码（只收到摘要）。 */
+  adminCreateResident(input: {
+    accountId: string;
+    residentId: string;
+    createdAt: string;
+    loginCode: LoginCodeInput;
+  }): Promise<{ accountId: string; residentId: string }> {
+    return this.#call({ type: 'admin:create-resident', ...input });
+  }
+
+  /** 管理员 CLI：为已有镇民重新生成登录码，并让旧未使用码失效。 */
+  adminRegenerateLoginCode(input: {
+    residentId: string;
+    loginCode: LoginCodeInput;
+  }): Promise<RegenerateLoginCodeOutcome> {
+    return this.#call({ type: 'admin:regenerate-login-code', ...input });
+  }
+
+  /** 激活事务：校验码与昵称、消费登录码并落库初始会话。 */
+  authActivate(input: {
+    codeHash: string;
+    now: string;
+    nickname?: string;
+    session: NewSessionInput;
+  }): Promise<ActivateOutcome> {
+    return this.#call({ type: 'auth:activate', ...input });
+  }
+
+  /** 按访问令牌摘要解析当前镇民；无效时返回 null。 */
+  authResolveAccess(tokenHash: string, now: string): Promise<Resident | null> {
+    return this.#call({ type: 'auth:resolve-access', tokenHash, now });
   }
 
   async close(): Promise<void> {
