@@ -1,0 +1,55 @@
+[Unit]
+Description=Our Town pixel town server
+Documentation=https://github.com/lanlan-yang/our_home
+After=network-online.target
+Wants=network-online.target
+# 有限重启：60 秒内最多尝试启动 5 次，超过后停止重试，避免故障循环拖垮共享主机。
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+# 独立、非登录系统用户；公网连接只能由同机 Nginx 转发到回环端口。
+User=ourtown
+Group=ourtown
+WorkingDirectory=/opt/our-town/current
+EnvironmentFile=/etc/our-town/our-town.env
+ExecStart=/usr/bin/node --experimental-sqlite /opt/our-town/current/packages/server/dist/index.js
+KillSignal=SIGTERM
+TimeoutStopSec=15
+Restart=on-failure
+RestartSec=2
+
+# 资源约束：4 核 4 GB 主机需要与既有 ai-course-v2 站点和 FreeCAD 容器共存。
+MemoryAccounting=true
+MemoryHigh=384M
+MemoryMax=512M
+CPUAccounting=true
+CPUQuota=100%
+TasksMax=64
+LimitNOFILE=4096
+
+# 最小权限沙箱：系统盘只读，只有数据目录可写；数据目录由 systemd 创建并归属 ourtown。
+StateDirectory=our-town
+StateDirectoryMode=0750
+ReadWritePaths=/var/lib/our-town
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+LockPersonality=true
+UMask=0027
+
+# 日志交给 journald 收集；应用只写脱敏后的访问与错误摘要。
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=our-town
+
+[Install]
+WantedBy=multi-user.target

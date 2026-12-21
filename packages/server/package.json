@@ -9,6 +9,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "dev": "node --experimental-sqlite --import tsx --watch src/index.ts",
     "start": "node --experimental-sqlite dist/index.js",
+    "status": "node --experimental-sqlite dist/cli/status.js",
     "db:migrate": "node --experimental-sqlite --import tsx src/cli/migrate.ts",
     "admin": "node --experimental-sqlite --import tsx src/cli/admin.ts",
     "test": "node --experimental-sqlite --import tsx --test test/*.test.ts"

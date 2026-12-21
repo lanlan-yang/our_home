@@ -56,3 +56,66 @@ jobs:
           done
           echo "web preview did not serve the bundle" >&2
           exit 1
+
+  release-artifact:
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      # Linux CI 生成不可变发布包：只含 dist、migrations 与生产依赖，服务器无需安装或构建。
+      - name: Package immutable release
+        run: |
+          node scripts/package-release.mjs \
+            --release-id "${GITHUB_SHA::7}-${GITHUB_RUN_NUMBER}" \
+            --out-dir dist-release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: our-town-release
+          path: dist-release/
+          if-no-files-found: error
+
+  deploy-demo:
+    needs: release-artifact
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: our-town-release
+          path: dist-release
+
+      # 在隔离目录模拟 Ubuntu 主机：解包 CI 产物 -> 显式迁移 -> 健康检查 -> 回滚 -> 拒绝不兼容回滚 -> 保留 5 个发布。
+      - name: Isolated deploy, health check and rollback demo
+        run: |
+          set -euo pipefail
+          artifact="$(find dist-release -maxdepth 1 -name 'our-town-*.tar.gz' | head -n 1)"
+          test -n "$artifact"
+          node scripts/demo-isolated.mjs --artifact "$artifact"
+
+      - name: Install nginx for config validation
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq nginx
+
+      - name: Verify independent nginx site syntax
+        run: bash scripts/check-nginx-config.sh
+
+      - name: Check host scripts syntax
+        run: |
+          bash -n deploy/install-host.sh
+          bash -n scripts/check-nginx-config.sh

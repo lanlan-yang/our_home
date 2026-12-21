@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 export const SERVER_ENTRY = fileURLToPath(new URL('../src/index.ts', import.meta.url));
 export const MIGRATE_ENTRY = fileURLToPath(new URL('../src/cli/migrate.ts', import.meta.url));
 export const ADMIN_ENTRY = fileURLToPath(new URL('../src/cli/admin.ts', import.meta.url));
+export const STATUS_ENTRY = fileURLToPath(new URL('../src/cli/status.ts', import.meta.url));
 export const TSX_ARGS = ['--experimental-sqlite', '--import', 'tsx'];
 
 export interface CliResult {
@@ -40,6 +41,8 @@ export function runNode(entry: string, args: string[], env: NodeJS.ProcessEnv): 
 export interface RunningServer {
   url: string;
   stop: () => Promise<void>;
+  /** 服务进程的 stdout/stderr 快照，用于断言脱敏日志不泄露敏感内容。 */
+  logs: () => { stdout: string; stderr: string };
 }
 
 export function startServer(dataDir: string): Promise<RunningServer> {
@@ -48,6 +51,7 @@ export function startServer(dataDir: string): Promise<RunningServer> {
       env: { ...process.env, DATA_DIR: dataDir, PORT: '0', HOST: '127.0.0.1' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+    let stdout = '';
     let stderr = '';
     let settled = false;
     const timer = setTimeout(() => {
@@ -60,13 +64,15 @@ export function startServer(dataDir: string): Promise<RunningServer> {
 
     child.stdout.setEncoding('utf8');
     child.stdout.on('data', (chunk: string) => {
-      const match = /listening on (http:\/\/127\.0\.0\.1:\d+)/.exec(chunk);
+      stdout += chunk;
+      const match = /listening on (http:\/\/127\.0\.0\.1:\d+)/.exec(stdout);
       if (match !== null && !settled) {
         settled = true;
         clearTimeout(timer);
         const url = match[1]!;
         resolve({
           url,
+          logs: () => ({ stdout, stderr }),
           stop: async () => {
             if (child.exitCode !== null) {
               return;

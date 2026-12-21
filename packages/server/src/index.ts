@@ -2,6 +2,7 @@ import { buildApp } from './app.js';
 import { resolveConfig } from './config.js';
 import { DbClient } from './db/client.js';
 import { schemaMatchesCode } from './db/messages.js';
+import { formatError } from './logging.js';
 
 const config = resolveConfig();
 const db = new DbClient(config.dataDir);
@@ -36,7 +37,7 @@ async function main(): Promise<void> {
 }
 
 main().catch(async (error: unknown) => {
-  console.error(`[server] failed to start: ${error instanceof Error ? error.message : String(error)}`);
+  console.error(`[server] failed to start: ${formatError(error)}`);
   await db.close();
   process.exitCode = 1;
 });

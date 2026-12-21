@@ -29,6 +29,7 @@ import {
 import { LoginRateLimiter } from './auth/rate-limit.js';
 import type { DbClient } from './db/client.js';
 import { schemaMatchesCode, type NewSessionInput } from './db/messages.js';
+import { formatError, logAccess } from './logging.js';
 
 /** 健康检查最多等这么久，超时即视为持久化不可用，绝不挂住探针。 */
 const HEALTH_TIMEOUT_MS = 1_000;
@@ -138,6 +139,16 @@ export function buildApp(db: DbClient): FastifyInstance {
     if (request.url.startsWith(`${API_BASE_PATH}/`)) {
       reply.header('cache-control', 'no-store');
     }
+  });
+
+  // 脱敏访问日志：只记录方法、去查询串的路径、状态码与耗时，不记录请求头、Cookie 或正文。
+  app.addHook('onResponse', async (request, reply) => {
+    logAccess({
+      method: request.method,
+      path: request.url,
+      status: reply.statusCode,
+      durationMs: reply.elapsedTime,
+    });
   });
 
   // 非安全方法必须使用 JSON，并在浏览器带 Origin 时校验与 Host 同源。
@@ -282,7 +293,8 @@ export function buildApp(db: DbClient): FastifyInstance {
     if (statusCode >= 400 && statusCode < 500) {
       return sendError(reply, statusCode, 'invalid_request', '请求格式不正确');
     }
-    console.error('[server] request failed:', error.message);
+    // 5xx 只写脱敏后的错误摘要，不输出堆栈、请求体或请求头。
+    console.error(`[server] request failed: ${formatError(error)}`);
     return sendError(reply, 500, 'internal_error', '服务器暂时无法处理请求');
   });
 
