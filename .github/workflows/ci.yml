@@ -45,7 +45,7 @@ jobs:
       - name: Serve built web bundle
         run: |
           set -eu
-          npm run preview -w @our-town/web -- --port 4173 &
+          npm run preview -w @our-town/web -- --host 127.0.0.1 --port 4173 &
           preview_pid=$!
           trap 'kill "$preview_pid"' EXIT
           for _ in $(seq 1 30); do
