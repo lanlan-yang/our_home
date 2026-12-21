@@ -84,6 +84,12 @@ export class DbClient {
     if (this.#closed) {
       return;
     }
+    try {
+      // 先让 Worker 自己关库（WAL checkpoint 与句柄释放都在它内部），再终止线程。
+      await this.#call({ type: 'close' });
+    } catch {
+      // 关库失败不应该阻止进程退出。
+    }
     this.#closed = true;
     this.#failAll(new Error('database worker is closing'));
     await this.#worker.terminate();

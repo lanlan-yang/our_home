@@ -1,5 +1,6 @@
 import {
   API_BASE_PATH,
+  HEALTH_PATH,
   HealthResponseSchema,
   TownResponseSchema,
   type HealthResponse,
@@ -7,7 +8,7 @@ import {
 } from '@our-town/protocol';
 
 export async function fetchHealth(signal: AbortSignal): Promise<HealthResponse> {
-  const response = await fetch('/healthz', { signal, headers: { accept: 'application/json' } });
+  const response = await fetch(HEALTH_PATH, { signal, headers: { accept: 'application/json' } });
   const body: unknown = await response.json();
   return HealthResponseSchema.parse(body);
 }

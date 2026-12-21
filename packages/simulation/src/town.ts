@@ -2,10 +2,9 @@ import type { Plot } from '@our-town/protocol';
 
 /** 唯一小镇的固定身份。UUID 一旦发布就不能改变，否则迁移会创建第二个小镇。 */
 export const TOWN_ID = '6f1d3c1e-0b2a-4d55-9a41-1f0f2b8f7c11';
-export const TOWN_SLUG = 'creek-meadow';
 export const TOWN_NAME = '溪畔花田';
 
-/** 地块在世界中的尺寸与间距，服务端播种与客户端绘制共用同一份数字。 */
+/** 地块在小镇中的尺寸与间距，服务端播种与客户端绘制共用同一份数字。 */
 export const PLOT_WIDTH = 8;
 export const PLOT_HEIGHT = 6;
 export const PLOT_GAP_X = 2;
@@ -17,10 +16,10 @@ export const ORIGIN_Y = 6;
 
 export const PLOT_COUNT = PLOT_COLUMNS * PLOT_ROWS;
 
-export const WORLD_WIDTH = ORIGIN_X * 2 + PLOT_COLUMNS * PLOT_WIDTH + (PLOT_COLUMNS - 1) * PLOT_GAP_X;
-export const WORLD_HEIGHT = ORIGIN_Y * 2 + PLOT_ROWS * PLOT_HEIGHT + (PLOT_ROWS - 1) * PLOT_GAP_Y;
+export const TOWN_WIDTH = ORIGIN_X * 2 + PLOT_COLUMNS * PLOT_WIDTH + (PLOT_COLUMNS - 1) * PLOT_GAP_X;
+export const TOWN_HEIGHT = ORIGIN_Y * 2 + PLOT_ROWS * PLOT_HEIGHT + (PLOT_ROWS - 1) * PLOT_GAP_Y;
 
-/** FNV-1a 32 位哈希，用于从地块序号得到稳定的 UUID，不需要额外依赖。 */
+/** FNV-1a 32 位哈希，用于从地块序号得到稳定的 128 位 id，不需要额外依赖。 */
 function hash32(input: string, seed: number): number {
   let hash = seed >>> 0;
   for (let i = 0; i < input.length; i += 1) {
@@ -35,7 +34,7 @@ function hex(value: number, length: number): string {
 }
 
 /**
- * 第 index 个地块的稳定 UUID（RFC 4122 版本 5 形态）。
+ * 第 index 个地块的稳定 128 位 id（RFC 4122 版本 5 形态，实际是自有 FNV-1a 推导，不是真正的 UUIDv5）。
  * 同一序号在任何进程、任何时间都得到同一个 id，保证重复初始化不会产生重复实体。
  */
 export function plotIdForIndex(index: number): string {

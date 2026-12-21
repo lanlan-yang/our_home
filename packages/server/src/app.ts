@@ -7,6 +7,7 @@ import {
   TownResponseSchema,
 } from '@our-town/protocol';
 import type { DbClient } from './db/client.js';
+import { schemaMatchesCode } from './db/messages.js';
 
 /** 健康检查最多等这么久，超时即视为持久化不可用，绝不挂住探针。 */
 const HEALTH_TIMEOUT_MS = 1_000;
@@ -32,8 +33,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 
 async function persistenceReady(db: DbClient): Promise<boolean> {
   try {
-    const status = await withTimeout(db.ping(), HEALTH_TIMEOUT_MS);
-    return status.schemaVersion > 0 && status.schemaVersion === status.expectedSchemaVersion;
+    return schemaMatchesCode(await withTimeout(db.ping(), HEALTH_TIMEOUT_MS));
   } catch {
     return false;
   }

@@ -4,8 +4,8 @@ import { PlotSchema } from '@our-town/protocol';
 import {
   DEFAULT_PLOTS,
   PLOT_COUNT,
-  WORLD_HEIGHT,
-  WORLD_WIDTH,
+  TOWN_HEIGHT,
+  TOWN_WIDTH,
   plotIdForIndex,
 } from '../src/town.js';
 
@@ -25,11 +25,11 @@ test('地块形状满足协议，且 id 由序号稳定推导', () => {
   }
 });
 
-test('地块全部落在世界范围内且互不重叠', () => {
+test('地块全部落在小镇范围内且互不重叠', () => {
   for (const plot of DEFAULT_PLOTS) {
     assert.ok(plot.x >= 0 && plot.y >= 0);
-    assert.ok(plot.x + plot.width <= WORLD_WIDTH);
-    assert.ok(plot.y + plot.height <= WORLD_HEIGHT);
+    assert.ok(plot.x + plot.width <= TOWN_WIDTH);
+    assert.ok(plot.y + plot.height <= TOWN_HEIGHT);
   }
   for (let i = 0; i < DEFAULT_PLOTS.length; i += 1) {
     for (let j = i + 1; j < DEFAULT_PLOTS.length; j += 1) {

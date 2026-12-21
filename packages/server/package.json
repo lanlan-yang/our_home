@@ -6,7 +6,7 @@
   "main": "./dist/index.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "dev": "node --experimental-sqlite --import tsx --watch src/index.ts",
     "start": "node --experimental-sqlite dist/index.js",
     "db:migrate": "node --experimental-sqlite --import tsx src/cli/migrate.ts",
@@ -18,6 +18,7 @@
     "fastify": "^5.2.1"
   },
   "devDependencies": {
-    "@types/node": "^22.13.1"
+    "@types/node": "^22.13.1",
+    "tsx": "^4.19.2"
   }
 }

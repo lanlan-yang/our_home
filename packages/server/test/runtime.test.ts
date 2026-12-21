@@ -7,6 +7,8 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { TOWN_NAME, PLOT_COUNT } from '@our-town/simulation';
 import { HealthResponseSchema, TownResponseSchema, type TownResponse } from '@our-town/protocol';
+import { buildApp } from '../src/app.js';
+import { DbClient } from '../src/db/client.js';
 
 /**
  * 运行系统测试：从 HTTP 进入真实的 Fastify 进程与真实的临时 SQLite 数据目录，
@@ -176,6 +178,23 @@ test('未迁移的数据目录会拒绝启动，而不是自动迁移', async ()
     assert.equal(result.code, 1);
     assert.match(result.stderr, /npm run db:migrate/);
   } finally {
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('持久化不可用时健康检查返回 503，且响应仍只有最小字段', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'our-town-closed-'));
+  const db = new DbClient(dataDir);
+  // 真实的 DbClient 与真实的 Worker，只是先关掉，模拟持久化不可用。
+  await db.close();
+
+  const app = buildApp(db);
+  try {
+    const response = await app.inject({ method: 'GET', url: '/healthz' });
+    assert.equal(response.statusCode, 503);
+    assert.deepEqual(response.json(), { status: 'unavailable', persistence: 'unavailable' });
+  } finally {
+    await app.close();
     await rm(dataDir, { recursive: true, force: true });
   }
 });

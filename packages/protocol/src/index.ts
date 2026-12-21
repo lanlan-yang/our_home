@@ -8,7 +8,7 @@ export const API_VERSION = 1 as const;
 export const API_BASE_PATH = '/api/v1' as const;
 export const HEALTH_PATH = '/healthz' as const;
 
-/** 一个预设地块在小镇中的固定位置与尺寸，单位为世界单位。 */
+/** 一个预设地块在小镇中的固定位置与尺寸，单位为小镇坐标。 */
 export const PlotSchema = z.object({
   id: z.string().uuid(),
   plotIndex: z.number().int().min(0),
@@ -20,7 +20,7 @@ export const PlotSchema = z.object({
 });
 export type Plot = z.infer<typeof PlotSchema>;
 
-/** 唯一小镇的空壳：名称与预置地块，登录、移动、聊天与小屋编辑不在此协议内。 */
+/** 唯一小镇的空壳：名称与预设地块，登录、移动、聊天与小屋编辑不在此协议内。 */
 export const TownSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1),

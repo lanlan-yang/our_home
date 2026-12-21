@@ -5,6 +5,7 @@ export interface DbCommands {
   ping: { request: { type: 'ping' }; result: DbStatus };
   town: { request: { type: 'town' }; result: Town };
   migrate: { request: { type: 'migrate' }; result: MigrationReport };
+  close: { request: { type: 'close' }; result: { closed: true } };
 }
 
 export type DbRequest = DbCommands[keyof DbCommands]['request'];
@@ -14,6 +15,14 @@ export type DbResult<T extends DbRequest> = DbCommands[T['type']]['result'];
 export interface DbStatus {
   schemaVersion: number;
   expectedSchemaVersion: number;
+}
+
+/**
+ * 唯一的“结构版本是否可用”判定：启动门禁与健康检查都走这里，
+ * 避免两处各写一半条件而慢慢分叉。
+ */
+export function schemaMatchesCode(status: DbStatus): boolean {
+  return status.schemaVersion > 0 && status.schemaVersion === status.expectedSchemaVersion;
 }
 
 export interface MigrationReport extends DbStatus {

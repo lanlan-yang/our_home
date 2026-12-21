@@ -17,13 +17,15 @@ npm workspaces 单仓库，四个逻辑包：
 
 ### 本地运行
 
+需要 Node.js ≥ 22.5（`node:sqlite` 从这个版本起可用）。
+
 ```bash
 npm ci
 npm run db:migrate   # 显式迁移 + 幂等初始化小镇与预设地块（应用启动不会自动迁移）
-npm run dev          # 服务端 127.0.0.1:8787，前端 http://localhost:5173
+npm run dev          # 仅用于本地开发：服务端 127.0.0.1:8787，前端 http://localhost:5173
 ```
 
-数据目录默认在仓库根的 `data/`，可用 `DATA_DIR` 覆盖。
+数据目录默认在仓库根的 `data/`；`NODE_ENV=production` 时必须显式给出 `DATA_DIR`，否则拒绝启动（默认值会随发布目录一起被替换）。
 
 ### 检查
 

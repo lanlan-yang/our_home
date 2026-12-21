@@ -40,3 +40,19 @@ jobs:
           done
           echo "server did not become healthy" >&2
           exit 1
+
+      # 构建产物也必须真的能对外提供页面，而不只是构建成功。
+      - name: Serve built web bundle
+        run: |
+          set -eu
+          npm run preview -w @our-town/web -- --port 4173 &
+          preview_pid=$!
+          trap 'kill "$preview_pid"' EXIT
+          for _ in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ | grep -q '<div id="root">'; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "web preview did not serve the bundle" >&2
+          exit 1

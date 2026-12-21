@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parentPort, workerData } from 'node:worker_threads';
 import { TownSchema, type Town } from '@our-town/protocol';
-import { DEFAULT_PLOTS, TOWN_ID, TOWN_NAME, TOWN_SLUG } from '@our-town/simulation';
+import { DEFAULT_PLOTS, TOWN_ID, TOWN_NAME } from '@our-town/simulation';
 import type {
   DbRequestMessage,
   DbResponseMessage,
@@ -24,8 +24,14 @@ interface Migration {
   sql: string;
 }
 
+/** 迁移集在进程生命周期内不变，只读一次磁盘，避免健康探针反复扫描目录。 */
+let migrationsCache: Migration[] | undefined;
+
 function loadMigrations(): Migration[] {
-  return readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
+  if (migrationsCache !== undefined) {
+    return migrationsCache;
+  }
+  migrationsCache = readdirSync(MIGRATIONS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isFile() && /^\d{4}_.*\.sql$/.test(entry.name))
     .map((entry) => entry.name)
     .sort()
@@ -34,6 +40,7 @@ function loadMigrations(): Migration[] {
       name,
       sql: readFileSync(new URL(name, MIGRATIONS_DIR), 'utf8'),
     }));
+  return migrationsCache;
 }
 
 function expectedSchemaVersion(): number {
@@ -84,7 +91,7 @@ function appliedVersions(db: DatabaseSync): number[] {
 function bootstrapTown(db: DatabaseSync): void {
   const now = new Date().toISOString();
   const insertTown = db.prepare(
-    'INSERT OR IGNORE INTO towns (id, slug, name, created_at) VALUES (?, ?, ?, ?)',
+    'INSERT OR IGNORE INTO towns (id, name, created_at) VALUES (?, ?, ?)',
   );
   const insertPlot = db.prepare(
     `INSERT OR IGNORE INTO plots
@@ -92,7 +99,7 @@ function bootstrapTown(db: DatabaseSync): void {
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   );
   inTransaction(db, () => {
-    insertTown.run(TOWN_ID, TOWN_SLUG, TOWN_NAME, now);
+    insertTown.run(TOWN_ID, TOWN_NAME, now);
     for (const plot of DEFAULT_PLOTS) {
       insertPlot.run(
         plot.id,
@@ -131,10 +138,11 @@ function migrate(db: DatabaseSync): MigrationReport {
 
   bootstrapTown(db);
 
-  const schemaVersion = expectedSchemaVersion();
+  // 版本从 schema_migrations 读回，而不是复述期望值：迁移失败或外部改动都能在这里暴露。
+  const status_ = status(db);
   return {
-    schemaVersion,
-    expectedSchemaVersion: schemaVersion,
+    schemaVersion: status_.schemaVersion,
+    expectedSchemaVersion: status_.expectedSchemaVersion,
     appliedVersions: appliedVersionsThisRun,
   };
 }
@@ -154,7 +162,7 @@ function status(db: DatabaseSync): DbStatus {
 }
 
 function readTown(db: DatabaseSync): Town {
-  const town = db.prepare('SELECT id, name FROM towns WHERE slug = ?').get(TOWN_SLUG) as
+  const town = db.prepare('SELECT id, name FROM towns WHERE id = ?').get(TOWN_ID) as
     | { id: string; name: string }
     | undefined;
   if (town === undefined) {
@@ -180,6 +188,9 @@ function handle(db: DatabaseSync, message: DbRequestMessage): unknown {
       return readTown(db);
     case 'migrate':
       return migrate(db);
+    case 'close':
+      db.close();
+      return { closed: true };
     default: {
       const exhaustive: never = message.request;
       throw new Error(`unknown database command: ${JSON.stringify(exhaustive)}`);
@@ -206,10 +217,6 @@ function main(): void {
         error: error instanceof Error ? error.message : String(error),
       });
     }
-  });
-
-  port.on('close', () => {
-    db.close();
   });
 }
 

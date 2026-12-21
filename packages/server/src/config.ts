@@ -21,6 +21,11 @@ export function resolveConfig(env: NodeJS.ProcessEnv = process.env): RuntimeConf
     throw new Error(`invalid PORT: ${String(rawPort)}`);
   }
   const rawDataDir = env.DATA_DIR;
+  if ((rawDataDir === undefined || rawDataDir === '') && env.NODE_ENV === 'production') {
+    // 生产环境必须显式指定：默认值指向仓库根，部署到不可变发布目录后会随 release 一起被替换，
+    // 那等于每次发布换一座空小镇（ADR-0005 要求数据目录与发布目录分离）。
+    throw new Error('DATA_DIR must be set explicitly when NODE_ENV=production');
+  }
   const dataDir = resolve(
     rawDataDir === undefined || rawDataDir === '' ? DEFAULT_DATA_DIR : rawDataDir,
   );

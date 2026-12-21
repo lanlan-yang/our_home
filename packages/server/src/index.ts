@@ -1,13 +1,14 @@
 import { buildApp } from './app.js';
 import { resolveConfig } from './config.js';
 import { DbClient } from './db/client.js';
+import { schemaMatchesCode } from './db/messages.js';
 
 const config = resolveConfig();
 const db = new DbClient(config.dataDir);
 
 async function main(): Promise<void> {
   const status = await db.ping();
-  if (status.schemaVersion !== status.expectedSchemaVersion) {
+  if (!schemaMatchesCode(status)) {
     // 启动只检查版本；结构变更必须由显式迁移完成，应用绝不自动迁移或降级。
     throw new Error(
       `database schema version ${status.schemaVersion} does not match expected ${status.expectedSchemaVersion}; run \`npm run db:migrate\` before starting`,

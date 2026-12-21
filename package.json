@@ -10,7 +10,7 @@
     "packages/web"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.5.0"
   },
   "scripts": {
     "build": "npm run build -w @our-town/protocol && npm run build -w @our-town/simulation && npm run build -w @our-town/server && npm run build -w @our-town/web",
