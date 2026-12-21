@@ -77,6 +77,23 @@ interface NewSessionWithPlainTokens {
   refreshToken: string;
 }
 
+/** 发放同源安全 Cookie：HttpOnly、Secure、SameSite=Lax，按路径与有效期写入。 */
+function setSessionCookie(
+  reply: FastifyReply,
+  name: string,
+  value: string,
+  path: string,
+  ttlMs: number,
+): void {
+  reply.setCookie(name, value, {
+    httpOnly: true,
+    secure: true,
+    sameSite: 'lax',
+    path,
+    maxAge: Math.floor(ttlMs / 1000),
+  });
+}
+
 /** 生成初始双令牌会话：明文只在内存与 Cookie 中出现，交给 Worker 的只有摘要。 */
 function buildSession(now: Date): NewSessionWithPlainTokens {
   const createdAt = now.toISOString();
@@ -105,7 +122,12 @@ function buildSession(now: Date): NewSessionWithPlainTokens {
 }
 
 export function buildApp(db: DbClient): FastifyInstance {
-  const app = Fastify({ logger: false, bodyLimit: BODY_LIMIT_BYTES });
+  const app = Fastify({
+    logger: false,
+    bodyLimit: BODY_LIMIT_BYTES,
+    // 只信任本机回环上的 Nginx 转发头，让限速能按真实来源 IP 区分，同时防止外部伪造。
+    trustProxy: '127.0.0.1',
+  });
   const rateLimiter = new LoginRateLimiter();
 
   // @fastify/cookie：提供 request.cookies 解析与 reply.setCookie 序列化。
@@ -115,6 +137,36 @@ export function buildApp(db: DbClient): FastifyInstance {
   app.addHook('onSend', async (request, reply) => {
     if (request.url.startsWith(`${API_BASE_PATH}/`)) {
       reply.header('cache-control', 'no-store');
+    }
+  });
+
+  // 非安全方法必须使用 JSON，并在浏览器带 Origin 时校验与 Host 同源。
+  app.addHook('onRequest', async (request, reply) => {
+    if (!request.url.startsWith(`${API_BASE_PATH}/`)) {
+      return;
+    }
+    if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') {
+      return;
+    }
+    const contentType = request.headers['content-type'];
+    const mediaType = contentType?.split(';')[0]?.trim().toLowerCase();
+    if (mediaType !== 'application/json') {
+      return sendError(reply, 415, 'invalid_request', '请求必须使用 application/json');
+    }
+    const origin = request.headers.origin;
+    if (origin === undefined) {
+      // 非浏览器客户端（CLI、测试）不带 Origin；浏览器跨站请求一定会带。
+      return;
+    }
+    const host = request.headers.host;
+    let originHost: string | null = null;
+    try {
+      originHost = new URL(origin).host;
+    } catch {
+      originHost = null;
+    }
+    if (originHost === null || host === undefined || originHost !== host) {
+      return sendError(reply, 403, 'forbidden', '请求来源不被允许');
     }
   });
 
@@ -137,56 +189,51 @@ export function buildApp(db: DbClient): FastifyInstance {
 
   app.post(AUTH_ACTIVATE_PATH, async (request, reply) => {
     const now = new Date();
-    const nowMs = now.getTime();
-    const sourceKey = request.ip;
-
-    // 先看是否处于失败退避期：被限速时连合法登录码也要等窗口过去。
-    const retryAfter = rateLimiter.retryAfterSeconds(sourceKey, nowMs);
-    if (retryAfter !== null) {
-      reply.header('retry-after', String(retryAfter));
-      return sendError(reply, 429, 'rate_limited', '尝试次数过多，请稍后再试');
-    }
-
     const parsed = ActivateRequestSchema.safeParse(request.body);
     if (!parsed.success) {
       return sendError(reply, 400, 'invalid_request', '请求格式不正确：请提交登录码与昵称');
     }
 
+    // 在等待数据库前原子占用限速名额；只有“登录码无效”才真正消耗名额。
+    const sourceKey = request.ip;
+    const retryAfter = rateLimiter.tryAcquire(sourceKey, now.getTime());
+    if (retryAfter !== null) {
+      reply.header('retry-after', String(retryAfter));
+      return sendError(reply, 429, 'rate_limited', '尝试次数过多，请稍后再试');
+    }
+
     const newSession = buildSession(now);
-    const outcome = await db.authActivate({
+    const result = await db.authActivate({
       codeHash: hashLoginCode(normalizeLoginCode(parsed.data.code)),
       now: now.toISOString(),
       ...(parsed.data.nickname === undefined ? {} : { nickname: parsed.data.nickname }),
       session: newSession.session,
     });
 
-    switch (outcome.outcome) {
+    switch (result.outcome) {
       case 'ok': {
+        rateLimiter.refund(sourceKey);
         // 两枚令牌只放同源安全 Cookie；前端脚本无法直接读取。
-        reply.setCookie(ACCESS_COOKIE, newSession.accessToken, {
-          httpOnly: true,
-          secure: true,
-          sameSite: 'lax',
-          path: '/',
-          maxAge: Math.floor(ACCESS_TOKEN_TTL_MS / 1000),
-        });
-        reply.setCookie(REFRESH_COOKIE, newSession.refreshToken, {
-          httpOnly: true,
-          secure: true,
-          sameSite: 'lax',
-          path: REFRESH_COOKIE_PATH,
-          maxAge: Math.floor(REFRESH_TOKEN_TTL_MS / 1000),
-        });
+        setSessionCookie(reply, ACCESS_COOKIE, newSession.accessToken, '/', ACCESS_TOKEN_TTL_MS);
+        setSessionCookie(
+          reply,
+          REFRESH_COOKIE,
+          newSession.refreshToken,
+          REFRESH_COOKIE_PATH,
+          REFRESH_TOKEN_TTL_MS,
+        );
         return reply.status(200).send(
           ActivateResponseSchema.parse({
             apiVersion: API_VERSION,
-            resident: outcome.resident,
+            resident: result.resident,
           }),
         );
       }
       case 'nickname_required':
+        rateLimiter.refund(sourceKey);
         return sendError(reply, 400, 'nickname_required', '首次进入小镇，请先设置一个昵称');
       case 'nickname_invalid':
+        rateLimiter.refund(sourceKey);
         return sendError(
           reply,
           400,
@@ -194,23 +241,23 @@ export function buildApp(db: DbClient): FastifyInstance {
           `昵称不能为空，且不超过 ${String(NICKNAME_MAX_LENGTH)} 个字符`,
         );
       case 'nickname_taken':
+        rateLimiter.refund(sourceKey);
         return sendError(reply, 409, 'nickname_taken', '这个昵称已经被使用了，请换一个');
       case 'invalid_code':
-        // 过期、非法、已使用统一错误与同一提示，不枚举账号是否存在。
-        rateLimiter.recordFailure(sourceKey, nowMs);
+        // 过期、非法、已使用统一错误与同一提示，不枚举账号是否存在；名额保留为失败计数。
         return sendError(reply, 401, 'invalid_code', '登录码无效或已过期');
     }
   });
 
   app.get(ME_PATH, async (request, reply) => {
     const token = request.cookies[ACCESS_COOKIE];
-    if (token === undefined || token === '') {
-      return sendError(reply, 401, 'unauthorized', '尚未登录或登录已失效');
-    }
-    const resident = await db.authResolveAccess(
-      hashSessionToken('access', token),
-      new Date().toISOString(),
-    );
+    const resident =
+      token === undefined || token === ''
+        ? null
+        : await db.authResolveAccess(
+            hashSessionToken('access', token),
+            new Date().toISOString(),
+          );
     if (resident === null) {
       return sendError(reply, 401, 'unauthorized', '尚未登录或登录已失效');
     }
@@ -226,6 +273,12 @@ export function buildApp(db: DbClient): FastifyInstance {
   // 未预期错误一律收敛为最小响应，细节只写服务端日志；请求格式类错误给出可理解提示。
   app.setErrorHandler((error: FastifyError, _request, reply) => {
     const statusCode = typeof error.statusCode === 'number' ? error.statusCode : 500;
+    if (statusCode === 413) {
+      return sendError(reply, 413, 'invalid_request', '请求体过大');
+    }
+    if (statusCode === 415) {
+      return sendError(reply, 415, 'invalid_request', '请求必须使用 application/json');
+    }
     if (statusCode >= 400 && statusCode < 500) {
       return sendError(reply, statusCode, 'invalid_request', '请求格式不正确');
     }

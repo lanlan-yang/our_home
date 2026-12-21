@@ -12,8 +12,26 @@ export const AUTH_ACTIVATE_PATH = `${API_BASE_PATH}/auth/activate` as const;
 /** 当前登录镇民的身份查询。 */
 export const ME_PATH = `${API_BASE_PATH}/me` as const;
 
-/** 昵称长度上限（按用户感知字符计）；客户端提示与服务端校验共用同一个值。 */
+/** 昵称长度上限（按 Unicode 码点计）；客户端提示与服务端校验共用同一个值。 */
 export const NICKNAME_MAX_LENGTH = 20 as const;
+
+/**
+ * 昵称规范化与校验：去首尾空白、Unicode NFC 归一化后必须为 1～20 个码点，
+ * 且不含控制、格式（含零宽字符）或未分配字符。客户端与服务端共用同一规则。
+ */
+export function normalizeNickname(raw: string): string | null {
+  const trimmed = raw.trim().normalize('NFC');
+  if (trimmed === '') {
+    return null;
+  }
+  if ([...trimmed].length > NICKNAME_MAX_LENGTH) {
+    return null;
+  }
+  if (/\p{C}/u.test(trimmed)) {
+    return null;
+  }
+  return trimmed;
+}
 
 /** 一个预设地块在小镇中的固定位置与尺寸，单位为小镇坐标。 */
 export const PlotSchema = z.object({
@@ -84,6 +102,7 @@ export const ApiErrorCodeSchema = z.enum([
   'nickname_taken',
   'rate_limited',
   'unauthorized',
+  'forbidden',
   'invalid_request',
   'not_found',
   'internal_error',

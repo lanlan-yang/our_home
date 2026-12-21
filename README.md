@@ -36,8 +36,10 @@ npm run dev          # 仅用于本地开发：服务端 127.0.0.1:8787，前端
 ```bash
 npm run typecheck
 npm run build
-npm test             # 含从 HTTP 进入真实 Fastify 进程与临时 SQLite 的运行系统测试
+npm test             # 含从 HTTP/真实浏览器进入真实 Fastify 进程与临时 SQLite 的运行系统测试
 ```
+
+浏览器端到端测试通过 `playwright-core` 驱动系统已安装的 Google Chrome（不下载浏览器），覆盖登录页激活、首次设置昵称与刷新后保持身份。
 
 ### 领域语言与决策
 

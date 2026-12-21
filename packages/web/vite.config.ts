@@ -9,9 +9,10 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // 保留浏览器的 Host 头，服务端的同源 Origin 校验才能与开发页面的 Origin 对齐。
     proxy: {
-      '/api': serverTarget,
-      '/healthz': serverTarget,
+      '/api': { target: serverTarget, changeOrigin: false },
+      '/healthz': { target: serverTarget, changeOrigin: false },
     },
   },
   build: {

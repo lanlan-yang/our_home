@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { TOWN_HEIGHT, TOWN_NAME, TOWN_WIDTH } from '@our-town/simulation';
-import { NICKNAME_MAX_LENGTH, type Resident, type Town } from '@our-town/protocol';
+import { NICKNAME_MAX_LENGTH, normalizeNickname, type Resident, type Town } from '@our-town/protocol';
 import { ApiRequestError, activateWithCode, fetchHealth, fetchIdentity, fetchTown } from './api.js';
 
 type LoadState =
@@ -119,13 +119,9 @@ function ActivateForm({ onActivated }: { onActivated: () => void }): React.JSX.E
       return;
     }
     if (needsNickname) {
-      const trimmedNickname = nickname.trim();
-      if (trimmedNickname === '') {
-        setError('请设置一个昵称');
-        return;
-      }
-      if ([...trimmedNickname].length > NICKNAME_MAX_LENGTH) {
-        setError(`昵称不超过 ${String(NICKNAME_MAX_LENGTH)} 个字符`);
+      const normalized = normalizeNickname(nickname);
+      if (normalized === null) {
+        setError(`昵称不能为空，且不超过 ${String(NICKNAME_MAX_LENGTH)} 个字符`);
         return;
       }
     }

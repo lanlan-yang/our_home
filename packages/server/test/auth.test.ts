@@ -146,6 +146,8 @@ test('管理员创建镇民与登录码：朋友激活设昵称后，刷新与�
         const activated = await requestJson(activateUrl, {
           body: { code: created.code, nickname: '  小溪  ' },
           jar,
+          // 浏览器同源请求会带 Origin，其 Host 与请求 Host 一致。
+          headers: { origin: server.url },
         });
         assert.equal(activated.status, 200);
         const body = ActivateResponseSchema.parse(activated.body);
@@ -229,6 +231,27 @@ test('管理员创建镇民与登录码：朋友激活设昵称后，刷新与�
         assert.equal(malformedError.error, 'invalid_request');
         assert.ok(malformedError.message.length > 0);
       });
+
+      await t.test('非安全方法校验同源 Origin 与 JSON Content-Type', async () => {
+        const probeCode = 'AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH';
+        const crossOrigin = await fetch(activateUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin: 'http://evil.example' },
+          body: JSON.stringify({ code: probeCode }),
+        });
+        assert.equal(crossOrigin.status, 403);
+        assert.equal(ApiErrorSchema.parse(await crossOrigin.json()).error, 'forbidden');
+
+        const wrongContentType = await fetch(activateUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'text/plain' },
+          body: JSON.stringify({ code: probeCode }),
+        });
+        assert.equal(wrongContentType.status, 415);
+        const wrongTypeError = ApiErrorSchema.parse(await wrongContentType.json());
+        assert.equal(wrongTypeError.error, 'invalid_request');
+        assert.match(wrongTypeError.message, /application\/json/);
+      });
     } finally {
       await server.stop();
     }
@@ -278,6 +301,12 @@ test('首次激活要求当前唯一昵称：空白、过长与重复都被拒�
       });
       assert.equal(tooLong.status, 400);
       assert.equal(ApiErrorSchema.parse(tooLong.body).error, 'nickname_invalid');
+
+      const zeroWidthOnly = await requestJson(activateUrl, {
+        body: { code: second.code, nickname: '\u200B\u200B' },
+      });
+      assert.equal(zeroWidthOnly.status, 400);
+      assert.equal(ApiErrorSchema.parse(zeroWidthOnly.body).error, 'nickname_invalid');
 
       const duplicate = await requestJson(activateUrl, {
         body: { code: second.code, nickname: '小溪' },

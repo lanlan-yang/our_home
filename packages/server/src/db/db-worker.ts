@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parentPort, workerData } from 'node:worker_threads';
-import { NICKNAME_MAX_LENGTH, ResidentSchema, TownSchema, type Resident, type Town } from '@our-town/protocol';
+import { normalizeNickname, ResidentSchema, TownSchema, type Resident, type Town } from '@our-town/protocol';
 import { DEFAULT_PLOTS, TOWN_ID, TOWN_NAME } from '@our-town/simulation';
 import type {
   ActivateOutcome,
@@ -183,21 +183,6 @@ function readTown(db: DatabaseSync): Town {
   return TownSchema.parse({ id: town.id, name: town.name, plots });
 }
 
-/** 校验并规范化昵称：去首尾空白后必须为 1～20 个用户感知字符，且不含控制字符。 */
-function normalizeNickname(raw: string): string | null {
-  const trimmed = raw.trim();
-  if (trimmed === '') {
-    return null;
-  }
-  if ([...trimmed].length > NICKNAME_MAX_LENGTH) {
-    return null;
-  }
-  if (/[\u0000-\u001f\u007f]/.test(trimmed)) {
-    return null;
-  }
-  return trimmed;
-}
-
 function insertLoginCode(db: DatabaseSync, accountId: string, code: LoginCodeInput): void {
   db.prepare(
     `INSERT INTO login_codes (id, account_id, code_hash, created_at, expires_at, used_at)
@@ -246,7 +231,7 @@ function regenerateLoginCode(
   if (accountId === undefined) {
     return { outcome: 'resident_not_found' };
   }
-  return { outcome: 'ok', accountId };
+  return { outcome: 'ok' };
 }
 
 /**
@@ -320,27 +305,23 @@ function activateAccount(
       `INSERT INTO session_tokens (id, session_id, token_type, token_hash, created_at, expires_at, revoked_at)
        VALUES (?, ?, ?, ?, ?, ?, NULL)`,
     );
-    insertToken.run(
-      session.accessToken.id,
-      session.id,
-      'access',
-      session.accessToken.hash,
-      session.createdAt,
-      session.accessToken.expiresAt,
-    );
-    insertToken.run(
-      session.refreshToken.id,
-      session.id,
-      'refresh',
-      session.refreshToken.hash,
-      session.createdAt,
-      session.refreshToken.expiresAt,
-    );
+    for (const [tokenType, token] of [
+      ['access', session.accessToken],
+      ['refresh', session.refreshToken],
+    ] as const) {
+      insertToken.run(
+        token.id,
+        session.id,
+        tokenType,
+        token.hash,
+        session.createdAt,
+        token.expiresAt,
+      );
+    }
 
     result = {
       outcome: 'ok',
       resident: { id: residentRow.id, nickname },
-      sessionId: session.id,
     };
   });
   return result;

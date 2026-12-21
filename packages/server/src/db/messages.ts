@@ -68,14 +68,14 @@ export interface NewSessionInput {
 
 /** 激活事务的结果：业务错误以稳定码返回，不依赖异常文本。 */
 export type ActivateOutcome =
-  | { outcome: 'ok'; resident: Resident; sessionId: string }
+  | { outcome: 'ok'; resident: Resident }
   | { outcome: 'invalid_code' }
   | { outcome: 'nickname_required' }
   | { outcome: 'nickname_invalid' }
   | { outcome: 'nickname_taken' };
 
 export type RegenerateLoginCodeOutcome =
-  | { outcome: 'ok'; accountId: string }
+  | { outcome: 'ok' }
   | { outcome: 'resident_not_found' };
 
 /** 持久化状态：健康检查与启动校验共用的最小事实。 */

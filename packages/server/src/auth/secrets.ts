@@ -61,7 +61,10 @@ export function generateToken(): string {
   return randomBytes(32).toString('base64url');
 }
 
+/** 会话令牌种类：访问令牌用于每次请求，刷新令牌只用于刷新接口。 */
+export type SessionTokenKind = 'access' | 'refresh';
+
 /** 服务端只保存令牌摘要；用途前缀避免访问令牌与刷新令牌摘要互相串用。 */
-export function hashSessionToken(kind: 'access' | 'refresh', token: string): string {
+export function hashSessionToken(kind: SessionTokenKind, token: string): string {
   return createHash('sha256').update(`${kind}-token:${token}`).digest('hex');
 }

@@ -10,7 +10,7 @@ CREATE TABLE accounts (
 CREATE TABLE residents (
   id TEXT PRIMARY KEY,
   account_id TEXT NOT NULL UNIQUE REFERENCES accounts (id),
-  nickname TEXT UNIQUE CHECK (nickname IS NULL OR length(trim(nickname)) > 0),
+  nickname TEXT COLLATE NOCASE UNIQUE CHECK (nickname IS NULL OR length(trim(nickname)) > 0),
   created_at TEXT NOT NULL
 );
 
