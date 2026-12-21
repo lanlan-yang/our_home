@@ -35,7 +35,7 @@ npm run dev          # 仅用于本地开发：服务端 127.0.0.1:8787，前端
 
 ### 发布与部署（共享主机基线）
 
-生产布局遵循 ADR-0005：发布在 `/opt/our-town/releases/<commit>-<run>`（只读、不可变），当前版本由 `/opt/our-town/current` 原子 symlink 指向；数据、配置与备份分别在 `/var/lib/our-town`、`/etc/our-town`、`/var/backups/our-town`，不随发布覆盖。服务器不执行 `npm install`，也不执行生产构建。
+生产布局遵循 ADR-0005：发布在 `/opt/our-town/releases/<commit>-<run>`（只读、不可变），当前版本由 `/opt/our-town/current` 原子 symlink 指向；数据、配置与备份目录分别在 `/var/lib/our-town`、`/etc/our-town`、`/var/backups/our-town`，不随发布覆盖。服务器不执行 `npm install`，也不执行生产构建。
 
 ```bash
 # CI（Linux）生成不可变发布包与 .sha256；本地可先 npm run build 再手动打包
@@ -46,7 +46,8 @@ npm run package:release -- --release-id <commit>-<run> --out-dir dist-release
 # 会先备份 /etc/nginx，nginx -t 通过后才 reload，不修改 ai-course-v2；需已具备 town.lanlanyy.cn 证书。
 sudo bash deploy/install-host.sh
 
-# 发布：校验摘要 -> 解包 -> 用新包内 CLI 显式迁移 -> 切换 current -> 重启 -> 最小健康检查 -> 保留最近 5 个发布
+# 发布：校验摘要（--sha256 或同名 .sha256，缺失即拒绝）-> 解包 -> 用新包内 CLI 显式迁移
+# -> 切换 current -> 重启 -> 最小健康检查 -> 保留最近 5 个发布
 sudo ourtown-release deploy /path/to/our-town-<release>.tar.gz
 
 # 运行状态：当前发布、健康检查、数据库结构兼容性；失败时非零退出
@@ -59,7 +60,7 @@ sudo ourtown-release rollback [<releaseId>]
 ```
 
 - systemd 以 `ourtown`（无登录 shell）运行单个 Node 进程，仅监听 `127.0.0.1:8787`；`Restart=on-failure` 配合 `StartLimitBurst=5 / StartLimitIntervalSec=60` 做有限重启，并有 `MemoryMax=512M`、`CPUQuota=100%`、`TasksMax=64` 等资源约束与只读系统盘沙箱。
-- Nginx 使用独立站点文件 [our-town.conf](deploy/nginx/our-town.conf)：代理 `/api/`、`/healthz` 与 `/ws`（含 WebSocket Upgrade），`/assets/` 内容哈希资源长期不可变缓存、`index.html` 不缓存，并统一附加安全头。
+- Nginx 使用独立站点文件 [our-town.conf](deploy/nginx/our-town.conf)：代理 `/api/`、`/healthz` 与为后续实时功能预留的 `/ws`（含 WebSocket Upgrade），`/assets/` 内容哈希资源成功响应长期不可变缓存、`index.html` 不缓存，并统一附加安全头。
 - 应用日志只记录 `[access] 方法 去查询串路径 状态码 耗时` 与脱敏错误摘要；不记录令牌、登录码、Cookie、正文或请求体。日志由 journald 收集（`journalctl -u our-town`）。
 - 隔离环境演示发布、健康检查、兼容回滚、拒绝不兼容回滚与保留 5 个发布（无需 systemd/root）：
 

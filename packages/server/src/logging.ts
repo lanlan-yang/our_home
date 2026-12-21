@@ -14,35 +14,6 @@ const GROUPED_LOGIN_CODE_PATTERN = /\b[A-Z2-7]{4}(?:-[A-Z2-7]{4}){3,7}\b/g;
 /** 登录码的规范形式（无连字符的 32 位 Base32）。 */
 const CANONICAL_LOGIN_CODE_PATTERN = /\b[A-Z2-7]{32}\b/g;
 
-/** 结构化字段中永远不允许落日志的键名（小写、去掉下划线/连字符后比较）。 */
-const SENSITIVE_KEYS = new Set([
-  'authorization',
-  'body',
-  'code',
-  'cookie',
-  'cookies',
-  'header',
-  'headers',
-  'logincode',
-  'nickname',
-  'password',
-  'payload',
-  'requestbody',
-  'secret',
-  'session',
-  'setcookie',
-  'token',
-  'tokens',
-  'accesstoken',
-  'refreshtoken',
-  'sessiontoken',
-]);
-
-function isSensitiveKey(key: string): boolean {
-  // 去掉分隔符并转小写，让 access_token、access-token 与 accessToken 走同一判定。
-  return SENSITIVE_KEYS.has(key.replace(/[_-]/g, '').toLowerCase());
-}
-
 /** 对一段自由文本做脱敏，并压成单行，避免日志换行注入。 */
 export function redactText(value: string): string {
   return value
@@ -52,35 +23,6 @@ export function redactText(value: string): string {
     .replace(GROUPED_LOGIN_CODE_PATTERN, '[REDACTED]')
     .replace(CANONICAL_LOGIN_CODE_PATTERN, '[REDACTED]')
     .replace(/[\r\n]+/g, ' ');
-}
-
-/** 对结构化字段递归脱敏：敏感键整项替换，其余字符串走文本脱敏。 */
-export function redactValue(value: unknown, depth = 0): unknown {
-  if (depth > 4) {
-    return '[TRUNCATED]';
-  }
-  if (typeof value === 'string') {
-    return redactText(value);
-  }
-  if (
-    typeof value === 'number' ||
-    typeof value === 'boolean' ||
-    value === null ||
-    value === undefined
-  ) {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return value.map((item) => redactValue(item, depth + 1));
-  }
-  if (typeof value === 'object') {
-    const sanitized: Record<string, unknown> = {};
-    for (const [key, fieldValue] of Object.entries(value)) {
-      sanitized[key] = isSensitiveKey(key) ? '[REDACTED]' : redactValue(fieldValue, depth + 1);
-    }
-    return sanitized;
-  }
-  return '[REDACTED]';
 }
 
 /** 把异常压成可安全写入日志的一行摘要：只保留类型、错误码与脱敏且截断后的消息，不输出堆栈。 */

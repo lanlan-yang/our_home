@@ -70,7 +70,8 @@ test('独立 Nginx 站点：代理 HTTP 与 WebSocket、静态缓存、安全头
   // 静态资源来自 current 链接指向的发布目录；哈希资源长期缓存、入口不缓存。
   assert.match(conf, /root \/opt\/our-town\/current\/packages\/web\/dist;/);
   assert.match(conf, /location \/assets\//);
-  assert.match(conf, /Cache-Control "public, max-age=31536000, immutable"/);
+  // 静态缓存头不带 always：404 等错误响应不能被长期缓存。
+  assert.ok(conf.includes('add_header Cache-Control "public, max-age=31536000, immutable";'));
   assert.match(conf, /Cache-Control "no-cache, must-revalidate"/);
 
   // 安全头齐全（含自带 add_header 的静态缓存 location）。
@@ -94,9 +95,11 @@ test('主机安装脚本：无登录系统用户、先备份测试再 reload、�
   assert.match(script, /useradd --system .*--shell \/usr\/sbin\/nologin/);
   assert.match(script, /APP_ROOT="\/opt\/our-town"/);
   assert.match(script, /\$APP_ROOT\/releases/);
+  assert.match(script, /install -d -o root -g root -m 0700 "\$BACKUP_DIR"/);
   assert.match(script, /\/usr\/local\/bin\/ourtown-release/);
-  // 先备份 Nginx 配置，再新增独立站点，nginx -t 通过后仅 reload。
+  // 先备份整个 /etc/nginx，再新增独立站点，nginx -t 通过后仅 reload。
   assert.match(script, /nginx-config-.*\.tar\.gz/);
+  assert.match(script, /tar -czf "\$BACKUP_FILE" -C \/etc nginx/);
   assert.match(script, /nginx -t/);
   assert.match(script, /systemctl reload nginx/);
   assert.doesNotMatch(script, /systemctl restart nginx/);

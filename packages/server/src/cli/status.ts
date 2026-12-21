@@ -35,9 +35,11 @@ interface StatusReport {
 /** 发布包根目录的 release.json（开发仓库里不存在，此时 release 为 null）。 */
 const RELEASE_MANIFEST_URL = new URL('../../../../release.json', import.meta.url);
 
+/** 读取发布根目录的 release.json；开发仓库或文件异常时返回 null，由调用方按开发检出展示。 */
 function readReleaseInfo(): ReleaseInfo | null {
   try {
     const raw = JSON.parse(readFileSync(RELEASE_MANIFEST_URL, 'utf8')) as Record<string, unknown>;
+    // 缺少合法 releaseId 时视为非发布包环境，不伪造版本信息。
     if (typeof raw.releaseId !== 'string' || raw.releaseId === '') {
       return null;
     }
@@ -52,13 +54,14 @@ function readReleaseInfo(): ReleaseInfo | null {
   }
 }
 
+/** 拼出最小健康检查地址：监听通配地址时探针连回环，IPv6 字面量加方括号。 */
 function buildHealthUrl(host: string, port: number): string {
-  // 监听 0.0.0.0 / :: 时探针要连回环地址；IPv6 字面量需要方括号。
   const probeHost = host === '0.0.0.0' ? '127.0.0.1' : host === '::' ? '::1' : host;
   const formattedHost = probeHost.includes(':') ? `[${probeHost}]` : probeHost;
   return `http://${formattedHost}:${String(port)}/healthz`;
 }
 
+/** 探测 /healthz，仅提取 status 与 persistence 两个最小字段；连接失败按不可达处理。 */
 async function probeHealth(url: string): Promise<HealthView> {
   try {
     const response = await fetch(url, {
@@ -76,6 +79,7 @@ async function probeHealth(url: string): Promise<HealthView> {
   }
 }
 
+/** 默认人类可读输出：发布版本、健康状态、结构版本兼容性与总体状态各一行。 */
 function printHuman(report: StatusReport): void {
   const releaseText =
     report.release === null
@@ -98,7 +102,9 @@ function printHuman(report: StatusReport): void {
   console.log(`[status] overall: ${report.status}`);
 }
 
+/** 入口：读取配置与数据库版本，探测健康端点，输出文本或 JSON，并按总体状态设置退出码。 */
 async function main(): Promise<void> {
+  // --json 供发布脚本与监控采集，人类可读输出供运维直接查看。
   const json = process.argv.includes('--json');
   const config = resolveConfig();
   const db = new DbClient(config.dataDir);

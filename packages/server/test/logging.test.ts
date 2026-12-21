@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { formatError, redactText, redactValue } from '../src/logging.js';
+import { formatError, redactText } from '../src/logging.js';
 import {
   ADMIN_ENTRY,
   CookieJar,
@@ -18,7 +18,8 @@ import {
  * 确认令牌、登录码、Cookie、正文与请求体都不会出现在日志里。
  */
 
-test('日志脱敏：自由文本与结构化字段都会擦除令牌、登录码、Cookie 与正文', () => {
+test('日志脱敏：自由文本与错误摘要都会擦除令牌、登录码与 Cookie', () => {
+  // 构造一次包含 Cookie 头、Bearer 令牌和一次性登录码（展示与规范两种形式）的日志文本。
   const codeDisplay = 'ABCD-EFGH-IJKL-MNOP-QRST-UVWX-YZ23-4567';
   const canonical = codeDisplay.replaceAll('-', '');
   const token = 'eyJhbGciOiJIUzI1NiJ9-secret-token-value';
@@ -28,30 +29,16 @@ test('日志脱敏：自由文本与结构化字段都会擦除令牌、登录�
     `login code ${codeDisplay} and canonical ${canonical}`,
   ].join('\n');
 
+  // 脱敏后不得残留任何敏感值，也不能保留换行（防止日志注入）。
   const cleaned = redactText(raw);
   for (const secret of [token, codeDisplay, canonical]) {
     assert.ok(!cleaned.includes(secret), `redactText leaked: ${secret}`);
   }
+  assert.ok(!cleaned.includes('ourtown_access='));
   assert.ok(!cleaned.includes('\n'));
   assert.match(cleaned, /\[REDACTED\]/);
 
-  const record = redactValue({
-    method: 'POST',
-    path: '/api/v1/auth/activate',
-    statusCode: 200,
-    headers: { cookie: `ourtown_access=${token}` },
-    body: { code: codeDisplay, nickname: '小溪' },
-    nested: { accessToken: token, ok: true },
-  });
-  assert.deepEqual(record, {
-    method: 'POST',
-    path: '/api/v1/auth/activate',
-    statusCode: 200,
-    headers: '[REDACTED]',
-    body: '[REDACTED]',
-    nested: { accessToken: '[REDACTED]', ok: true },
-  });
-
+  // 错误消息同样经过脱敏并压成单行，不输出堆栈。
   const formatted = formatError(
     new Error(`boom Cookie: ourtown_access=${token} code ${codeDisplay}\nsecond line`),
   );

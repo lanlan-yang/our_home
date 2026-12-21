@@ -31,12 +31,14 @@ import {
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RELEASE_SCRIPT = join(REPO_ROOT, 'deploy', 'ourtown-release.mjs');
 
+/** 演示用轻量断言：失败时抛出带中文描述的异常，由外层打印 FAILED 并以非零退出。 */
 function assert(condition, message) {
   if (!condition) {
     throw new Error(`assertion failed: ${message}`);
   }
 }
 
+/** 解析演示脚本参数：`--artifact` 指定发布包，`--keep` 保留临时工作区便于排查。 */
 function parseCliArgs(argv) {
   const flags = new Map();
   for (let index = 0; index < argv.length; index += 1) {
@@ -60,6 +62,7 @@ function parseCliArgs(argv) {
   return flags;
 }
 
+/** 读取当前发布清单：Linux 经 current symlink 解析，Windows 演示模式读 current 指针文件。 */
 function readCurrentManifest(rootDir) {
   const currentPath = join(rootDir, 'current');
   const stats = lstatSync(currentPath);
@@ -90,6 +93,7 @@ async function fetchJsonWithRetry(url) {
   throw new Error(`fetch ${url} failed: ${lastError?.message ?? 'unknown error'} (${cause})`);
 }
 
+/** 演示主流程：发布 A/B -> 兼容回滚 -> schema 3 升级 -> 拒绝不兼容回滚 -> 保留 5 个发布。 */
 async function main() {
   const flags = parseCliArgs(process.argv.slice(2));
   if (flags.get('help') === true || !flags.has('artifact')) {
@@ -160,6 +164,7 @@ async function main() {
     const lines = result.stdout.trim().split(/\r?\n/);
     return JSON.parse(lines[lines.length - 1]);
   };
+  /** 校验当前发布指向、状态命令 JSON、最小健康检查响应与小镇 API，确保解包后真的可运行。 */
   const assertHealthy = async (expectedReleaseId, expectedSchema) => {
     const manifest = readCurrentManifest(rootDir);
     assert(

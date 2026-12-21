@@ -46,6 +46,7 @@ const USAGE = `用法：
 
 const RELEASE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 
+/** 解析命令行参数：`--flag value`、`--flag=value` 与布尔开关；其余 token 作为位置参数。 */
 function parseArgs(argv) {
   /** @type {Map<string, string | boolean>} */
   const flags = new Map();
@@ -76,7 +77,9 @@ function parseArgs(argv) {
   return { flags, positionals };
 }
 
+/** 合并命令行参数与环境变量，并校验 keep、健康检查超时与服务模式。 */
 function resolveOptions(flags) {
+  // 保留发布数默认 5；非法值直接拒绝，避免误删或无限保留。
   const keepRaw = flags.has('keep')
     ? String(flags.get('keep'))
     : process.env.OURTOWN_RELEASES_KEEP ?? '5';
@@ -155,6 +158,7 @@ function readEnvFile(path) {
  * 避免在数据目录里留下 root 所有的 SQLite 文件。
  */
 function resolveRunner(serviceUser) {
+  // Windows 隔离演示或显式关闭降权时不使用 runuser。
   if (process.platform === 'win32' || !serviceUser) {
     return null;
   }
@@ -170,6 +174,7 @@ function resolveRunner(serviceUser) {
   return serviceUser;
 }
 
+/** 按需通过 runuser 降权执行子命令；非 root 或未配置服务用户时直接执行。 */
 function runPrivileged(command, args, options, runner) {
   if (runner !== null) {
     return spawnSync('runuser', ['-u', runner, '--', command, ...args], options);
@@ -177,10 +182,12 @@ function runPrivileged(command, args, options, runner) {
   return spawnSync(command, args, options);
 }
 
+/** 确保发布根目录下的 releases 目录存在。 */
 function ensureRootDirs(root) {
   mkdirSync(join(root, 'releases'), { recursive: true });
 }
 
+/** 读取并校验 release.json：releaseId 不能含路径分隔符，schemaVersion 必须为正整数。 */
 function readManifest(dir) {
   const file = join(dir, 'release.json');
   if (!existsSync(file)) {
@@ -204,6 +211,7 @@ function readManifest(dir) {
   return raw;
 }
 
+/** 与 readManifest 相同，但清单损坏时返回 null，供状态/列表命令容错展示。 */
 function readManifestSafe(dir) {
   try {
     return readManifest(dir);
@@ -233,6 +241,7 @@ function listReleases(root) {
     .sort((left, right) => right.mtimeMs - left.mtimeMs || right.releaseId.localeCompare(left.releaseId));
 }
 
+/** 读取 current 指向的发布 id：POSIX 解析 symlink，Windows 演示模式读取指针文件。 */
 function readCurrentReleaseId(root) {
   const currentPath = join(root, 'current');
   if (!existsSync(currentPath)) {
@@ -261,6 +270,7 @@ function readCurrentReleaseId(root) {
   }
 }
 
+/** 删除可能不存在的链接/临时文件，忽略 ENOENT。 */
 function removeLink(path) {
   try {
     unlinkSync(path);
@@ -299,6 +309,7 @@ function switchCurrent(root, releaseId) {
 
 /** 把发布目录设为只读（POSIX）：目录 0555，文件 0444；保留可执行位。 */
 function makeImmutable(dir) {
+  // Windows 只读位语义与 POSIX 不同，隔离演示不在 Windows 上验证只读发布目录。
   if (process.platform === 'win32') {
     return;
   }
@@ -316,6 +327,7 @@ function makeImmutable(dir) {
   walk(dir);
 }
 
+/** 递归恢复写权限，供清理只读旧发布与非 root 演示环境使用。 */
 function makeWritable(dir) {
   if (process.platform === 'win32') {
     return;
@@ -335,12 +347,14 @@ function makeWritable(dir) {
   }
 }
 
+/** 删除旧发布目录：先恢复写权限，再递归清理。 */
 function removeReleaseDir(dir) {
   // 发布目录是不可变的只读目录；删除旧版本前先恢复写权限（非 root 演示环境需要）。
   makeWritable(dir);
   rmSync(dir, { recursive: true, force: true });
 }
 
+/** 用系统 tar 把不可变制品解包到临时目录；失败时抛错并由调用方清理半成品。 */
 function extractArtifact(artifactPath, destination) {
   const result = spawnSync('tar', ['-xzf', artifactPath, '-C', destination], {
     stdio: ['ignore', 'inherit', 'inherit'],
@@ -353,6 +367,7 @@ function extractArtifact(artifactPath, destination) {
   }
 }
 
+/** 校验发布包摘要：优先用 --sha256，其次读同名 .sha256；缺失即拒绝，绝不跳过完整性检查。 */
 function verifyArtifactSha(artifactPath, explicitSha) {
   let expected = explicitSha;
   if (expected === undefined) {
@@ -365,8 +380,9 @@ function verifyArtifactSha(artifactPath, explicitSha) {
     }
   }
   if (expected === undefined) {
-    console.log('[release] no sha256 metadata found; skipping artifact integrity check');
-    return;
+    throw new Error(
+      `artifact sha256 metadata missing: pass --sha256 or provide ${artifactPath}.sha256`,
+    );
   }
   const actual = createHash('sha256').update(readFileSync(artifactPath)).digest('hex');
   if (actual.toLowerCase() !== expected.toLowerCase()) {
@@ -375,32 +391,25 @@ function verifyArtifactSha(artifactPath, explicitSha) {
   console.log(`[release] sha256 verified: ${actual}`);
 }
 
-/** 只读查询数据库中的结构版本；不存在或未迁移时返回 0。 */
-function readDbSchemaVersion(dataDir, childEnv, runner) {
-  const dbPath = join(dataDir, 'town.sqlite3');
-  if (!existsSync(dbPath)) {
-    return 0;
+/** 发布包内是否带有结构版本查询 CLI（只读，通过数据库 Worker 执行）。 */
+function hasSchemaCli(releaseDir) {
+  return existsSync(join(releaseDir, 'packages/server/dist/cli/schema.js'));
+}
+
+/**
+ * 只读查询数据库结构版本：运行发布包里的 schema CLI，由专用数据库 Worker 读取，
+ * 不在主线程或临时脚本里直接打开 SQLite（遵循 ADR-0004）。
+ * 未迁移时返回 0。
+ */
+function readDbSchemaVersion(cliDir, childEnv, runner) {
+  const schemaEntry = join(cliDir, 'packages/server/dist/cli/schema.js');
+  if (!existsSync(schemaEntry)) {
+    throw new Error(`release is missing packages/server/dist/cli/schema.js: ${cliDir}`);
   }
-  const code = `
-    import { DatabaseSync } from 'node:sqlite';
-    const db = new DatabaseSync(process.env.OURTOWN_SCHEMA_DB_PATH);
-    let schemaVersion = 0;
-    try {
-      const row = db.prepare('SELECT MAX(version) AS version FROM schema_migrations').get();
-      schemaVersion = row && typeof row.version === 'number' ? row.version : 0;
-    } catch {
-      schemaVersion = 0;
-    }
-    db.close();
-    console.log(JSON.stringify({ schemaVersion }));
-  `;
   const result = runPrivileged(
     process.execPath,
-    ['--experimental-sqlite', '--input-type=module', '-e', code],
-    {
-      env: { ...childEnv, OURTOWN_SCHEMA_DB_PATH: dbPath },
-      encoding: 'utf8',
-    },
+    ['--experimental-sqlite', schemaEntry],
+    { cwd: cliDir, env: childEnv, encoding: 'utf8' },
     runner,
   );
   if (result.status !== 0) {
@@ -411,6 +420,7 @@ function readDbSchemaVersion(dataDir, childEnv, runner) {
   return typeof parsed.schemaVersion === 'number' ? parsed.schemaVersion : 0;
 }
 
+/** 根据生产环境文件里的 HOST/PORT 推导最小健康检查地址（监听通配地址时探针连回环）。 */
 function buildHealthUrl(envFileValues, configuredUrl) {
   if (configuredUrl) {
     return configuredUrl;
@@ -422,6 +432,7 @@ function buildHealthUrl(envFileValues, configuredUrl) {
   return `http://${formattedHost}:${port}/healthz`;
 }
 
+/** 轮询 /healthz 直到返回 200 且 status=ok、persistence=ready，超时则失败。 */
 async function waitHealthy(url, timeoutMs) {
   const deadline = Date.now() + timeoutMs;
   let lastProblem = 'no response';
@@ -444,6 +455,7 @@ async function waitHealthy(url, timeoutMs) {
   throw new Error(`health check not ready at ${url} after ${String(timeoutMs)}ms: ${lastProblem}`);
 }
 
+/** 隔离演示模式：停止上一个本地服务进程（POSIX 先 SIGTERM，超时或 Windows 直接 SIGKILL）。 */
 async function stopLocalService(root) {
   const pidFile = join(root, 'run', 'server.pid');
   if (!existsSync(pidFile)) {
@@ -483,6 +495,7 @@ async function stopLocalService(root) {
   }
 }
 
+/** 隔离演示模式：按 systemd 相同的入口启动发布的 Node 进程，记录 pid 与日志。 */
 function startLocalService(root, releaseDir, childEnv) {
   const runDir = join(root, 'run');
   mkdirSync(runDir, { recursive: true });
@@ -509,6 +522,7 @@ function startLocalService(root, releaseDir, childEnv) {
   }
 }
 
+/** 重启服务：生产用 systemd；隔离演示用本地进程；none 仅用于测试。 */
 async function restartService(options, root, childEnv, releaseDir) {
   if (options.service === 'none') {
     return;
@@ -532,10 +546,12 @@ async function restartService(options, root, childEnv, releaseDir) {
   startLocalService(root, releaseDir, childEnv);
 }
 
+/** 保留最近 keep 个发布：当前发布永不删除；更旧的目录恢复写权限后清理。 */
 function pruneReleases(root, keep, currentId) {
   const releases = listReleases(root);
   const removed = [];
   for (const [index, entry] of releases.entries()) {
+    // 当前发布即使很旧也必须保留；前 keep 个按部署时间保留。
     if (entry.releaseId === currentId || index < keep) {
       continue;
     }
@@ -548,6 +564,7 @@ function pruneReleases(root, keep, currentId) {
   return removed;
 }
 
+/** deploy：校验摘要 -> 解包 -> 迁移并核对结构版本 -> 只读定名 -> 原子切换 -> 重启 -> 健康检查 -> 清理旧发布。 */
 async function deployCommand(parsed, options) {
   const artifactArg = parsed.positionals[1];
   if (!artifactArg) {
@@ -596,7 +613,7 @@ async function deployCommand(parsed, options) {
     if (migrateResult.status !== 0) {
       throw new Error(`migration failed with exit code ${String(migrateResult.status)}`);
     }
-    const databaseSchema = readDbSchemaVersion(fileEnv.DATA_DIR, childEnv, runner);
+    const databaseSchema = readDbSchemaVersion(incomingDir, childEnv, runner);
     if (databaseSchema !== manifest.schemaVersion) {
       throw new Error(
         `schema version mismatch after migration: database=${String(databaseSchema)}, release=${String(manifest.schemaVersion)}`,
@@ -625,6 +642,7 @@ async function deployCommand(parsed, options) {
   }
 }
 
+/** rollback：校验目标发布的结构版本与数据库一致后，原子切换并重启、健康检查。 */
 async function rollbackCommand(parsed, options) {
   const fileEnv = readEnvFile(options.envFile);
   if (!fileEnv.DATA_DIR) {
@@ -665,7 +683,10 @@ async function rollbackCommand(parsed, options) {
 
   // 兼容性判定：服务端启动要求数据库结构版本与代码期望完全一致；
   // 数据库已被更新版本迁移过时，回滚到旧结构会拒绝启动，因此在这里提前拒绝。
-  const databaseSchema = readDbSchemaVersion(fileEnv.DATA_DIR, childEnv, runner);
+  // 旧发布可能还没有 schema CLI，此时退回到当前发布里的只读查询命令。
+  const currentDir = join(options.root, 'releases', currentId);
+  const schemaCliDir = hasSchemaCli(targetDir) ? targetDir : currentDir;
+  const databaseSchema = readDbSchemaVersion(schemaCliDir, childEnv, runner);
   if (manifest.schemaVersion !== databaseSchema) {
     throw new Error(
       `incompatible rollback: release ${targetId} expects schema ${String(manifest.schemaVersion)}, database is at ${String(databaseSchema)}`,
@@ -680,7 +701,8 @@ async function rollbackCommand(parsed, options) {
   console.log(`[release] rolled back to ${targetId}`);
 }
 
-async function runStatusCli(options, releaseDir, childEnv, runner) {
+/** 在指定发布目录里运行 status CLI，并解析它输出的一行 JSON。 */
+async function runStatusCli(releaseDir, childEnv, runner) {
   const statusEntry = join(releaseDir, 'packages/server/dist/cli/status.js');
   if (!existsSync(statusEntry)) {
     return { ok: false, report: null, error: 'status CLI missing in release' };
@@ -705,6 +727,7 @@ async function runStatusCli(options, releaseDir, childEnv, runner) {
   }
 }
 
+/** status：汇总 current 链接、发布清单与发布内 status CLI 的健康/结构检查结果。 */
 async function statusCommand(_parsed, options) {
   const fileEnv = readEnvFile(options.envFile);
   if (!fileEnv.DATA_DIR) {
@@ -719,7 +742,7 @@ async function statusCommand(_parsed, options) {
   const cliResult =
     currentDir === null
       ? { ok: false, report: null, error: 'no current release' }
-      : await runStatusCli(options, currentDir, childEnv, runner);
+      : await runStatusCli(currentDir, childEnv, runner);
 
   const overall = currentId !== null && cliResult.ok ? 'ok' : 'degraded';
   if (options.json) {
@@ -760,6 +783,7 @@ async function statusCommand(_parsed, options) {
   }
 }
 
+/** list：按部署时间从新到旧列出保留的发布，并标记当前版本。 */
 function listCommand(_parsed, options) {
   const currentId = readCurrentReleaseId(options.root);
   const releases = listReleases(options.root).map((entry) => ({
@@ -785,6 +809,7 @@ function listCommand(_parsed, options) {
   }
 }
 
+/** 命令入口：解析全局参数并分发 deploy / rollback / status / list。 */
 async function main(argv) {
   const parsed = parseArgs(argv);
   const command = parsed.positionals[0];

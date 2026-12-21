@@ -61,6 +61,7 @@ test('不可变发布包：只含构建产物与生产依赖，隔离环境完�
     assert.ok(entries.includes('release.json'));
     assert.ok(entries.includes('packages/server/dist/cli/migrate.js'));
     assert.ok(entries.includes('packages/server/dist/cli/status.js'));
+    assert.ok(entries.includes('packages/server/dist/cli/schema.js'));
     assert.ok(entries.includes('packages/server/migrations/0002_accounts_and_sessions.sql'));
     assert.ok(entries.includes('packages/web/dist/index.html'));
     assert.ok(entries.includes('node_modules/fastify/package.json'));
@@ -140,6 +141,47 @@ test('部署拒绝摘要不匹配的制品，且不会写入任何发布或切�
     assert.match(`${result.stdout}\n${result.stderr}`, /sha256 mismatch/);
     assert.ok(!existsSync(join(rootDir, 'current')), 'current must not be created');
     assert.deepEqual(readdirSync(join(rootDir, 'releases')), []);
+  } finally {
+    rmSync(workDir, { recursive: true, force: true });
+  }
+});
+
+test('部署在缺少摘要元数据时拒绝继续（fail-closed）', () => {
+  const workDir = mkdtempSync(join(tmpdir(), 'our-town-nosha-'));
+  try {
+    const artifact = join(workDir, 'fake.tar.gz');
+    writeFileSync(artifact, 'not-a-real-release', 'utf8');
+    const envFile = join(workDir, 'our-town.env');
+    writeFileSync(
+      envFile,
+      ['NODE_ENV=production', `DATA_DIR=${join(workDir, 'data')}`, 'HOST=127.0.0.1', 'PORT=18787', ''].join(
+        '\n',
+      ),
+      'utf8',
+    );
+    const rootDir = join(workDir, 'opt');
+    const result = spawnSync(
+      process.execPath,
+      [
+        'deploy/ourtown-release.mjs',
+        'deploy',
+        artifact,
+        '--root',
+        rootDir,
+        '--env-file',
+        envFile,
+        '--service',
+        'none',
+      ],
+      {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+        env: { ...process.env, OURTOWN_SERVICE_USER: '' },
+      },
+    );
+    assert.notEqual(result.status, 0);
+    assert.match(`${result.stdout}\n${result.stderr}`, /sha256 metadata missing/);
+    assert.ok(!existsSync(join(rootDir, 'current')), 'current must not be created');
   } finally {
     rmSync(workDir, { recursive: true, force: true });
   }
