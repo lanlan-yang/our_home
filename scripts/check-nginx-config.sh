@@ -18,9 +18,14 @@ openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
   -keyout "$TMP_DIR/certs/privkey.pem" \
   -out "$TMP_DIR/certs/fullchain.pem" >/dev/null 2>&1
 
+# CI 以普通用户运行，无法绑定 80/443；只在临时副本里改用高位端口做语法校验，仓库里的正式配置不动。
 sed \
   -e "s#/etc/letsencrypt/live/town.lanlanyy.cn#$TMP_DIR/certs#g" \
   -e "s#/opt/our-town/current#$TMP_DIR/current#g" \
+  -e 's/listen 80;/listen 18080;/g' \
+  -e 's/listen \[::\]:80;/listen [::]:18080;/g' \
+  -e 's/listen 443 ssl http2;/listen 18443 ssl http2;/g' \
+  -e 's/listen \[::\]:443 ssl http2;/listen [::]:18443 ssl http2;/g' \
   "$REPO_DIR/deploy/nginx/our-town.conf" > "$TMP_DIR/our-town.conf"
 
 cat > "$TMP_DIR/nginx.conf" <<EOF
