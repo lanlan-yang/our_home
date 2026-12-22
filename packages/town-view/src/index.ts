@@ -5,6 +5,9 @@
 export * from "./camera";
 export * from "./constants";
 export * from "./display";
+export * from "./ground-layout";
+export * from "./layout";
+export * from "./props";
 export * from "./scene";
 export { attachKeyboardPanInput, type KeyboardPanInput } from "./input";
 export { mountTownView, type TownViewHandle } from "./mount";

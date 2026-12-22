@@ -241,6 +241,43 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
     };
 
     // 初始相机画面左缘能看到溪水；连续采样约 2 秒，确认四帧水面在切帧流动。
+    // 按 RGBA 四通道条件统计画布像素数，用来识别屋顶、木料、樱花、枫叶与溪水。
+    const countRgbaPixels = (
+      pixels: number[],
+      match: (red: number, green: number, blue: number) => boolean,
+    ): number => {
+      let count = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        if (match(pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0)) count++;
+      }
+      return count;
+    };
+    // 场景兜底底色（packRgba(44, 52, 38)）不该出现在任何一帧里。
+    const countBackgroundPixels = (pixels: number[]): number =>
+      countRgbaPixels(pixels, (red, green, blue) => red === 44 && green === 52 && blue === 38);
+
+    // 初始画面：东岸北部主街西段应同时看到两栋房屋的屋顶与木料、溪水，且不露兜底底色。
+    const initialPixels = await readCanvasPixels();
+    assert.equal(countBackgroundPixels(initialPixels), 0, '初始画面不应露出兜底底色');
+    const roofPixels = countRgbaPixels(
+      initialPixels,
+      (red, green, blue) =>
+        red >= 40 && red < 110 && green >= 70 && green < 150 && blue >= 85 && blue < 160 && blue >= green,
+    );
+    const woodPixels = countRgbaPixels(
+      initialPixels,
+      (red, green, blue) =>
+        red >= 70 && red <= 170 && green >= 20 && green <= 100 && blue <= 80 && red - green >= 30 && green - blue >= 5,
+    );
+    const initialWaterPixels = countRgbaPixels(
+      initialPixels,
+      (red, _green, blue) => blue >= 140 && blue - red >= 100,
+    );
+    assert.ok(roofPixels > 500, `初始画面应能看到瓦顶房屋，青灰瓦片像素只有 ${String(roofPixels)}`);
+    assert.ok(woodPixels > 800, `初始画面应能看到木屋与木料，深棕像素只有 ${String(woodPixels)}`);
+    assert.ok(initialWaterPixels > 400, `初始画面左缘应能看到溪水，蓝绿像素只有 ${String(initialWaterPixels)}`);
+
+    // 初始相机画面左缘能看到溪水；连续采样约 2 秒，确认四帧水面在切帧流动。
     const readWaterWindow = (): Promise<number[]> => readCanvasRegion(0, 0, 14, 60);
     const waterBaseline = await readWaterWindow();
     let maxWaterChanged = 0;
@@ -265,6 +302,39 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
       countChangedPixels(beforePan, afterPan) > 3000,
       '按 D 后画布像素应有大幅变化，说明相机已平移',
     );
+
+    // 按住 D+S 走到地图东南角：东岸南部的樱花道应出现成片粉色，且仍不露兜底底色。
+    await page.keyboard.down('d');
+    await page.keyboard.down('s');
+    await page.waitForTimeout(7000);
+    await page.keyboard.up('d');
+    await page.keyboard.up('s');
+    await page.waitForTimeout(150);
+    const southEastPixels = await readCanvasPixels();
+    assert.equal(countBackgroundPixels(southEastPixels), 0, '东南角画面不应露出兜底底色');
+    const sakuraPixels = countRgbaPixels(
+      southEastPixels,
+      (red, green, blue) => red > 220 && blue > 150 && red - green > 30,
+    );
+    assert.ok(sakuraPixels > 500, `东南角应能看到樱花道，粉色像素只有 ${String(sakuraPixels)}`);
+
+    // 再按住 A 走到地图西南角：西岸枫林应出现成片橙红，溪流仍可辨认。
+    await page.keyboard.down('a');
+    await page.waitForTimeout(6000);
+    await page.keyboard.up('a');
+    await page.waitForTimeout(150);
+    const southWestPixels = await readCanvasPixels();
+    assert.equal(countBackgroundPixels(southWestPixels), 0, '西南角画面不应露出兜底底色');
+    const maplePixels = countRgbaPixels(
+      southWestPixels,
+      (red, green, blue) => red > 180 && green > 40 && green < 150 && blue < 90 && red - blue > 110,
+    );
+    assert.ok(maplePixels > 500, `西南角应能看到枫林，橙红像素只有 ${String(maplePixels)}`);
+    const streamPixels = countRgbaPixels(
+      southWestPixels,
+      (red, _green, blue) => blue >= 140 && blue - red >= 100,
+    );
+    assert.ok(streamPixels > 1000, `西南角溪流蓝绿像素太少：${String(streamPixels)}`);
 
     // 前端脚本读不到会话 Cookie；浏览器中的两枚令牌都带 HttpOnly 与 Secure。
     // 用字符串表达式读取，避免服务端测试工程引入 DOM 类型库。

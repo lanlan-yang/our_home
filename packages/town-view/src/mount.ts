@@ -1,9 +1,23 @@
 import "ply2d/style.css";
 import type { RgbaImage } from "ply2d";
+import bridgeSpriteUrl from "../assets/library/bridge-01/sprite.png";
+import bushSpriteUrl from "../assets/library/bush-02/sprite.png";
+import fenceSpriteUrl from "../assets/library/fence-01/sprite.png";
+import flowerSpriteUrl from "../assets/library/flower-01/sprite.png";
 import groundFrame0Url from "../assets/library/ground-01/ground-0.png";
 import groundFrame1Url from "../assets/library/ground-01/ground-1.png";
 import groundFrame2Url from "../assets/library/ground-01/ground-2.png";
 import groundFrame3Url from "../assets/library/ground-01/ground-3.png";
+import house01SpriteUrl from "../assets/library/house-01/sprite.png";
+import house02SpriteUrl from "../assets/library/house-02/sprite.png";
+import lanternSpriteUrl from "../assets/library/lantern-01/sprite.png";
+import mapleSpriteUrl from "../assets/library/maple-01/sprite.png";
+import sakuraSpriteUrl from "../assets/library/sakura-01/sprite.png";
+import stoneSpriteUrl from "../assets/library/stone-04/sprite.png";
+import stoneVoxelUrl from "../assets/library/stone-04/voxel.png";
+import toriiSpriteUrl from "../assets/library/torii-01/sprite.png";
+import treeSpriteUrl from "../assets/library/tree-04/sprite.png";
+import wellSpriteUrl from "../assets/library/well-01/sprite.png";
 import { stepCameraPan } from "./camera";
 import { createStagePresenter, loadRgbaImage } from "./canvas";
 import {
@@ -14,7 +28,9 @@ import {
 } from "./constants";
 import { computeDisplaySize } from "./display";
 import { attachKeyboardPanInput, type KeyboardPanInput } from "./input";
-import { createTownScene, renderTown } from "./scene";
+import { TOWN_ASSET_IDS, type TownAssetId } from "./layout";
+import type { TownPropImages } from "./props";
+import { createTownScene, populateTownLayout, renderTown } from "./scene";
 
 /** 地面底图的四帧：草地、石板与岸线逐像素相同，只有水面波纹相位不同。 */
 const GROUND_FRAME_URLS = [
@@ -23,6 +39,51 @@ const GROUND_FRAME_URLS = [
   groundFrame2Url,
   groundFrame3Url,
 ];
+
+/** 13 件素材的浏览器资源地址；石头另带体素烘焙版 voxel.png，其余只有单层 sprite.png。 */
+const TOWN_SPRITE_URLS: Record<TownAssetId, { sprite: string; voxel?: string }> = {
+  "house-01": { sprite: house01SpriteUrl },
+  "house-02": { sprite: house02SpriteUrl },
+  "torii-01": { sprite: toriiSpriteUrl },
+  "sakura-01": { sprite: sakuraSpriteUrl },
+  "maple-01": { sprite: mapleSpriteUrl },
+  "tree-04": { sprite: treeSpriteUrl },
+  "bush-02": { sprite: bushSpriteUrl },
+  "well-01": { sprite: wellSpriteUrl },
+  "lantern-01": { sprite: lanternSpriteUrl },
+  "bridge-01": { sprite: bridgeSpriteUrl },
+  "fence-01": { sprite: fenceSpriteUrl },
+  "stone-04": { sprite: stoneSpriteUrl, voxel: stoneVoxelUrl },
+  "flower-01": { sprite: flowerSpriteUrl },
+};
+
+/** 把 13 件素材的单层精灵与石头的体素烘焙版一起加载好，按素材 id 交给排版表使用。 */
+async function loadTownSprites(): Promise<Record<TownAssetId, TownPropImages>> {
+  const entries = await Promise.all(
+    TOWN_ASSET_IDS.map(async (asset) => {
+      const urls = TOWN_SPRITE_URLS[asset];
+      // 单层与体素两版并行解码；体素版只在有地址时尝试。
+      const [sprite, voxel] = await Promise.all([
+        loadRgbaImage(urls.sprite),
+        urls.voxel
+          ? loadRgbaImage(urls.voxel).catch((error: unknown) => {
+              // 体素烘焙图读取失败时退回单层精灵，不让一件小道具拖垮整个场景。
+              console.warn("体素烘焙图加载失败，退回单层精灵", error);
+              return undefined;
+            })
+          : Promise.resolve(undefined),
+      ]);
+      const images: TownPropImages = {
+        // 带体素烘焙图的石头算四视图路线，其余按单层 sprite 解析；与 manifest 结论一致。
+        volumeSource: voxel ? "four-view" : "sprite",
+        sprite,
+        voxel,
+      };
+      return [asset, images] as const;
+    }),
+  );
+  return Object.fromEntries(entries) as Record<TownAssetId, TownPropImages>;
+}
 
 /** 挂载句柄：`ready` 在首帧画完并打上就绪标记后完成，卸载时调 `dispose` 清理全部监听与动画。 */
 export interface TownViewHandle {
@@ -81,8 +142,15 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     // 加载期间组件已经卸载：不再挂输入、不再启动动画，也不写就绪标记。
     if (disposed) return;
 
+    // 加载 13 件素材精灵与石头的体素烘焙版，体素图失败时已在加载函数里退回单层。
+    const sprites = await loadTownSprites();
+    // 加载精灵期间也可能已经卸载，同样提前退出。
+    if (disposed) return;
+
     // 建场景骨架（320×180、squash 0.97、相机边界卡在地图内）。
     const scene = createTownScene();
+    // 按排版坐标表把 13 件素材摆进场景，遮挡交给 ply2d 的 y 深度排序。
+    populateTownLayout(scene, sprites);
     // 先创建把 stage 像素写回页面画布的函数；没有 2D 上下文会在这里拒绝 ready。
     const present = createStagePresenter(canvas);
     // 再接上键盘平移输入，失焦/指针离开时自动清空按键。
