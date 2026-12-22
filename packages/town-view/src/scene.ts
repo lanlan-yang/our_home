@@ -13,6 +13,7 @@ import {
   TOWN_SQUASH,
 } from "./constants";
 import { TOWN_PLACEMENTS, type TownAssetId } from "./layout";
+import { drawFallingLeaves, type FallingLeaves } from "./leaves";
 import { resolveTownPropSprite, type TownPropImages } from "./props";
 
 /** 精灵缓存锚点，默认取底边中心；小道具与建筑都按脚下站位点落地。 */
@@ -115,15 +116,18 @@ export function populateTownLayout(
 }
 
 /**
- * 合成一帧：先铺地面底图，再让场景里的实体按 y 深度排序绘制在底图之上。
+ * 合成一帧：先铺地面底图，再画飘落的花瓣与枫叶，最后让场景里的实体按 y 深度排序绘制在最上层。
+ * 飘落层放在实体之前，房屋立面与鸟居会自然盖住经过的颗粒；不遮挡立面也不改变遮挡顺序。
  * 不传地面（加载失败或四帧全缺）时整块画布填兜底草色，相机与输入仍可照常工作。
  */
-export function renderTown(scene: Scene, ground?: RgbaImage): void {
+export function renderTown(scene: Scene, ground?: RgbaImage, leaves?: FallingLeaves): void {
   scene.render({
     onBeforeEntities: (stage, originX, originY) => {
       // 有地面底图就按相机取整后的原点裁一块画上去；没有就铺兜底草色。
       if (ground) drawGround(stage, ground, originX, originY, scene.camera.squash);
       else stage.buf32.fill(GROUND_FALLBACK_COLOR);
+      // 飘落层画在地面之上、实体之下，不参与 y 深度排序，也不遮挡房屋与鸟居。
+      if (leaves) drawFallingLeaves(stage, leaves, originX, originY, scene.camera.squash);
     },
   });
 }

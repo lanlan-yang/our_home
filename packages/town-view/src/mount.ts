@@ -25,8 +25,10 @@ import { MAX_FRAME_SECONDS, WATER_FRAME_INTERVAL_MS } from "./constants";
 import { computeAdaptiveView } from "./display";
 import { attachKeyboardPanInput, type KeyboardPanInput } from "./input";
 import { TOWN_ASSET_IDS, type TownAssetId } from "./layout";
+import { createFallingLeaves, leafViewFromCamera, type FallingLeaves } from "./leaves";
 import type { TownPropImages } from "./props";
 import { createTownScene, populateTownLayout, renderTown } from "./scene";
+import { createPlantSway, type PlantSway } from "./sway";
 
 /** 地面底图的四帧：草地、石板与岸线逐像素相同，只有水面波纹相位不同。 */
 const GROUND_FRAME_URLS = [
@@ -109,6 +111,10 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
   let scene: Scene | undefined;
   // 素材加载结果：加载完后 resize 重建场景时直接复用，不重复解码 PNG。
   let sprites: Record<TownAssetId, TownPropImages> | undefined;
+  // 当前场景的植物微摆控制器；场景重建时一起重建。
+  let sway: PlantSway | undefined;
+  // 花瓣与枫叶飘落控制器：不依赖场景，窗口缩放后由每帧步进自动跟随新视野。
+  let leaves: FallingLeaves | undefined;
 
   /** 按当前窗口更新画布 CSS/内部尺寸；逻辑分辨率变化且素材就绪时重建场景并保留相机位置。 */
   const applyView = (): void => {
@@ -127,6 +133,7 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     if (!scene) {
       scene = createTownScene(next.logicalWidth, next.logicalHeight);
       populateTownLayout(scene, sprites);
+      sway = createPlantSway(scene, sprites);
       return;
     }
     // 逻辑分辨率没变（只是 CSS 倍率变化）时不需要重建场景。
@@ -136,6 +143,7 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     const centerY = scene.camera.y;
     const nextScene = createTownScene(next.logicalWidth, next.logicalHeight);
     populateTownLayout(nextScene, sprites);
+    sway = createPlantSway(nextScene, sprites);
     nextScene.camera.snap(centerX, centerY);
     scene = nextScene;
   };
@@ -168,6 +176,10 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     scene = createTownScene(view.logicalWidth, view.logicalHeight);
     // 按排版坐标表把素材摆进场景（高密度树/花已写进坐标表），遮挡交给 ply2d 的 y 深度排序。
     populateTownLayout(scene, sprites);
+    // 给植物建立微摆控制器：预烘焙弯曲帧并先挂中立帧。
+    sway = createPlantSway(scene, sprites);
+    // 首帧按当前视野铺开花瓣与枫叶颗粒；之后每帧按当前相机可见区域步进。
+    leaves = createFallingLeaves(leafViewFromCamera(scene));
     // 先创建把 stage 像素写回页面画布的函数；没有 2D 上下文会在这里拒绝 ready。
     const present = createStagePresenter(canvas);
     // 再接上键盘平移输入，失焦/指针离开时自动清空按键。
@@ -178,7 +190,11 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     let currentFrame = 0;
     // 合成当前帧并展示到页面画布：没有加载到任何地面帧时传 undefined 走兜底草色。
     const drawFrame = (frameScene: Scene): void => {
-      renderTown(frameScene, frames.length > 0 ? frames[currentFrame % frames.length] : undefined);
+      renderTown(
+        frameScene,
+        frames.length > 0 ? frames[currentFrame % frames.length] : undefined,
+        leaves,
+      );
       present(frameScene.stage);
     };
 
@@ -188,6 +204,8 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
 
     // 上一次动画回调的时间戳（毫秒），首帧为 0 表示还没开始计时。
     let lastTimeMs = 0;
+    // 累计动画时间（秒）：植物微摆按它推进正弦阵风，避免用系统时间导致步进不可复现。
+    let elapsedSeconds = 0;
     // 下一次切水面帧的时间点，从启动后 140ms 开始。
     let nextWaterSwitchMs = performance.now() + WATER_FRAME_INTERVAL_MS;
     const animate = (nowMs: number): void => {
@@ -197,8 +215,13 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
       const dt =
         lastTimeMs === 0 ? 0 : Math.min((nowMs - lastTimeMs) / 1000, MAX_FRAME_SECONDS);
       lastTimeMs = nowMs;
+      elapsedSeconds += dt;
       // 场景合成内部按 camera.quantizedOrigin 取整，亚像素的相机位置不会落到画布上。
       stepCameraPan(scene.camera, keyboard.input, dt);
+      // 植物微摆：推进 ply2d 灵活道具并切到对应预烘焙弯曲帧。
+      sway?.step(elapsedSeconds, dt);
+      // 花瓣与枫叶飘落：按当前相机可见区域步进，窗口缩放后自动跟随新视野。
+      leaves?.step(dt, leafViewFromCamera(scene));
       // 到点就切到下一张水面帧；四帧循环，草地与岸线逐像素不动。
       if (nowMs >= nextWaterSwitchMs) {
         currentFrame = frames.length > 0 ? (currentFrame + 1) % frames.length : 0;
