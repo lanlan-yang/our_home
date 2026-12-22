@@ -102,10 +102,10 @@ describe("falling leaves setup", () => {
         expect(leaf.age).toBe(0);
       }
     }
-    // 视野越大在场片数越多，但始终限制在 12–20 片。
+    // 视野越大在场片数越多，但始终限制在 12–20 片（跟踪 14–20 片，屏幕内约 12–20 片）。
     expect(desiredFallingLeafCount(480, 300)).toBeGreaterThan(desiredFallingLeafCount(320, 180));
     expect(desiredFallingLeafCount(667, 500)).toBe(20);
-    expect(desiredFallingLeafCount(1, 1)).toBe(12);
+    expect(desiredFallingLeafCount(1, 1)).toBe(14);
   });
 
   it("uses pink petals east of the stream and red maple leaves west", () => {
@@ -246,7 +246,7 @@ describe("falling leaves stepping", () => {
   it("adapts its count and range when the adaptive view grows", () => {
     const small = makeView(320, 180, 500, 100);
     const falling = createFallingLeaves(small, { seed: 11 });
-    expect(falling.leaves).toHaveLength(12);
+    expect(falling.leaves).toHaveLength(14);
 
     // 窗口放大后逻辑视野变成 667×500：在场片数升到 20，新增颗粒全部从视野上方进入。
     const large = makeView(667, 500, 500, 100);
@@ -267,35 +267,43 @@ describe("falling leaves stepping", () => {
 });
 
 describe("falling leaves rendering", () => {
-  it("draws grains above the ground and steps change pixels in the leaf region", () => {
-    const scene = createTownScene(480, 300);
-    populateTownLayout(scene, sprites);
-    const view = leafViewFromCamera(scene);
-    const falling = createFallingLeaves(view);
+  it("draws grains above the ground and steps change pixels in default and large adaptive views", () => {
+    // 默认 320×180 与全屏自适应的大视野 667×500 都要：有像素变化、面积克制、步进后继续动。
+    const sizes: Array<[number, number]> = [
+      [320, 180],
+      [480, 300],
+      [667, 500],
+    ];
+    for (const [viewWidth, viewHeight] of sizes) {
+      const scene = createTownScene(viewWidth, viewHeight);
+      populateTownLayout(scene, sprites);
+      const view = leafViewFromCamera(scene);
+      const falling = createFallingLeaves(view);
 
-    renderTown(scene, ground);
-    const withoutLeaves = Array.from(scene.stage.buf32);
-    renderTown(scene, ground, falling);
-    const withLeaves = Array.from(scene.stage.buf32);
+      renderTown(scene, ground);
+      const withoutLeaves = Array.from(scene.stage.buf32);
+      renderTown(scene, ground, falling);
+      const withLeaves = Array.from(scene.stage.buf32);
 
-    // 首帧飘落层确实画上去了，且只占极少量像素（16 片 × 3×3 贴图以内），不抢戏。
-    let changed = 0;
-    for (let i = 0; i < withLeaves.length; i++) {
-      if (withLeaves[i] !== withoutLeaves[i]) changed++;
+      // 首帧飘落层确实画上去了，且只占极少量像素（每片 3×3 贴图以内），不抢戏。
+      let changed = 0;
+      for (let i = 0; i < withLeaves.length; i++) {
+        if (withLeaves[i] !== withoutLeaves[i]) changed++;
+      }
+      expect(changed, `${viewWidth}×${viewHeight} 首帧应能看见飘落颗粒`).toBeGreaterThan(0);
+      expect(changed, "飘落层不应覆盖大面积画面").toBeLessThanOrEqual(falling.leaves.length * 9);
+      expect(changed / withLeaves.length, "飘落层占比应极小").toBeLessThan(0.002);
+
+      // 步进 0.5 秒后同一区域的像素应继续变化（颗粒在飘落）。
+      falling.step(0.5, view);
+      renderTown(scene, ground, falling);
+      const later = Array.from(scene.stage.buf32);
+      let laterChanged = 0;
+      for (let i = 0; i < later.length; i++) {
+        if (later[i] !== withLeaves[i]) laterChanged++;
+      }
+      expect(laterChanged, `${viewWidth}×${viewHeight} 步进后颗粒区域应有像素变化`).toBeGreaterThan(0);
     }
-    expect(changed, "首帧应能看见飘落颗粒").toBeGreaterThan(0);
-    expect(changed, "飘落层不应覆盖大面积画面").toBeLessThanOrEqual(falling.leaves.length * 9);
-    expect(changed / withLeaves.length).toBeLessThan(0.002);
-
-    // 步进 0.5 秒后同一区域的像素应继续变化（颗粒在飘落）。
-    falling.step(0.5, view);
-    renderTown(scene, ground, falling);
-    const later = Array.from(scene.stage.buf32);
-    let laterChanged = 0;
-    for (let i = 0; i < later.length; i++) {
-      if (later[i] !== withLeaves[i]) laterChanged++;
-    }
-    expect(laterChanged, "步进后颗粒区域应有像素变化").toBeGreaterThan(0);
   });
 
   it("keeps the falling layer still when the camera moves by sub-pixel amounts", () => {
@@ -344,48 +352,60 @@ describe("falling leaves rendering", () => {
       };
     };
 
-    for (const id of ["house-01", "house-02", "torii-01"]) {
-      const placement = TOWN_PLACEMENTS.find((candidate) => candidate.id === id);
-      if (!placement) throw new Error(`排版表缺少 ${id}`);
-      const scene = createTownScene(480, 300);
-      populateTownLayout(scene, sprites);
-      scene.camera.snap(placement.x, placement.y);
+    // 默认 320×180 与全屏自适应 667×500 下都检查：房屋立面与鸟居始终盖在飘落层之上。
+    const sizes: Array<[number, number]> = [
+      [480, 300],
+      [667, 500],
+    ];
+    for (const [viewWidth, viewHeight] of sizes) {
+      for (const id of ["house-01", "house-02", "torii-01"]) {
+        const placement = TOWN_PLACEMENTS.find((candidate) => candidate.id === id);
+        if (!placement) throw new Error(`排版表缺少 ${id}`);
+        const scene = createTownScene(viewWidth, viewHeight);
+        populateTownLayout(scene, sprites);
+        scene.camera.snap(placement.x, placement.y);
 
-      const resolved = resolveTownPropSprite(sprites[placement.asset]);
-      const origin = scene.camera.quantizedOrigin(480, 300, 1);
-      const sx = Math.round(origin.originX + placement.x);
-      const sy = Math.round(origin.originY + placement.y * scene.camera.squash);
-      const left = sx - resolved.anchorX;
-      const top = sy - resolved.anchorY;
+        const resolved = resolveTownPropSprite(sprites[placement.asset]);
+        const origin = scene.camera.quantizedOrigin(viewWidth, viewHeight, 1);
+        const sx = Math.round(origin.originX + placement.x);
+        const sy = Math.round(origin.originY + placement.y * scene.camera.squash);
+        const left = sx - resolved.anchorX;
+        const top = sy - resolved.anchorY;
 
-      renderTown(scene, ground);
-      const withoutCover = Array.from(scene.stage.buf32);
-      // 用大贴图覆盖整件精灵中心区域，飘落层若画在实体之上就会改掉立面的像素。
-      renderTown(scene, ground, cover(placement.x, placement.y - 20));
-      const withCover = Array.from(scene.stage.buf32);
+        renderTown(scene, ground);
+        const withoutCover = Array.from(scene.stage.buf32);
+        // 用大贴图覆盖整件精灵中心区域，飘落层若画在实体之上就会改掉立面的像素。
+        renderTown(scene, ground, cover(placement.x, placement.y - 20));
+        const withCover = Array.from(scene.stage.buf32);
 
-      let spritePixelsChanged = 0;
-      let opaquePixels = 0;
-      for (let py = 0; py < resolved.image.height; py++) {
-        for (let px = 0; px < resolved.image.width; px++) {
-          const alpha = resolved.image.data[(py * resolved.image.width + px) * 4 + 3] ?? 0;
-          if (alpha === 0) continue;
-          const x = left + px;
-          const y = top + py;
-          if (x < 0 || x >= 480 || y < 0 || y >= 300) continue;
-          opaquePixels++;
-          if (withoutCover[y * 480 + x] !== withCover[y * 480 + x]) spritePixelsChanged++;
+        let spritePixelsChanged = 0;
+        let opaquePixels = 0;
+        for (let py = 0; py < resolved.image.height; py++) {
+          for (let px = 0; px < resolved.image.width; px++) {
+            const alpha = resolved.image.data[(py * resolved.image.width + px) * 4 + 3] ?? 0;
+            if (alpha === 0) continue;
+            const x = left + px;
+            const y = top + py;
+            if (x < 0 || x >= viewWidth || y < 0 || y >= viewHeight) continue;
+            opaquePixels++;
+            if (withoutCover[y * viewWidth + x] !== withCover[y * viewWidth + x]) {
+              spritePixelsChanged++;
+            }
+          }
         }
-      }
-      expect(opaquePixels).toBeGreaterThan(0);
-      expect(spritePixelsChanged, `${id} 的立面/鸟居像素被飘落层遮挡了`).toBe(0);
+        expect(opaquePixels).toBeGreaterThan(0);
+        expect(
+          spritePixelsChanged,
+          `${viewWidth}×${viewHeight} 下 ${id} 的立面/鸟居像素被飘落层遮挡了`,
+        ).toBe(0);
 
-      // 精灵周围的空地确实被飘落层盖住了一部分，证明遮挡测试不是空跑。
-      let groundCovered = 0;
-      for (let i = 0; i < withCover.length; i++) {
-        if (withCover[i] !== withoutCover[i]) groundCovered++;
+        // 精灵周围的空地确实被飘落层盖住了一部分，证明遮挡测试不是空跑。
+        let groundCovered = 0;
+        for (let i = 0; i < withCover.length; i++) {
+          if (withCover[i] !== withoutCover[i]) groundCovered++;
+        }
+        expect(groundCovered, "飘落层应能在精灵外的地面像素上生效").toBeGreaterThan(0);
       }
-      expect(groundCovered, "飘落层应能在精灵外的地面像素上生效").toBeGreaterThan(0);
     }
   });
 });

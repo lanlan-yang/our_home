@@ -100,9 +100,10 @@ describe("plant sway baking", () => {
     ).map((placement) => placement.id);
 
     // 五类植物的全部站位都入场，且顺序与排版表一致；初始弯曲量都是 0（中立帧）。
-    expect(sway.ids).toEqual(expectedIds);
-    expect(sway.ids).toHaveLength(154);
-    expect(Array.from(sway.bends)).toEqual(new Array(expectedIds.length).fill(0));
+    expect(sway.plants.map((plant) => plant.id)).toEqual(expectedIds);
+    // 高密度排版基线：樱花 14 + 枫树 24 + 绿树 8 + 灌木 8 + 花草 100 = 154 株植物。
+    expect(sway.plants).toHaveLength(154);
+    expect(sway.plants.every((plant) => plant.bend === 0)).toBe(true);
     // 五类植物都配置了微摆参数，其余素材没有配置。
     for (const asset of SWAY_ASSETS) expect(PLANT_SWAY_PROFILES[asset]).toBeDefined();
     for (const asset of STILL_ASSETS) expect(PLANT_SWAY_PROFILES[asset]).toBeUndefined();
@@ -142,65 +143,72 @@ describe("plant sway baking", () => {
 });
 
 describe("plant sway in the scene", () => {
-  it("changes crown pixels across steps while keeping the root anchored", () => {
-    const scene = createTownScene();
-    scene.clear();
-    // 只放一棵樱花树，隔离观察树冠与根部的像素变化。
-    const placement = TOWN_PLACEMENTS.find((candidate) => candidate.id === "sakura-01");
-    if (!placement) throw new Error("排版表缺少 sakura-01");
-    const resolved = resolveTownPropSprite(sprites[placement.asset]);
-    scene.add({
-      id: placement.id,
-      cache: createSpriteCache(resolved.image, resolved),
-      x: placement.x,
-      y: placement.y,
-      z: 0,
-      shadow: false,
-    });
-    scene.camera.snap(placement.x, placement.y);
+  it("changes crown pixels across steps while keeping the root anchored in default and adaptive views", () => {
+    // 同时验证默认 320×180 与全屏自适应 480×300：两种逻辑分辨率下根部都钉住、树冠都会变。
+    const views: Array<[number, number]> = [
+      [LOGICAL_WIDTH, LOGICAL_HEIGHT],
+      [480, 300],
+    ];
+    for (const [viewWidth, viewHeight] of views) {
+      const scene = createTownScene(viewWidth, viewHeight);
+      scene.clear();
+      // 只放一棵樱花树，隔离观察树冠与根部的像素变化。
+      const placement = TOWN_PLACEMENTS.find((candidate) => candidate.id === "sakura-01");
+      if (!placement) throw new Error("排版表缺少 sakura-01");
+      const resolved = resolveTownPropSprite(sprites[placement.asset]);
+      scene.add({
+        id: placement.id,
+        cache: createSpriteCache(resolved.image, resolved),
+        x: placement.x,
+        y: placement.y,
+        z: 0,
+        shadow: false,
+      });
+      scene.camera.snap(placement.x, placement.y);
 
-    const sway = createPlantSway(scene, sprites);
-    expect(sway.ids).toEqual([placement.id]);
+      const sway = createPlantSway(scene, sprites);
+      expect(sway.plants.map((plant) => plant.id)).toEqual([placement.id]);
 
-    renderTown(scene);
-    const neutral = Array.from(scene.stage.buf32);
-    const origin = scene.camera.quantizedOrigin(LOGICAL_WIDTH, LOGICAL_HEIGHT, 1);
-    const sx = Math.round(origin.originX + placement.x);
-    const sy = Math.round(origin.originY + placement.y * scene.camera.squash);
-    const left = sx - resolved.anchorX;
-    const top = sy - resolved.anchorY;
-    const rootRow = top + resolved.image.height - 1;
+      renderTown(scene);
+      const neutral = Array.from(scene.stage.buf32);
+      const origin = scene.camera.quantizedOrigin(viewWidth, viewHeight, 1);
+      const sx = Math.round(origin.originX + placement.x);
+      const sy = Math.round(origin.originY + placement.y * scene.camera.squash);
+      const left = sx - resolved.anchorX;
+      const top = sy - resolved.anchorY;
+      const rootRow = top + resolved.image.height - 1;
 
-    // 按 60fps 步进直到出现非零弯曲量（最多 10 秒）。
-    let steps = 0;
-    while (sway.bends[0] === 0 && steps < 600) {
-      sway.step(steps / 60, 1 / 60);
-      steps++;
-    }
-    expect(sway.bends[0], "步进后应有非零弯曲量").not.toBe(0);
-
-    renderTown(scene);
-    const bent = Array.from(scene.stage.buf32);
-
-    // 根部行逐像素不变：精灵的锚点钉在脚下，没有整张平移。
-    let rootChanged = 0;
-    for (let x = left; x < left + resolved.image.width; x++) {
-      if (neutral[rootRow * LOGICAL_WIDTH + x] !== bent[rootRow * LOGICAL_WIDTH + x]) {
-        rootChanged++;
+      // 按 60fps 步进直到出现非零弯曲量（最多 10 秒）。
+      let steps = 0;
+      while (sway.plants[0]!.bend === 0 && steps < 600) {
+        sway.step(steps / 60, 1 / 60);
+        steps++;
       }
-    }
-    expect(rootChanged, "根部行不应随微摆变化").toBe(0);
+      expect(sway.plants[0]!.bend, "步进后应有非零弯曲量").not.toBe(0);
 
-    // 树冠（精灵上半部）的像素应发生变化。
-    let crownChanged = 0;
-    for (let y = top; y < top + resolved.image.height / 2; y++) {
-      for (let x = left - 2; x < left + resolved.image.width + 2; x++) {
-        if (x < 0 || x >= LOGICAL_WIDTH) continue;
-        const index = y * LOGICAL_WIDTH + x;
-        if (neutral[index] !== bent[index]) crownChanged++;
+      renderTown(scene);
+      const bent = Array.from(scene.stage.buf32);
+
+      // 根部行逐像素不变：精灵的锚点钉在脚下，没有整张平移。
+      let rootChanged = 0;
+      for (let x = left; x < left + resolved.image.width; x++) {
+        if (neutral[rootRow * viewWidth + x] !== bent[rootRow * viewWidth + x]) {
+          rootChanged++;
+        }
       }
+      expect(rootChanged, `${viewWidth}×${viewHeight} 下根部行不应随微摆变化`).toBe(0);
+
+      // 树冠（精灵上半部）的像素应发生变化。
+      let crownChanged = 0;
+      for (let y = top; y < top + resolved.image.height / 2; y++) {
+        for (let x = left - 2; x < left + resolved.image.width + 2; x++) {
+          if (x < 0 || x >= viewWidth) continue;
+          const index = y * viewWidth + x;
+          if (neutral[index] !== bent[index]) crownChanged++;
+        }
+      }
+      expect(crownChanged, `${viewWidth}×${viewHeight} 下树冠区域应随弯曲帧变化`).toBeGreaterThan(0);
     }
-    expect(crownChanged, "树冠区域应随弯曲帧变化").toBeGreaterThan(0);
   });
 
   it("switches frames for all five plant kinds over time", () => {
@@ -213,8 +221,8 @@ describe("plant sway in the scene", () => {
     // 按 60fps 步进 10 秒，覆盖一整轮阵风相位；任意一帧出现非零弯曲就算摆过。
     for (let i = 0; i < 600; i++) {
       sway.step(i / 60, 1 / 60);
-      for (let j = 0; j < sway.ids.length; j++) {
-        if (sway.bends[j] !== 0) movedAssets.add(assetById.get(sway.ids[j]!)!);
+      for (const plant of sway.plants) {
+        if (plant.bend !== 0) movedAssets.add(assetById.get(plant.id)!);
       }
     }
     // 樱花、枫树、绿树、灌木、花草五类都真的会切到弯曲帧。
@@ -231,7 +239,10 @@ describe("plant sway in the scene", () => {
         sway.step((i + 1) / 60, 1 / 60);
       }
       renderTown(scene);
-      return { bends: Array.from(sway.bends), pixels: Array.from(scene.stage.buf32) };
+      return {
+        bends: sway.plants.map((plant) => plant.bend),
+        pixels: Array.from(scene.stage.buf32),
+      };
     };
 
     const first = build();

@@ -84,6 +84,20 @@ async function loadTownSprites(): Promise<Record<TownAssetId, TownPropImages>> {
   return Object.fromEntries(entries) as Record<TownAssetId, TownPropImages>;
 }
 
+/** 建好一个完整可渲染的小镇场景：骨架、排版实体与植物微摆控制器一起就位。 */
+function buildTownScene(
+  width: number,
+  height: number,
+  sprites: Record<TownAssetId, TownPropImages>,
+): { scene: Scene; sway: PlantSway } {
+  // 先按逻辑分辨率建相机骨架，再把 13 件素材按坐标表摆进场景。
+  const scene = createTownScene(width, height);
+  populateTownLayout(scene, sprites);
+  // 给植物建立微摆控制器：预烘焙弯曲帧并先挂中立帧。
+  const sway = createPlantSway(scene, sprites);
+  return { scene, sway };
+}
+
 /** 挂载句柄：`ready` 在首帧画完并打上就绪标记后完成，卸载时调 `dispose` 清理全部监听与动画。 */
 export interface TownViewHandle {
   /** 首帧绘制完成（`data-scene-ready="true"` 已写入）时兑现；致命错误时拒绝。 */
@@ -131,9 +145,9 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     // 素材还没加载完时由 ready 流程创建第一个场景。
     if (!sprites) return;
     if (!scene) {
-      scene = createTownScene(next.logicalWidth, next.logicalHeight);
-      populateTownLayout(scene, sprites);
-      sway = createPlantSway(scene, sprites);
+      const built = buildTownScene(next.logicalWidth, next.logicalHeight, sprites);
+      scene = built.scene;
+      sway = built.sway;
       return;
     }
     // 逻辑分辨率没变（只是 CSS 倍率变化）时不需要重建场景。
@@ -141,11 +155,10 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     // 重建前记住相机中心，重建后按新边界夹紧到合法位置，避免 resize 时视角跳回初始点。
     const centerX = scene.camera.x;
     const centerY = scene.camera.y;
-    const nextScene = createTownScene(next.logicalWidth, next.logicalHeight);
-    populateTownLayout(nextScene, sprites);
-    sway = createPlantSway(nextScene, sprites);
-    nextScene.camera.snap(centerX, centerY);
-    scene = nextScene;
+    const built = buildTownScene(next.logicalWidth, next.logicalHeight, sprites);
+    built.scene.camera.snap(centerX, centerY);
+    scene = built.scene;
+    sway = built.sway;
   };
   applyView();
   // 窗口尺寸变化时重新算自适应视图，保证始终全屏清晰显示。
@@ -172,12 +185,10 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     // 加载精灵期间也可能已经卸载，同样提前退出。
     if (disposed) return;
 
-    // 建场景骨架：逻辑分辨率取当前自适应视图，取景范围随窗口大小变化。
-    scene = createTownScene(view.logicalWidth, view.logicalHeight);
-    // 按排版坐标表把素材摆进场景（高密度树/花已写进坐标表），遮挡交给 ply2d 的 y 深度排序。
-    populateTownLayout(scene, sprites);
-    // 给植物建立微摆控制器：预烘焙弯曲帧并先挂中立帧。
-    sway = createPlantSway(scene, sprites);
+    // 建场景骨架、排版实体与植物微摆控制器；逻辑分辨率取当前自适应视图，取景范围随窗口大小变化。
+    const built = buildTownScene(view.logicalWidth, view.logicalHeight, sprites);
+    scene = built.scene;
+    sway = built.sway;
     // 首帧按当前视野铺开花瓣与枫叶颗粒；之后每帧按当前相机可见区域步进。
     leaves = createFallingLeaves(leafViewFromCamera(scene));
     // 先创建把 stage 像素写回页面画布的函数；没有 2D 上下文会在这里拒绝 ready。

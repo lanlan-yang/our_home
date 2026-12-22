@@ -29,24 +29,29 @@ export interface PlantSwayProfile {
  * 树类弯曲两像素、灌木与花草弯曲一像素，避免大窗口下动效抢戏。
  */
 export const PLANT_SWAY_PROFILES: Partial<Record<TownAssetId, PlantSwayProfile>> = {
-  "sakura-01": { maxBend: 2, power: 2.2, gain: 1, freq: 1.55, zeta: 0.6 },
-  "maple-01": { maxBend: 2, power: 2.2, gain: 1, freq: 1.45, zeta: 0.58 },
-  "tree-04": { maxBend: 2, power: 2.2, gain: 1, freq: 1.6, zeta: 0.6 },
-  "bush-02": { maxBend: 1, power: 2, gain: 0.65, freq: 1.8, zeta: 0.55 },
-  "flower-01": { maxBend: 1, power: 2, gain: 0.45, freq: 2, zeta: 0.5 },
+  // 树类沿用 ply2d 的弯曲幂次 1.85：底部约四成树干不动，树冠中上部随弯曲帧轻晃。
+  "sakura-01": { maxBend: 2, power: 1.85, gain: 1, freq: 1.55, zeta: 0.6 },
+  "maple-01": { maxBend: 2, power: 1.85, gain: 1, freq: 1.45, zeta: 0.58 },
+  "tree-04": { maxBend: 2, power: 1.85, gain: 1, freq: 1.6, zeta: 0.6 },
+  // 灌木与花草更矮，幂次略降，让上半丛叶子也能轻晃而不是只动最顶一行。
+  "bush-02": { maxBend: 1, power: 1.6, gain: 0.65, freq: 1.8, zeta: 0.55 },
+  "flower-01": { maxBend: 1, power: 1.5, gain: 0.45, freq: 2, zeta: 0.5 },
 };
 
 /** 驱动微摆的风：以横向为主，纵向分量不参与 2D 精灵的弯曲。 */
 const SWAY_WIND: [number, number] = [6, 0.4];
 
-/** 风的基础偏移：stepFlexibleProps 的目标值围绕 wind[0] * 0.7 上下摆动。 */
-const SWAY_BASE_X = SWAY_WIND[0] * 0.7;
+/** stepFlexibleProps 的阵风目标围绕 wind[0] * 0.7 上下摆动，这里提取同一系数保持基准一致。 */
+const WIND_BASE_FACTOR = 0.7;
+
+/** 风的基础偏移：用来从 bx 中扣掉基准值，只留下左右摆动量。 */
+const SWAY_BASE_X = SWAY_WIND[0] * WIND_BASE_FACTOR;
 
 /**
  * 预烘焙一帧横向弯曲的植物精灵：最底行（根部）保持原位，越往上横向位移越大；
  * 输出画布横向两侧各留 padding 像素，保证最大弯曲量也不会裁掉树冠。
  */
-export function bakeBentFrame(
+function bakeBentFrame(
   image: RgbaImage,
   bend: number,
   power: number,
@@ -67,6 +72,7 @@ export function bakeBentFrame(
     for (let x = 0; x < image.width; x++) {
       const source = (y * image.width + x) * 4;
       const alpha = image.data[source + 3] ?? 0;
+      // 透明像素不写入弯曲帧，保持原有透明底。
       if (alpha === 0) continue;
       // 弯曲后的落点；留白按最大弯曲量给出，正常情况下不会越界。
       const targetX = x + padding + shift;
@@ -91,18 +97,25 @@ export function bakeSwayFrames(image: RgbaImage, maxBend: number, power: number)
   return frames;
 }
 
+/** 一株植物当前的微摆状态：站位 id 与弯曲像素偏移放在同一个对象里，避免平行数组错位。 */
+export interface PlantSwayState {
+  /** 场景实体 id（排版表站位 id）。 */
+  id: string;
+  /** 当前弯曲偏移（像素，-maxBend..+maxBend）；0 表示中立帧。 */
+  bend: number;
+}
+
 /** 微摆控制器：由 populateTownLayout 之后的场景实体建立，每帧步进一次。 */
 export interface PlantSway {
-  /** 参与微摆的植物站位 id，顺序与 bends 一致。 */
-  readonly ids: readonly string[];
-  /** 每株植物当前弯曲偏移（像素，-maxBend..+maxBend），与 ids 同序。 */
-  readonly bends: readonly number[];
+  /** 参与微摆的植物状态列表，顺序与排版表一致。 */
+  readonly plants: readonly PlantSwayState[];
   /** 步进一次：推进 ply2d 灵活道具，并把每株植物切到最近的预烘焙弯曲帧。 */
   step(timeSeconds: number, dtSeconds: number): void;
 }
 
 /** 一株参与微摆的植物：实体、参数、弹性道具与懒创建的弯曲帧缓存。 */
 interface SwayingPlant {
+  state: PlantSwayState;
   entity: SceneEntity;
   profile: PlantSwayProfile;
   prop: FlexibleProp;
@@ -128,14 +141,14 @@ export function createPlantSway(
   placements: readonly TownPlacement[] = TOWN_PLACEMENTS,
 ): PlantSway {
   const plants: SwayingPlant[] = [];
-  const ids: string[] = [];
-  const bends: number[] = [];
 
   // 逐条扫描排版表：只给五类植物素材建立微摆，其余实体保持静态缓存。
   for (const placement of placements) {
     const profile = PLANT_SWAY_PROFILES[placement.asset];
+    // 非植物素材不参与微摆，直接跳过。
     if (!profile) continue;
     const entity = scene.get(placement.id);
+    // 场景里没有这个站位（例如测试只摆了单株植物）时跳过，不强行补实体。
     if (!entity) continue;
 
     const resolved = resolveTownPropSprite(sprites[placement.asset]);
@@ -159,10 +172,11 @@ export function createPlantSway(
       // 从风的基准位置出发，避免第一帧从零弹到满幅弯曲。
       bx: SWAY_BASE_X,
       vbx: 0,
-      by: SWAY_WIND[1] * 0.7,
+      by: SWAY_WIND[1] * WIND_BASE_FACTOR,
       vby: 0,
     };
     plants.push({
+      state: { id: placement.id, bend: 0 },
       entity,
       profile,
       prop,
@@ -172,29 +186,28 @@ export function createPlantSway(
       anchorY,
       frameIndex: neutralIndex,
     });
-    ids.push(placement.id);
-    bends.push(0);
   }
 
   const props = plants.map((plant) => plant.prop);
+  const states = plants.map((plant) => plant.state);
 
   return {
-    ids,
-    bends,
+    plants: states,
     step(timeSeconds: number, dtSeconds: number): void {
+      // 没有植物时不必调用灵活道具步进。
       if (plants.length === 0) return;
       // 沿用 ply2d 的灵活道具步进：所有植物共享同一阵风，相位按索引自然错开。
       stepFlexibleProps(props, { t: timeSeconds, dt: dtSeconds, wind: SWAY_WIND });
-      for (let i = 0; i < plants.length; i++) {
-        const plant = plants[i]!;
+      for (const plant of plants) {
         // 去掉风的基准偏移，只保留左右摆动量，再按植物类型换算成像素弯曲量。
         const offset = (plant.prop.bx ?? 0) - SWAY_BASE_X;
         const bend = Math.max(
           -plant.profile.maxBend,
           Math.min(plant.profile.maxBend, Math.round(offset * plant.profile.gain)),
         );
-        bends[i] = bend;
+        plant.state.bend = bend;
         const frameIndex = bend + plant.profile.maxBend;
+        // 弯曲帧没变就保持当前缓存，避免每帧重复赋值。
         if (frameIndex === plant.frameIndex) continue;
         // 懒创建弯曲帧缓存：只有真正摆到的帧才烘焙。
         let cache = plant.frameCaches[frameIndex];

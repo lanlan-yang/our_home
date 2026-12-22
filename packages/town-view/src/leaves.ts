@@ -6,7 +6,7 @@
  */
 import { packRgba, type RgbaImage, type Stage } from "ply2d";
 import type { Scene } from "ply2d/scene";
-import { MAP_HEIGHT, TOWN_SQUASH } from "./constants";
+import { MAP_HEIGHT } from "./constants";
 import { streamCenterXAt } from "./ground-layout";
 
 /** 相机可见区域（世界坐标）与逻辑画布尺寸，飘落范围与在场片数都按它算。 */
@@ -71,10 +71,12 @@ function buildTexture(
   const height = rows.length;
   const width = rows[0]?.length ?? 0;
   const data = new Uint8ClampedArray(width * height * 4);
+  // 逐行逐列扫描字符表：命中的字符写对应调色板颜色，空格保持透明。
   for (let y = 0; y < height; y++) {
     const row = rows[y] ?? "";
     for (let x = 0; x < width; x++) {
       const color = palette[row[x] ?? " "];
+      // 空格或未定义字符不写像素，保留透明底。
       if (!color) continue;
       const i = (y * width + x) * 4;
       data[i] = color[0];
@@ -162,6 +164,13 @@ export interface FallingLeavesOptions {
 /** 默认随机种子：固定种子保证同一视野与步进序列得到完全一致的位置。 */
 const DEFAULT_LEAF_SEED = 0x40a7c1e5;
 
+/** 基准视野面积对应的每片颗粒占位：480×270 约 14 片，窗口越大颗粒越多。 */
+const LEAF_AREA_PER_GRAIN = 9000;
+/** 最少跟踪片数：留出从视野上方落入的空档后，屏幕内仍能保持约 12 片以上。 */
+const LEAF_MIN_COUNT = 14;
+/** 最多跟踪片数：保持克制，不让飘落抢戏。 */
+const LEAF_MAX_COUNT = 20;
+
 /** 初始生成时离左右边界留出的余量，避免一开始就贴着边缘。 */
 const LEAF_INSIDE_MARGIN = 8;
 /** 从视野上方复位时离顶边的最小距离（世界像素）。 */
@@ -199,11 +208,11 @@ function clampMapY(y: number): number {
   return Math.max(0, Math.min(MAP_HEIGHT, y));
 }
 
-/** 按逻辑画布面积决定在场片数：基准 480×270 约 14 片，始终限制在 12–20 片。 */
+/** 按逻辑画布面积决定在场片数：基准 480×270 约 14 片，始终限制在 14–20 片（屏幕内约 12–20 片）。 */
 export function desiredFallingLeafCount(viewWidth: number, viewHeight: number): number {
   const area = Math.max(1, viewWidth) * Math.max(1, viewHeight);
-  const count = Math.round(area / 9000);
-  return Math.max(12, Math.min(20, count));
+  const count = Math.round(area / LEAF_AREA_PER_GRAIN);
+  return Math.max(LEAF_MIN_COUNT, Math.min(LEAF_MAX_COUNT, count));
 }
 
 /** 建一片空状态颗粒，随后由 resetLeaf 填入随机参数与位置。 */
@@ -248,15 +257,19 @@ function resetLeaf(
   let targetX: number;
   let targetY: number;
   if (placement === "inside") {
+    // 初始生成：直接铺在视野内，让首帧就有约 12–20 片在场。
     targetX = innerLeft + random() * innerSpan;
     targetY = view.top + random() * verticalSpan;
   } else if (placement === "above") {
+    // 从视野上方复位：整片在顶边之外，随时间自然落入画面。
     targetX = innerLeft + random() * innerSpan;
     targetY = view.top - LEAF_ABOVE_MIN - random() * LEAF_ABOVE_SPAN;
   } else if (placement === "left") {
+    // 从视野左侧外复位：落点离左边界留出大于最大摆幅的距离，不会立刻跳进画面。
     targetX = view.left - LEAF_SIDE_MIN - random() * LEAF_SIDE_SPAN;
     targetY = view.top + random() * verticalSpan;
   } else {
+    // 从视野右侧外复位：同理落在右边界之外，靠相对风向左飘入画面。
     targetX = view.right + LEAF_SIDE_MIN + random() * LEAF_SIDE_SPAN;
     targetY = view.top + random() * verticalSpan;
   }
@@ -285,11 +298,14 @@ export function createFallingLeaves(
   const specs = options.specs ?? DEFAULT_FALLING_LEAF_SPECS;
   const leaves: FallingLeaf[] = [];
   const initialCount = desiredFallingLeafCount(view.width, view.height);
+  // 初始按当前视野铺开，首帧就有约 12–20 片颗粒在场。
   for (let i = 0; i < initialCount; i++) {
     const leaf = createEmptyLeaf();
     resetLeaf(leaf, view, random, specs, "inside");
     leaves.push(leaf);
   }
+  // 上一次步进时的视野中心横坐标，用来判断相机平移方向，从而把出界颗粒放到正确的入场侧。
+  let lastCenterX = (view.left + view.right) / 2;
 
   return {
     leaves,
@@ -306,6 +322,11 @@ export function createFallingLeaves(
 
       // 负时间步按 0 处理，避免颗粒倒着飞回视野上方。
       const dt = Math.max(0, dtSeconds);
+      // 相机横向速度（世界像素/秒）：用于判断颗粒出界后应从哪一侧重新飘入。
+      const nextCenterX = (nextView.left + nextView.right) / 2;
+      const cameraVx = dt > 0 ? (nextCenterX - lastCenterX) / dt : 0;
+      lastCenterX = nextCenterX;
+
       for (const leaf of leaves) {
         leaf.age += dt;
         const spec = specs[leaf.kind];
@@ -319,15 +340,25 @@ export function createFallingLeaves(
           drift * leaf.age +
           sway * Math.sin(leaf.phase + spec.swayFrequency * leaf.age);
 
-        // 出界回收：落出底边或离视野上方太远时回到视野上方，横向出界时从另一侧外面飘入。
+        // 出界回收：落出底边或离视野上方太远时回到视野上方。
         if (leaf.y > nextView.bottom + LEAF_WRAP_BOTTOM_LIMIT) {
           resetLeaf(leaf, nextView, random, specs, "above");
         } else if (leaf.y < nextView.top - LEAF_WRAP_TOP_LIMIT) {
           resetLeaf(leaf, nextView, random, specs, "above");
-        } else if (leaf.x < nextView.left - LEAF_WRAP_SIDE_LIMIT) {
-          resetLeaf(leaf, nextView, random, specs, "right");
-        } else if (leaf.x > nextView.right + LEAF_WRAP_SIDE_LIMIT) {
-          resetLeaf(leaf, nextView, random, specs, "left");
+        } else if (
+          leaf.x < nextView.left - LEAF_WRAP_SIDE_LIMIT ||
+          leaf.x > nextView.right + LEAF_WRAP_SIDE_LIMIT
+        ) {
+          // 横向出界：按相对速度决定从哪侧飘入，避免复位到会继续飘出的一侧反复触发回收。
+          // 相对速度向右（>0）就从左侧外进入；向左（<0）就从右侧外进入；几乎静止则从上方落下。
+          const relativeVx = drift - cameraVx;
+          if (relativeVx > 0.5) {
+            resetLeaf(leaf, nextView, random, specs, "left");
+          } else if (relativeVx < -0.5) {
+            resetLeaf(leaf, nextView, random, specs, "right");
+          } else {
+            resetLeaf(leaf, nextView, random, specs, "above");
+          }
         }
       }
     },
@@ -344,7 +375,7 @@ export function drawFallingLeaves(
   falling: FallingLeaves,
   originX: number,
   originY: number,
-  squash: number = TOWN_SQUASH,
+  squash: number,
 ): void {
   for (const leaf of falling.leaves) {
     const { texture } = falling.specs[leaf.kind];
@@ -352,13 +383,16 @@ export function drawFallingLeaves(
     const centerY = Math.round(originY + leaf.y * squash);
     const left = centerX - (texture.width >> 1);
     const top = centerY - (texture.height >> 1);
+    // 逐行逐列把贴图的不透明像素覆盖到逻辑画布上。
     for (let py = 0; py < texture.height; py++) {
       for (let px = 0; px < texture.width; px++) {
         const source = (py * texture.width + px) * 4;
         const alpha = texture.data[source + 3] ?? 0;
+        // 透明像素跳过，保留底下的地面或其它颗粒。
         if (alpha === 0) continue;
         const x = left + px;
         const y = top + py;
+        // 屏幕外的像素直接跳过，避免越界写入。
         if (x < 0 || x >= stage.aw || y < 0 || y >= stage.ah) continue;
         stage.buf32[y * stage.aw + x] = packRgba(
           texture.data[source] ?? 0,
