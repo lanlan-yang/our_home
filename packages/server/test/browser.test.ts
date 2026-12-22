@@ -173,6 +173,8 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
       clientHeight: number;
       rectWidth: number;
       rectHeight: number;
+      rectLeft: number;
+      rectRight: number;
       imageRendering: string;
     }
     const canvasInfo = (await page.evaluate(`(() => {
@@ -190,6 +192,8 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
         clientHeight: canvas.clientHeight,
         rectWidth: rect.width,
         rectHeight: rect.height,
+        rectLeft: rect.left,
+        rectRight: rect.right,
         imageRendering: getComputedStyle(canvas).imageRendering,
       };
     })()`)) as CanvasInfo;
@@ -202,10 +206,13 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
     assert.equal(canvasInfo.clientHeight, 720);
     assert.equal(canvasInfo.rectWidth, 1280);
     assert.equal(canvasInfo.rectHeight, 720);
+    // 画布必须完整落在页面内容区内，不能因为内边距而横向溢出。
+    assert.ok(canvasInfo.rectLeft >= 0, '画布左缘不应溢出视口');
+    assert.ok(canvasInfo.rectRight <= 1440, '画布右缘不应溢出视口');
     assert.equal(canvasInfo.imageRendering, 'pixelated');
 
-    // 读取画布像素快照；比较前后快照里颜色发生变化的像素数。
-    const readCanvasPixels = (): Promise<number[]> =>
+    // 读取画布指定区域的像素快照；比较前后快照里颜色发生变化的像素数。
+    const readCanvasRegion = (x: number, y: number, width: number, height: number): Promise<number[]> =>
       page.evaluate(`(() => {
         const canvas = document.querySelector('#scene');
         if (canvas === null) {
@@ -215,8 +222,9 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
         if (ctx === null) {
           throw new Error('画布没有 2D 上下文');
         }
-        return Array.from(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+        return Array.from(ctx.getImageData(${String(x)}, ${String(y)}, ${String(width)}, ${String(height)}).data);
       })()`) as Promise<number[]>;
+    const readCanvasPixels = (): Promise<number[]> => readCanvasRegion(0, 0, 320, 180);
     const countChangedPixels = (before: number[], after: number[]): number => {
       let changed = 0;
       for (let i = 0; i < before.length; i += 4) {
@@ -233,18 +241,7 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
     };
 
     // 初始相机画面左缘能看到溪水；连续采样约 2 秒，确认四帧水面在切帧流动。
-    const readWaterWindow = (): Promise<number[]> =>
-      page.evaluate(`(() => {
-        const canvas = document.querySelector('#scene');
-        if (canvas === null) {
-          throw new Error('找不到小镇画布');
-        }
-        const ctx = canvas.getContext('2d');
-        if (ctx === null) {
-          throw new Error('画布没有 2D 上下文');
-        }
-        return Array.from(ctx.getImageData(0, 0, 14, 60).data);
-      })()`) as Promise<number[]>;
+    const readWaterWindow = (): Promise<number[]> => readCanvasRegion(0, 0, 14, 60);
     const waterBaseline = await readWaterWindow();
     let maxWaterChanged = 0;
     const waterDeadline = Date.now() + 2000;

@@ -34,10 +34,13 @@ export interface TownViewHandle {
 
 /** 按窗口可用区域把画布的 CSS 显示尺寸设成锐利的整数倍；窗口太小时才等比缩小。 */
 function applyDisplaySize(canvas: HTMLCanvasElement): void {
-  // 用视口可用宽高（扣掉会出现的滚动条），避免按 4 倍显示时因为滚动条挤出一条横向滚动。
+  // 宽度还要受画布所在容器限制：页面左右内边距不能算进可用宽度，否则 4 倍画布会横向溢出。
+  const containerWidth = canvas.parentElement?.clientWidth ?? 0;
   const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+  const availableWidth = containerWidth > 0 ? Math.min(viewportWidth, containerWidth) : viewportWidth;
+  // 高度按视口可用高度（扣掉滚动条），页面内容超出时正常纵向滚动。
   const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
-  const { width, height } = computeDisplaySize(viewportWidth, viewportHeight);
+  const { width, height } = computeDisplaySize(availableWidth, viewportHeight);
   // 只改 CSS 尺寸，内部像素始终锁定 320×180，配合 pixelated 渲染保持像素锐利。
   canvas.style.width = `${String(width)}px`;
   canvas.style.height = `${String(height)}px`;
@@ -80,11 +83,11 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
 
     // 建场景骨架（320×180、squash 0.97、相机边界卡在地图内）。
     const scene = createTownScene();
-    // 接上键盘平移输入，失焦/指针离开时自动清空按键。
+    // 先创建把 stage 像素写回页面画布的函数；没有 2D 上下文会在这里拒绝 ready。
+    const present = createStagePresenter(canvas);
+    // 再接上键盘平移输入，失焦/指针离开时自动清空按键。
     const keyboard = attachKeyboardPanInput();
     panInput = keyboard;
-    // 创建把 stage 像素写回页面画布的函数；没有 2D 上下文会在这里拒绝 ready。
-    const present = createStagePresenter(canvas);
 
     // 当前显示的水面帧序号，0–3 循环。
     let currentFrame = 0;

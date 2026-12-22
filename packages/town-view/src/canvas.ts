@@ -3,6 +3,14 @@
  */
 import type { RgbaImage, Stage } from "ply2d";
 
+/** 取画布的 2D 上下文；浏览器不支持 canvas 时抛出统一错误。 */
+function require2dContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
+  const ctx = canvas.getContext("2d");
+  // 没有 2D 上下文通常说明浏览器不支持 canvas，直接抛错交给上层处理。
+  if (!ctx) throw new Error("浏览器不支持 2D 画布");
+  return ctx;
+}
+
 /** 从 URL 加载 PNG 并解码成 RGBA 像素数据，供地面帧与后续精灵共用。 */
 export async function loadRgbaImage(url: string): Promise<RgbaImage> {
   // 用 Image 元素解码浏览器已经支持的 PNG。
@@ -14,9 +22,7 @@ export async function loadRgbaImage(url: string): Promise<RgbaImage> {
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
-  const ctx = canvas.getContext("2d");
-  // 没有 2D 上下文通常说明浏览器不支持 canvas，直接抛错交给上层处理。
-  if (!ctx) throw new Error("浏览器不支持 2D 画布");
+  const ctx = require2dContext(canvas);
   ctx.drawImage(image, 0, 0);
   const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
   return { width: canvas.width, height: canvas.height, data: pixels.data };
@@ -27,9 +33,7 @@ export async function loadRgbaImage(url: string): Promise<RgbaImage> {
  * 复用同一份 ImageData，逐帧只做像素拷贝，适合动画循环里反复调用。
  */
 export function createStagePresenter(canvas: HTMLCanvasElement): (stage: Stage) => void {
-  const ctx = canvas.getContext("2d");
-  // 页面画布不可用时直接抛错，由挂载入口反馈。
-  if (!ctx) throw new Error("浏览器不支持 2D 画布");
+  const ctx = require2dContext(canvas);
   // 页面画布与逻辑画布同尺寸，先分配一次 ImageData 供每帧复用。
   const image = ctx.createImageData(canvas.width, canvas.height);
   return (stage) => {
