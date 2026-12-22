@@ -40,13 +40,13 @@ import {
 /** 素材库根目录：排版测试直接读库里提交的 13 件精灵。 */
 const LIBRARY_DIR = fileURLToPath(new URL("../assets/library/", import.meta.url));
 
-/** 分区表里每个素材应出现的次数：13 件素材全部入场。 */
+/** 分区表里每个素材应出现的次数：13 件素材全部入场，树/花为高密度版。 */
 const EXPECTED_ASSET_COUNTS: Record<TownAssetId, number> = {
   "house-01": 1,
   "house-02": 1,
   "torii-01": 1,
-  "sakura-01": 7,
-  "maple-01": 9,
+  "sakura-01": 14,
+  "maple-01": 24,
   "tree-04": 8,
   "bush-02": 8,
   "well-01": 1,
@@ -54,16 +54,16 @@ const EXPECTED_ASSET_COUNTS: Record<TownAssetId, number> = {
   "bridge-01": 1,
   "fence-01": 6,
   "stone-04": 8,
-  "flower-01": 15,
+  "flower-01": 100,
 };
 
-/** 分区表里每个分区的实体数：主街 8、木桥 3、樱花道 12、枫林 9、散点 39。 */
+/** 分区表里每个分区的实体数：主街 8、木桥 3、樱花道 12、枫林 9、散点 146（含高密度附加树/花）。 */
 const EXPECTED_ZONE_COUNTS = {
   "east-street": 8,
   bridge: 3,
   "east-sakura": 12,
   "west-maple": 9,
-  scatter: 39,
+  scatter: 146,
 } as const;
 
 let sprites: Record<TownAssetId, TownPropImages>;
@@ -121,8 +121,8 @@ describe("town layout table", () => {
 
   it("keeps houses and trees on non-overlapping tile footprints inside the map and off the stream", () => {
     const footprinted = TOWN_PLACEMENTS.filter((placement) => placement.footprint);
-    // 26 个整格占位：2 栋房屋、7 棵樱花、9 棵枫树、8 棵绿树。
-    expect(footprinted).toHaveLength(26);
+    // 48 个整格占位：2 栋房屋、14 棵樱花、24 棵枫树、8 棵绿树。
+    expect(footprinted).toHaveLength(48);
     // 占位必须离溪流中心线超过「半宽 + 岸线」，不能压进水面或岸线。
     const streamClearance = STREAM.width / 2 + STREAM.bankWidth;
 
@@ -413,6 +413,39 @@ describe("town layout in the scene", () => {
       }),
       "初始画面要能看到广场",
     ).toBe(true);
+  });
+
+  it("frames both houses, the well, the main street and the plaza in the 480x300 fullscreen view", () => {
+    // 全屏自适应在 1440×900 窗口下落到 480×300；初始相机被夹到地图右缘与北缘。
+    const viewWidth = 480;
+    const viewHeight = 300;
+    const scene = createTownScene(viewWidth, viewHeight);
+    populateTownLayout(scene, sprites);
+    renderTown(scene, ground);
+    const bounds = scene.camera.bounds;
+    if (!bounds) throw new Error("小镇场景必须带相机边界");
+    expect(scene.camera.x).toBe(bounds.maxX);
+    expect(scene.camera.y).toBeCloseTo(bounds.minY, 8);
+    const origin = scene.camera.quantizedOrigin(viewWidth, viewHeight, 1);
+
+    // 两栋房屋与水井都应整件落在 480×300 取景框里，并真实画到画面上。
+    for (const id of ["house-01", "house-02", "well-01"]) {
+      const placement = TOWN_PLACEMENTS.find((candidate) => candidate.id === id);
+      if (!placement) throw new Error(`排版表缺少 ${id}`);
+      const resolved = resolveTownPropSprite(sprites[placement.asset]);
+      const sx = Math.round(origin.originX + placement.x);
+      const sy = Math.round(origin.originY + placement.y * scene.camera.squash);
+      const left = sx - resolved.anchorX;
+      const top = sy - resolved.anchorY;
+      expect(left, `${id} 左侧出屏`).toBeGreaterThanOrEqual(0);
+      expect(top, `${id} 顶部出屏`).toBeGreaterThanOrEqual(0);
+      expect(left + resolved.image.width, `${id} 右侧出屏`).toBeLessThanOrEqual(viewWidth);
+      expect(top + resolved.image.height, `${id} 底部出屏`).toBeLessThanOrEqual(viewHeight);
+
+      const probe = opaquePixelNearCentre(resolved.image);
+      const rendered = scene.stage.buf32[(top + probe.py) * viewWidth + (left + probe.px)];
+      expect(rendered, `${id} 没按锚点画到全屏画布上`).toBe(probe.color);
+    }
   });
 
   it("draws the stone as the voxel sprite and falls back to the single layer across the layout", () => {

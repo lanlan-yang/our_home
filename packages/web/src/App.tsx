@@ -47,34 +47,41 @@ export function App(): React.JSX.Element {
     setReloadToken((token) => token + 1);
   };
 
+  // 进入小镇后切到沉浸式全屏：画布铺满视口，标题、镇民与健康状态收进左上悬浮卡片。
+  if (state.kind === 'ready') {
+    return (
+      <main className="town-screen" aria-label="小镇">
+        <div className="town-screen__stage">
+          <TownCanvas />
+        </div>
+        <div className="town-hud">
+          <p className="page__eyebrow">唯一小镇 · 持久存在</p>
+          <h1 className="town-hud__title">{state.town.name}</h1>
+          <div className="town-hud__meta">
+            <p className="identity">
+              当前镇民：<strong>{state.resident.nickname}</strong>
+            </p>
+            <HealthBadge ready={state.ready} />
+          </div>
+        </div>
+        <p className="town-hud__hint">WASD / 方向键平移</p>
+      </main>
+    );
+  }
+
   return (
     <main className="page">
       <header className="page__header">
-        <p className="page__eyebrow">
-          {state.kind === 'ready' ? '唯一小镇 · 持久存在' : '邀请制小镇 · 只接受登录码'}
+        <p className="page__eyebrow">邀请制小镇 · 只接受登录码</p>
+        <h1 className="page__title">{TOWN_NAME}</h1>
+        <p className="page__lede">
+          请输入管理员发给你的登录码。小镇不开放注册，也没有注册入口。
         </p>
-        <h1 className="page__title">{state.kind === 'ready' ? state.town.name : TOWN_NAME}</h1>
-        {state.kind === 'ready' ? (
-          <p className="identity">
-            当前镇民：<strong>{state.resident.nickname}</strong>
-          </p>
-        ) : (
-          <p className="page__lede">
-            请输入管理员发给你的登录码。小镇不开放注册，也没有注册入口。
-          </p>
-        )}
-        {state.kind === 'ready' ? <HealthBadge ready={state.ready} /> : null}
       </header>
 
       {state.kind === 'loading' ? <p className="notice">正在读取小镇…</p> : null}
       {state.kind === 'failed' ? <p className="notice notice--error">{state.message}</p> : null}
       {state.kind === 'unauthenticated' ? <ActivateForm onActivated={handleActivated} /> : null}
-
-      {state.kind === 'ready' ? (
-        <section className="town" aria-label="小镇">
-          <TownCanvas />
-        </section>
-      ) : null}
     </main>
   );
 }

@@ -43,9 +43,6 @@ export const GROUND_FALLBACK_COLOR = packRgba(124, 158, 86);
 /** 场景兜底底色：相机边界正确时不该出现在画面上。 */
 export const BACKGROUND_COLOR = packRgba(44, 52, 38);
 
-/** 显示时相对逻辑画布的整数放大倍数上限。 */
-export const DISPLAY_SCALE = 4;
-
 /** 水面四帧的切帧间隔（毫秒）：约 7 帧/秒，四帧循环形成流动的溪水。 */
 export const WATER_FRAME_INTERVAL_MS = 140;
 

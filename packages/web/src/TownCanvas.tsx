@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { mountTownView, LOGICAL_HEIGHT, LOGICAL_WIDTH } from '@our-town/town-view';
 
-/** 嵌入 React 页面的俯视小镇画布：挂载时启动渲染循环，卸载时清掉监听与动画。 */
+/** 嵌入 React 页面的全屏俯视小镇画布：挂载时按窗口自适应启动渲染循环，卸载时清掉监听与动画。 */
 export function TownCanvas(): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -10,7 +10,7 @@ export function TownCanvas(): React.JSX.Element {
     if (canvas === null) {
       return;
     }
-    // 挂载交给 @our-town/town-view：内部锁定 320×180、加载地面四帧并接上键盘平移。
+    // 挂载交给 @our-town/town-view：全屏自适应视野、加载地面四帧与素材并接上键盘平移。
     const handle = mountTownView(canvas);
     // 致命挂载错误（例如浏览器没有 2D 画布）只记录并清理监听，不让未处理的 rejection 冒到页面上。
     void handle.ready.catch((error: unknown) => {
@@ -30,7 +30,7 @@ export function TownCanvas(): React.JSX.Element {
       className="ply2d-canvas town__canvas"
       width={LOGICAL_WIDTH}
       height={LOGICAL_HEIGHT}
-      aria-label={`${String(LOGICAL_WIDTH)}×${String(LOGICAL_HEIGHT)} 俯视小镇画布`}
+      aria-label="俯视小镇画布"
     />
   );
 }

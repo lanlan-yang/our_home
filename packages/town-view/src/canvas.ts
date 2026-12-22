@@ -30,13 +30,22 @@ export async function loadRgbaImage(url: string): Promise<RgbaImage> {
 
 /**
  * 创建一个把 stage 像素写回页面 canvas 的展示函数。
- * 复用同一份 ImageData，逐帧只做像素拷贝，适合动画循环里反复调用。
+ * 复用同一份 ImageData，逐帧只做像素拷贝，适合动画循环里反复调用；
+ * 全屏自适应改变逻辑分辨率时，会按新 stage 尺寸重建 ImageData。
  */
 export function createStagePresenter(canvas: HTMLCanvasElement): (stage: Stage) => void {
   const ctx = require2dContext(canvas);
   // 页面画布与逻辑画布同尺寸，先分配一次 ImageData 供每帧复用。
-  const image = ctx.createImageData(canvas.width, canvas.height);
+  let image = ctx.createImageData(canvas.width, canvas.height);
   return (stage) => {
+    // 自适应窗口改变逻辑分辨率后，画布与 ImageData 都要跟着 stage 尺寸重建。
+    if (canvas.width !== stage.aw || canvas.height !== stage.ah) {
+      canvas.width = stage.aw;
+      canvas.height = stage.ah;
+      image = ctx.createImageData(stage.aw, stage.ah);
+    } else if (image.width !== stage.aw || image.height !== stage.ah) {
+      image = ctx.createImageData(stage.aw, stage.ah);
+    }
     // stage.buf32 是 32 位像素缓冲，按字节视图整块拷进 ImageData。
     const pixels = stage.buf32;
     image.data.set(new Uint8Array(pixels.buffer, pixels.byteOffset, pixels.byteLength));

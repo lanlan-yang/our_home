@@ -1,5 +1,6 @@
 import "ply2d/style.css";
 import type { RgbaImage } from "ply2d";
+import type { Scene } from "ply2d/scene";
 import bridgeSpriteUrl from "../assets/library/bridge-01/sprite.png";
 import bushSpriteUrl from "../assets/library/bush-02/sprite.png";
 import fenceSpriteUrl from "../assets/library/fence-01/sprite.png";
@@ -20,13 +21,8 @@ import treeSpriteUrl from "../assets/library/tree-04/sprite.png";
 import wellSpriteUrl from "../assets/library/well-01/sprite.png";
 import { stepCameraPan } from "./camera";
 import { createStagePresenter, loadRgbaImage } from "./canvas";
-import {
-  LOGICAL_HEIGHT,
-  LOGICAL_WIDTH,
-  MAX_FRAME_SECONDS,
-  WATER_FRAME_INTERVAL_MS,
-} from "./constants";
-import { computeDisplaySize } from "./display";
+import { MAX_FRAME_SECONDS, WATER_FRAME_INTERVAL_MS } from "./constants";
+import { computeAdaptiveView } from "./display";
 import { attachKeyboardPanInput, type KeyboardPanInput } from "./input";
 import { TOWN_ASSET_IDS, type TownAssetId } from "./layout";
 import type { TownPropImages } from "./props";
@@ -94,22 +90,9 @@ export interface TownViewHandle {
   dispose(): void;
 }
 
-/** 按窗口可用区域把画布的 CSS 显示尺寸设成锐利的整数倍；窗口太小时才等比缩小。 */
-function applyDisplaySize(canvas: HTMLCanvasElement): void {
-  // 宽度还要受画布所在容器限制：页面左右内边距不能算进可用宽度，否则 4 倍画布会横向溢出。
-  const containerWidth = canvas.parentElement?.clientWidth ?? 0;
-  const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
-  const availableWidth = containerWidth > 0 ? Math.min(viewportWidth, containerWidth) : viewportWidth;
-  // 高度按视口可用高度（扣掉滚动条），页面内容超出时正常纵向滚动。
-  const viewportHeight = document.documentElement.clientHeight || window.innerHeight;
-  const { width, height } = computeDisplaySize(availableWidth, viewportHeight);
-  // 只改 CSS 尺寸，内部像素始终锁定 320×180，配合 pixelated 渲染保持像素锐利。
-  canvas.style.width = `${String(width)}px`;
-  canvas.style.height = `${String(height)}px`;
-}
-
 /**
- * 把俯视小镇挂到页面画布上：锁定内部像素 320×180、加载四帧地面底图、
+ * 把俯视小镇挂到页面画布上：按窗口大小算全屏自适应视图（基准视野 480×270、
+ * 整数像素缩放、逻辑分辨率随窗口变化）、加载四帧地面底图与素材、
  * 接上 WASD/方向键平移与每帧合成展示，并返回可卸载的句柄。
  */
 export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
@@ -120,13 +103,46 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
   // 键盘输入句柄，创建后保存以便卸载时移除监听。
   let panInput: KeyboardPanInput | undefined;
 
-  // 页面画布的内部像素固定为逻辑画布尺寸。
-  canvas.width = LOGICAL_WIDTH;
-  canvas.height = LOGICAL_HEIGHT;
-  applyDisplaySize(canvas);
-  // 窗口尺寸变化时重新选择整数显示倍数，保证始终按窗口大小清晰显示。
+  // 当前自适应视图：初始按窗口尺寸算一次，resize 时重新计算。
+  let view = computeAdaptiveView(window.innerWidth, window.innerHeight);
+  // 当前场景：resize 导致逻辑分辨率变化时重建，保留相机中心世界坐标。
+  let scene: Scene | undefined;
+  // 素材加载结果：加载完后 resize 重建场景时直接复用，不重复解码 PNG。
+  let sprites: Record<TownAssetId, TownPropImages> | undefined;
+
+  /** 按当前窗口更新画布 CSS/内部尺寸；逻辑分辨率变化且素材就绪时重建场景并保留相机位置。 */
+  const applyView = (): void => {
+    const next = computeAdaptiveView(window.innerWidth, window.innerHeight);
+    view = next;
+    // CSS 尺寸 = 逻辑尺寸 × 整数倍率，容器居中裁掉不足 scale 像素的溢出。
+    canvas.style.width = `${String(next.cssWidth)}px`;
+    canvas.style.height = `${String(next.cssHeight)}px`;
+    // 内部像素尺寸跟着逻辑分辨率走；尺寸没变就不动，避免清空正在显示的帧。
+    if (canvas.width !== next.logicalWidth || canvas.height !== next.logicalHeight) {
+      canvas.width = next.logicalWidth;
+      canvas.height = next.logicalHeight;
+    }
+    // 素材还没加载完时由 ready 流程创建第一个场景。
+    if (!sprites) return;
+    if (!scene) {
+      scene = createTownScene(next.logicalWidth, next.logicalHeight);
+      populateTownLayout(scene, sprites);
+      return;
+    }
+    // 逻辑分辨率没变（只是 CSS 倍率变化）时不需要重建场景。
+    if (scene.stage.aw === next.logicalWidth && scene.stage.ah === next.logicalHeight) return;
+    // 重建前记住相机中心，重建后按新边界夹紧到合法位置，避免 resize 时视角跳回初始点。
+    const centerX = scene.camera.x;
+    const centerY = scene.camera.y;
+    const nextScene = createTownScene(next.logicalWidth, next.logicalHeight);
+    populateTownLayout(nextScene, sprites);
+    nextScene.camera.snap(centerX, centerY);
+    scene = nextScene;
+  };
+  applyView();
+  // 窗口尺寸变化时重新算自适应视图，保证始终全屏清晰显示。
   const onResize = (): void => {
-    applyDisplaySize(canvas);
+    if (!disposed) applyView();
   };
   window.addEventListener("resize", onResize);
 
@@ -144,13 +160,13 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     if (disposed) return;
 
     // 加载 13 件素材精灵与石头的体素烘焙版，体素图失败时已在加载函数里退回单层。
-    const sprites = await loadTownSprites();
+    sprites = await loadTownSprites();
     // 加载精灵期间也可能已经卸载，同样提前退出。
     if (disposed) return;
 
-    // 建场景骨架（320×180、squash 0.97、相机边界卡在地图内）。
-    const scene = createTownScene();
-    // 按排版坐标表把 13 件素材摆进场景，遮挡交给 ply2d 的 y 深度排序。
+    // 建场景骨架：逻辑分辨率取当前自适应视图，取景范围随窗口大小变化。
+    scene = createTownScene(view.logicalWidth, view.logicalHeight);
+    // 按排版坐标表把素材摆进场景（高密度树/花已写进坐标表），遮挡交给 ply2d 的 y 深度排序。
     populateTownLayout(scene, sprites);
     // 先创建把 stage 像素写回页面画布的函数；没有 2D 上下文会在这里拒绝 ready。
     const present = createStagePresenter(canvas);
@@ -161,13 +177,13 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     // 当前显示的水面帧序号，0–3 循环。
     let currentFrame = 0;
     // 合成当前帧并展示到页面画布：没有加载到任何地面帧时传 undefined 走兜底草色。
-    const drawFrame = (): void => {
-      renderTown(scene, frames.length > 0 ? frames[currentFrame % frames.length] : undefined);
-      present(scene.stage);
+    const drawFrame = (frameScene: Scene): void => {
+      renderTown(frameScene, frames.length > 0 ? frames[currentFrame % frames.length] : undefined);
+      present(frameScene.stage);
     };
 
     // 先画首帧并标记就绪，端到端测试以此等待画布可用。
-    drawFrame();
+    drawFrame(scene);
     canvas.dataset.sceneReady = "true";
 
     // 上一次动画回调的时间戳（毫秒），首帧为 0 表示还没开始计时。
@@ -175,8 +191,8 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     // 下一次切水面帧的时间点，从启动后 140ms 开始。
     let nextWaterSwitchMs = performance.now() + WATER_FRAME_INTERVAL_MS;
     const animate = (nowMs: number): void => {
-      // 已卸载就不再继续请求下一帧。
-      if (disposed) return;
+      // 已卸载就不再继续请求下一帧；场景尚未建好也直接跳过。
+      if (disposed || !scene) return;
       // 单帧步进上限 0.1 秒：切回标签页时不让相机一下跳出很远。
       const dt =
         lastTimeMs === 0 ? 0 : Math.min((nowMs - lastTimeMs) / 1000, MAX_FRAME_SECONDS);
@@ -188,7 +204,7 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
         currentFrame = frames.length > 0 ? (currentFrame + 1) % frames.length : 0;
         nextWaterSwitchMs = nowMs + WATER_FRAME_INTERVAL_MS;
       }
-      drawFrame();
+      drawFrame(scene);
       rafId = window.requestAnimationFrame(animate);
     };
     rafId = window.requestAnimationFrame(animate);

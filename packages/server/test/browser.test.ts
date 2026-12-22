@@ -132,7 +132,7 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
     server = await startServer(dataDir);
     vite = await startVite(await freePort(), server.url);
     browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] });
-    // 固定一个足够放下 4 倍画布（1280×720）的窗口，校验整数倍清晰显示。
+    // 固定 1440×900 窗口：自适应视图落在 480×300 @ 3x，正好铺满整个视口。
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     // 收集页面未捕获异常，激活与操作画布全程都不允许出现。
@@ -155,14 +155,15 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
     await page.fill('#login-nickname', '溪溪');
     await page.getByRole('button', { name: '完成激活' }).click();
 
-    // 激活成功后显示当前镇民与就绪的 320×180 小镇画布，不再出现 CSS 网格地块占位。
+    // 激活成功后显示当前镇民与就绪的全屏自适应小镇画布，不再出现 CSS 网格地块占位。
     await page.locator('.identity strong').waitFor();
     assert.equal(await page.locator('.identity strong').textContent(), '溪溪');
     await page.locator('#scene[data-scene-ready="true"]').waitFor({ timeout: 30_000 });
     assert.equal(await page.locator('.plot').count(), 0);
     assert.equal(await page.locator('.town__ground').count(), 0);
+    assert.equal(await page.locator('.town-hud').count(), 1);
 
-    // 画布内部像素固定 320×180，窗口 1440×900 下按 4 倍显示为 1280×720，且像素边缘锐利。
+    // 1440×900 窗口下自适应视图为 480×300 @ 3x：画布 CSS 尺寸正好铺满整个视口，内部按逻辑分辨率绘制。
     // 用字符串表达式读取 DOM，避免服务端测试工程引入 DOM 类型库。
     interface CanvasInfo {
       width: number;
@@ -175,6 +176,8 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
       rectHeight: number;
       rectLeft: number;
       rectRight: number;
+      rectTop: number;
+      rectBottom: number;
       imageRendering: string;
     }
     const canvasInfo = (await page.evaluate(`(() => {
@@ -194,22 +197,48 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
         rectHeight: rect.height,
         rectLeft: rect.left,
         rectRight: rect.right,
+        rectTop: rect.top,
+        rectBottom: rect.bottom,
         imageRendering: getComputedStyle(canvas).imageRendering,
       };
     })()`)) as CanvasInfo;
-    assert.equal(canvasInfo.width, 320);
-    assert.equal(canvasInfo.height, 180);
-    assert.equal(canvasInfo.cssWidth, '1280px');
-    assert.equal(canvasInfo.cssHeight, '720px');
-    // 内容盒也必须正好是整数倍，边框或内边距会把 320×180 压成非整数缩放。
-    assert.equal(canvasInfo.clientWidth, 1280);
-    assert.equal(canvasInfo.clientHeight, 720);
-    assert.equal(canvasInfo.rectWidth, 1280);
-    assert.equal(canvasInfo.rectHeight, 720);
-    // 画布必须完整落在页面内容区内，不能因为内边距而横向溢出。
-    assert.ok(canvasInfo.rectLeft >= 0, '画布左缘不应溢出视口');
-    assert.ok(canvasInfo.rectRight <= 1440, '画布右缘不应溢出视口');
+    assert.equal(canvasInfo.width, 480);
+    assert.equal(canvasInfo.height, 300);
+    assert.equal(canvasInfo.cssWidth, '1440px');
+    assert.equal(canvasInfo.cssHeight, '900px');
+    // 内容盒也必须正好是整数倍，边框或内边距会把 3 倍缩放压成非整数缩放。
+    assert.equal(canvasInfo.clientWidth, 1440);
+    assert.equal(canvasInfo.clientHeight, 900);
+    assert.equal(canvasInfo.rectWidth, 1440);
+    assert.equal(canvasInfo.rectHeight, 900);
+    // 画布必须正好铺满整个视口，不留页边距与页头。
+    assert.equal(canvasInfo.rectLeft, 0);
+    assert.equal(canvasInfo.rectRight, 1440);
+    assert.equal(canvasInfo.rectTop, 0);
+    assert.equal(canvasInfo.rectBottom, 900);
     assert.equal(canvasInfo.imageRendering, 'pixelated');
+
+    // 缩放视口到 1920×1080：自适应视图切到 480×270 @ 4x，仍铺满整个视口；缩回后恢复 480×300 @ 3x。
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.waitForFunction(
+      `(() => {
+        const canvas = document.querySelector('#scene');
+        return canvas !== null && canvas.width === 480 && canvas.height === 270 &&
+          canvas.style.width === '1920px' && canvas.style.height === '1080px';
+      })()`,
+      undefined,
+      { timeout: 5000 },
+    );
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForFunction(
+      `(() => {
+        const canvas = document.querySelector('#scene');
+        return canvas !== null && canvas.width === 480 && canvas.height === 300 &&
+          canvas.style.width === '1440px' && canvas.style.height === '900px';
+      })()`,
+      undefined,
+      { timeout: 5000 },
+    );
 
     // 读取画布指定区域的像素快照；比较前后快照里颜色发生变化的像素数。
     const readCanvasRegion = (x: number, y: number, width: number, height: number): Promise<number[]> =>
@@ -224,7 +253,7 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
         }
         return Array.from(ctx.getImageData(${String(x)}, ${String(y)}, ${String(width)}, ${String(height)}).data);
       })()`) as Promise<number[]>;
-    const readCanvasPixels = (): Promise<number[]> => readCanvasRegion(0, 0, 320, 180);
+    const readCanvasPixels = (): Promise<number[]> => readCanvasRegion(0, 0, 480, 300);
     const countChangedPixels = (before: number[], after: number[]): number => {
       let changed = 0;
       for (let i = 0; i < before.length; i += 4) {
@@ -278,8 +307,8 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
     assert.ok(woodPixels > 800, `初始画面应能看到木屋与木料，深棕像素只有 ${String(woodPixels)}`);
     assert.ok(initialWaterPixels > 400, `初始画面左缘应能看到溪水，蓝绿像素只有 ${String(initialWaterPixels)}`);
 
-    // 初始相机画面左缘能看到溪水；连续采样约 2 秒，确认四帧水面在切帧流动。
-    const readWaterWindow = (): Promise<number[]> => readCanvasRegion(0, 0, 14, 60);
+    // 初始画面里溪水在画面偏左区域；连续采样约 2 秒，确认四帧水面在切帧流动。
+    const readWaterWindow = (): Promise<number[]> => readCanvasRegion(44, 30, 44, 75);
     const waterBaseline = await readWaterWindow();
     let maxWaterChanged = 0;
     const waterDeadline = Date.now() + 2000;
@@ -288,20 +317,20 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
       const sample = await readWaterWindow();
       maxWaterChanged = Math.max(maxWaterChanged, countChangedPixels(waterBaseline, sample));
     }
-    assert.ok(maxWaterChanged > 15, '溪水应在四帧之间循环切帧，画面左缘水面应发生变化');
+    assert.ok(maxWaterChanged > 15, '溪水应在四帧之间循环切帧，画面里的水面应发生变化');
 
-    // 按 D 平移相机：阻尼起速后按住约半秒，地面应大幅位移，画布像素明显变化。
+    // 初始相机贴在东岸右缘，按 A 往西平移：阻尼起速后按住约半秒，地面应大幅位移，画布像素明显变化。
     const beforePan = await readCanvasPixels();
-    await page.keyboard.down('d');
+    await page.keyboard.down('a');
     await page.waitForTimeout(500);
-    await page.keyboard.up('d');
+    await page.keyboard.up('a');
     // 松手后等动画循环再画出一帧，确保读到的是平移后的画面。
     await page.waitForTimeout(120);
     const afterPan = await readCanvasPixels();
     // 溪水切帧只会改动少量水面像素；整屏大幅变化说明相机确实平移了。
     assert.ok(
       countChangedPixels(beforePan, afterPan) > 3000,
-      '按 D 后画布像素应有大幅变化，说明相机已平移',
+      '按 A 后画布像素应有大幅变化，说明相机已平移',
     );
 
     // 按住 D+S 走到地图东南角：东岸南部的樱花道应出现成片粉色，且仍不露兜底底色。

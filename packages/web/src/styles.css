@@ -173,18 +173,93 @@ body {
   font-size: 13px;
 }
 
-.town {
-  margin-top: 28px;
-  display: flex;
-  justify-content: center;
+/* 进入小镇后沉浸式全屏：画布铺满视口，页头信息收进左上悬浮卡片。 */
+.town-screen {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: #2c3426;
+}
+
+.town-screen__stage {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #2c3426;
 }
 
 .town__canvas {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   flex: none;
-  box-shadow:
-    0 0 0 1px var(--meadow-deep),
-    0 18px 40px rgba(63, 107, 70, 0.16);
   image-rendering: pixelated;
+}
+
+.town-hud {
+  position: fixed;
+  left: 18px;
+  top: 18px;
+  z-index: 3;
+  max-width: 320px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(185, 205, 170, 0.7);
+  background: rgba(246, 244, 234, 0.9);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(6px);
+  color: var(--ink);
+}
+
+.town-hud .page__eyebrow {
+  margin: 0;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+}
+
+.town-hud__title {
+  margin: 2px 0 6px;
+  font-size: 20px;
+  letter-spacing: 0.04em;
+  color: var(--leaf-deep);
+}
+
+.town-hud__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.town-hud .identity {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
+.town-hud .identity strong {
+  font-size: 14px;
+}
+
+.town-hud .badge {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.town-hud__hint {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 3;
+  margin: 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(20, 28, 20, 0.62);
+  color: #eef2e2;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  backdrop-filter: blur(4px);
 }
 
 @media (max-width: 560px) {

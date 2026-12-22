@@ -7,6 +7,8 @@ import {
   GROUND_FALLBACK_COLOR,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
+  MAP_HEIGHT,
+  MAP_WIDTH,
   TOWN_INITIAL_CAMERA,
   TOWN_SQUASH,
 } from "./constants";
@@ -46,7 +48,7 @@ function drawSpritePixels(stage: Stage, sprite: RgbaImage): void {
 
 /**
  * 把处理后的 2D 像素精灵包成 ply2d 转台缓存：烘焙一次、不描边，
- * 默认锚点取精灵底边中心，让精灵像素按 1:1 逻辑像素落到 320×180 网格上。
+ * 默认锚点取精灵底边中心，让精灵像素按 1:1 落到逻辑像素网格上。
  */
 export function createSpriteCache(sprite: RgbaImage, anchor?: SpriteAnchor): TurntableCache {
   // 没给锚点时取底边中心：横向正中、纵向最底行，正好是脚下站位点。
@@ -64,17 +66,25 @@ export function createSpriteCache(sprite: RgbaImage, anchor?: SpriteAnchor): Tur
 }
 
 /**
- * 建一个 320×180 的俯视小镇骨架：squash 0.97、相机初始落在东岸北部主街西段、
- * 相机边界卡住地图四边。ply2d 的场景/相机细节都收敛在这里，页面只拿 Scene 用。
+ * 建一个俯视小镇骨架：默认 320×180，也可传入全屏自适应的逻辑分辨率。
+ * squash 0.97、相机初始落在东岸北部主街西段、相机边界卡住地图四边；
+ * 全屏自适应时取景范围随逻辑尺寸变化，边界保证整块画布落在地图内。
  */
-export function createTownScene(): Scene {
+export function createTownScene(
+  viewWidth = LOGICAL_WIDTH,
+  viewHeight = LOGICAL_HEIGHT,
+): Scene {
+  // 逻辑尺寸至少 1 像素，避免自适应计算异常时建出空画布。
+  const width = Math.max(1, Math.floor(viewWidth));
+  const height = Math.max(1, Math.floor(viewHeight));
   // 逻辑画布就是相机取景框；兜底底色只在相机越界时才会露出来。
-  const scene = createScene(LOGICAL_WIDTH, LOGICAL_HEIGHT, {
+  const scene = createScene(width, height, {
     background: BACKGROUND_COLOR,
     squash: TOWN_SQUASH,
   });
-  // 把相机边界设成「整块画布始终落在地图内」的边界，再瞬移到初始位置。
-  scene.camera.bounds = cameraBoundsForMap();
+  // 边界按「整块画布始终落在地图内」计算；视野比地图大时相机固定在地图中心。
+  scene.camera.bounds = cameraBoundsForMap(MAP_WIDTH, MAP_HEIGHT, width, height);
+  // 瞬移到初始位置；全屏视野更大时由边界自动夹到合法位置。
   scene.camera.snap(TOWN_INITIAL_CAMERA.x, TOWN_INITIAL_CAMERA.y);
   return scene;
 }
@@ -119,7 +129,7 @@ export function renderTown(scene: Scene, ground?: RgbaImage): void {
 }
 
 /**
- * 把 1024×576 的地面底图按相机原点裁一块画到 320×180 画布上。
+ * 把 1024×576 的地面底图按相机原点裁一块画到逻辑画布上（尺寸随自适应视图变化）。
  * 横向世界坐标 1:1 映射到屏幕，纵向按 squash 压缩，和精灵的世界坐标保持同一套换算；
  * 越界的行列留空，相机边界正确时不会发生。
  */

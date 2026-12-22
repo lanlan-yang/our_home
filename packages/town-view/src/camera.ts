@@ -57,10 +57,12 @@ export function screenToWorld(
 export function cameraBoundsForMap(
   mapWidth = MAP_WIDTH,
   mapHeight = MAP_HEIGHT,
+  viewWidth = LOGICAL_WIDTH,
+  viewHeight = LOGICAL_HEIGHT,
 ): CameraBounds {
   // 横向视野就是逻辑画布宽度；纵向视野要把屏幕高度除以 squash 换成世界单位。
-  const horizontal = axisBounds(LOGICAL_WIDTH, mapWidth);
-  const vertical = axisBounds(LOGICAL_HEIGHT / TOWN_SQUASH, mapHeight);
+  const horizontal = axisBounds(viewWidth, mapWidth);
+  const vertical = axisBounds(viewHeight / TOWN_SQUASH, mapHeight);
   return { minX: horizontal.min, maxX: horizontal.max, minY: vertical.min, maxY: vertical.max };
 }
 

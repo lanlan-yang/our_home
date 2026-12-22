@@ -81,6 +81,41 @@ describe("town scene skeleton", () => {
     }
   });
 
+  it("creates an adaptive fullscreen scene with view-sized bounds and full ground coverage", () => {
+    // 1440×900 窗口的自适应逻辑分辨率是 480×300；建出的场景与边界都要按这个视野变化。
+    const viewWidth = 480;
+    const viewHeight = 300;
+    const scene = createTownScene(viewWidth, viewHeight);
+    const bounds = scene.camera.bounds;
+    if (!bounds) throw new Error("小镇场景必须带相机边界");
+
+    expect(scene.stage.aw).toBe(viewWidth);
+    expect(scene.stage.ah).toBe(viewHeight);
+    expect(bounds.minX).toBe(viewWidth / 2);
+    expect(bounds.maxX).toBe(MAP_WIDTH - viewWidth / 2);
+    expect(bounds.minY).toBeCloseTo(viewHeight / 2 / TOWN_SQUASH, 8);
+    expect(bounds.maxY).toBeCloseTo(MAP_HEIGHT - viewHeight / 2 / TOWN_SQUASH, 8);
+    // 初始相机 785,96 超出 480×300 的边界，应被夹到地图右上合法位置。
+    expect(scene.camera.x).toBe(bounds.maxX);
+    expect(scene.camera.y).toBeCloseTo(bounds.minY, 8);
+
+    // 视野变大后四角仍要完全被地面铺满，不能露背景色或透明像素。
+    const positions: Array<[number, number]> = [
+      [MAP_WIDTH / 2, MAP_HEIGHT / 2],
+      [bounds.minX, bounds.minY],
+      [bounds.maxX, bounds.minY],
+      [bounds.minX, bounds.maxY],
+      [bounds.maxX, bounds.maxY],
+    ];
+    for (const [x, y] of positions) {
+      scene.camera.snap(x, y);
+      renderTown(scene, ground);
+      const broken = countBrokenPixels(scene.stage.buf32);
+      expect(broken.fallback, `相机在 ${x},${y} 时露出了兜底底色`).toBe(0);
+      expect(broken.transparent, `相机在 ${x},${y} 时出现透明像素`).toBe(0);
+    }
+  });
+
   it("shows no more colours than the baked ground's cap and never the fallback colour", () => {
     const scene = createTownScene();
     renderTown(scene, ground);
