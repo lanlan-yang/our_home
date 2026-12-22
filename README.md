@@ -8,18 +8,20 @@
 
 ### 结构
 
-npm workspaces 单仓库，四个逻辑包：
+npm workspaces 单仓库，五个逻辑包：
 
 - `packages/protocol`：Zod 协议与共享类型（`/healthz`、`/api/v1/town`）
 - `packages/simulation`：纯 TypeScript 模拟逻辑（小镇名称、预设地块布局）
 - `packages/server`：Node 22 + Fastify 服务端；SQLite 由专用 Worker 串行读写
+- `packages/town-view`：俯视小镇素材库（13 件物件、四帧地面、定稿整图与 manifest）、四视图堆叠闸门命令与后续 2.5D 渲染适配层
 - `packages/web`：React + Vite 前端
+- `tools/sprite-stacking/`：从上游 `ply2d` 复制的四视图堆叠闸门技能副本（Python 虚拟环境不入库）
 - `deploy/`：systemd 单元、独立 Nginx 站点配置、生产环境示例与发布管理命令
 - `scripts/`：发布包生成、隔离环境发布/回滚演示与发布基线测试
 
 ### 本地运行
 
-需要 Node.js ≥ 22.5（`node:sqlite` 从这个版本起可用）。
+需要 Node.js ≥ 22.18（`node:sqlite` 与直接运行 TypeScript 脚本均可用）。四视图堆叠闸门另需 Python 3.12 及 `tools/sprite-stacking/requirements.txt` 里的依赖。
 
 ```bash
 npm ci
@@ -77,6 +79,14 @@ npm test             # 含 HTTP/真实浏览器运行系统测试、日志脱敏
 ```
 
 浏览器端到端测试通过 `playwright-core` 驱动系统已安装的 Google Chrome（不下载浏览器），覆盖登录页激活、首次设置昵称与刷新后保持身份。
+
+四视图堆叠闸门需要项目内 Python 虚拟环境；没建时 `npm test` 会自动跳过闸门命令行测试，CI 会创建环境并真实执行：
+
+```bash
+python -m venv tools/sprite-stacking/.venv
+tools/sprite-stacking/.venv/bin/python -m pip install -r tools/sprite-stacking/requirements.txt  # Windows 用 tools\sprite-stacking\.venv\Scripts\python.exe
+npm run check:views -w @our-town/town-view -- --input assets/library/stone-04/views-raw.png --name stone-04
+```
 
 ### 领域语言与决策
 
