@@ -37,18 +37,16 @@ export interface ResolvedTownProp {
 export function resolveTownPropSprite(prop: TownPropImages): ResolvedTownProp {
   // 单层来源的素材一律不用体素图，即使调用方偶然传了也不切换。
   const voxel = prop.volumeSource === "sprite" ? undefined : prop.voxel;
-  if (voxel) {
-    return {
-      image: voxel,
-      anchorX: voxel.width >> 1,
-      anchorY: voxel.height - 1,
-      source: "voxel",
-    };
-  }
+  // 有体素图就用体素版，否则退回单层 sprite；两版锚点规则相同。
+  const chosen =
+    voxel !== undefined
+      ? { image: voxel, source: "voxel" as const }
+      : { image: prop.sprite, source: "sprite" as const };
   return {
-    image: prop.sprite,
-    anchorX: prop.sprite.width >> 1,
-    anchorY: prop.sprite.height - 1,
-    source: "sprite",
+    image: chosen.image,
+    // 底边中心：横向正中、纵向最底行，正好是精灵的脚下站位点。
+    anchorX: chosen.image.width >> 1,
+    anchorY: chosen.image.height - 1,
+    source: chosen.source,
   };
 }

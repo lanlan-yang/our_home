@@ -74,8 +74,9 @@ async function loadTownSprites(): Promise<Record<TownAssetId, TownPropImages>> {
           : Promise.resolve(undefined),
       ]);
       const images: TownPropImages = {
-        // 带体素烘焙图的石头算四视图路线，其余按单层 sprite 解析；与 manifest 结论一致。
-        volumeSource: voxel ? "four-view" : "sprite",
+        // 素材来源按配置决定（与 manifest 结论一致）：配了体素地址的石头始终记 four-view，
+        // 即使体素图读取失败，也由 resolveTownPropSprite 按 voxel 缺失退回单层。
+        volumeSource: urls.voxel ? "four-view" : "sprite",
         sprite,
         voxel,
       };

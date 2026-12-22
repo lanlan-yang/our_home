@@ -127,7 +127,8 @@ function onStreamBank(
 
 /** 东岸北部：主街沿街的瓦顶主屋、木屋、水井、栅栏与石灯笼。 */
 const EAST_STREET_PLACEMENTS: TownPlacement[] = [
-  // 主屋立在主街北侧（占 5×4 格，底边落在街面北缘），正门朝向主街。
+  // 主屋立在主街北侧（占 5×4 格）：底边在主街北缘内侧 1 格（y=80），屋檐压住街面北缘，
+  // 同时留足 4 行高度让 72 像素高的精灵顶部不出图；正门朝向主街。
   onTiles("house-01", "house-01", "east-street", { col: 45, row: 1, cols: 5, rows: 4 }),
   // 木屋立在主街南侧（占 4×4 格），与主屋隔街相对。
   onTiles("house-02", "house-02", "east-street", { col: 55, row: 7, cols: 4, rows: 4 }),

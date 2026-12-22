@@ -9,6 +9,8 @@ import {
   BACKGROUND_COLOR,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
+  MAP_HEIGHT,
+  MAP_WIDTH,
   TILE_SIZE,
 } from "../src/constants";
 import {
@@ -135,8 +137,8 @@ describe("town layout table", () => {
       // 占位四边都要在 1024×576 地图以内。
       expect(footprint.col).toBeGreaterThanOrEqual(0);
       expect(footprint.row).toBeGreaterThanOrEqual(0);
-      expect(right).toBeLessThanOrEqual(1024);
-      expect(bottom).toBeLessThanOrEqual(576);
+      expect(right).toBeLessThanOrEqual(MAP_WIDTH);
+      expect(bottom).toBeLessThanOrEqual(MAP_HEIGHT);
 
       // 占位里的每个像素都要离溪流中心线超过半宽加岸线。
       for (let y = footprint.row * TILE_SIZE; y < (footprint.row + footprint.rows) * TILE_SIZE; y++) {
@@ -191,9 +193,9 @@ describe("town layout table", () => {
     // 所有站位点都要落在地图范围以内。
     for (const placement of TOWN_PLACEMENTS) {
       expect(placement.x).toBeGreaterThan(0);
-      expect(placement.x).toBeLessThan(1024);
+      expect(placement.x).toBeLessThan(MAP_WIDTH);
       expect(placement.y).toBeGreaterThan(0);
-      expect(placement.y).toBeLessThanOrEqual(576);
+      expect(placement.y).toBeLessThanOrEqual(MAP_HEIGHT);
     }
   });
 
@@ -205,8 +207,8 @@ describe("town layout table", () => {
       const top = placement.y - resolved.anchorY;
       expect(left, `${placement.id} 左侧出图`).toBeGreaterThanOrEqual(0);
       expect(top, `${placement.id} 顶部出图`).toBeGreaterThanOrEqual(0);
-      expect(left + resolved.image.width, `${placement.id} 右侧出图`).toBeLessThanOrEqual(1024);
-      expect(top + resolved.image.height, `${placement.id} 底部出图`).toBeLessThanOrEqual(576);
+      expect(left + resolved.image.width, `${placement.id} 右侧出图`).toBeLessThanOrEqual(MAP_WIDTH);
+      expect(top + resolved.image.height, `${placement.id} 底部出图`).toBeLessThanOrEqual(MAP_HEIGHT);
     }
   });
 
@@ -339,7 +341,7 @@ describe("town layout in the scene", () => {
     const scene = createTownScene();
     populateTownLayout(scene, sprites);
 
-    // 场景实体集合必须与排班表一一对应，不多不少。
+    // 场景实体集合必须与排版表一一对应，不多不少。
     const entities = scene.list();
     expect(entities.map((entity) => entity.id).sort()).toEqual(
       TOWN_PLACEMENTS.map((placement) => placement.id).sort(),
@@ -413,6 +415,42 @@ describe("town layout in the scene", () => {
     ).toBe(true);
   });
 
+  it("draws the stone as the voxel sprite and falls back to the single layer across the layout", () => {
+    // 选草地上的 stone-08，四周没有其他实体遮挡，适合做逐像素探针。
+    const placement = TOWN_PLACEMENTS.find((candidate) => candidate.id === "stone-08");
+    if (!placement) throw new Error("排版表缺少 stone-08");
+    const stoneSprites = sprites["stone-04"];
+
+    // 用指定石头贴图重建整张排版，把相机对准石头，返回中心探针处的实际渲染颜色。
+    const renderStoneProbe = (prop: TownPropImages): number => {
+      const scene = createTownScene();
+      populateTownLayout(scene, { ...sprites, "stone-04": prop });
+      scene.camera.snap(placement.x, placement.y);
+      renderTown(scene, ground);
+      // 与 ply2d 缓存精灵落点一致：用取整后的相机原点换算屏幕坐标。
+      const origin = scene.camera.quantizedOrigin(LOGICAL_WIDTH, LOGICAL_HEIGHT, 1);
+      const resolved = resolveTownPropSprite(prop);
+      const sx = Math.round(origin.originX + placement.x);
+      const sy = Math.round(origin.originY + placement.y * scene.camera.squash);
+      const left = sx - resolved.anchorX;
+      const top = sy - resolved.anchorY;
+      const probe = opaquePixelNearCentre(resolved.image);
+      return scene.stage.buf32[(top + probe.py) * LOGICAL_WIDTH + (left + probe.px)]!;
+    };
+
+    // 体素图存在时，石头确实画出体素烘焙版的像素。
+    const voxelResolved = resolveTownPropSprite(stoneSprites);
+    expect(voxelResolved.source).toBe("voxel");
+    expect(renderStoneProbe(stoneSprites)).toBe(opaquePixelNearCentre(voxelResolved.image).color);
+
+    // 模拟体素图读取失败：来源仍是 four-view 但 voxel 缺失，整张排版照常入场并退回单层精灵。
+    const fallbackProp: TownPropImages = {
+      volumeSource: "four-view",
+      sprite: stoneSprites.sprite,
+    };
+    expect(renderStoneProbe(fallbackProp)).toBe(opaquePixelNearCentre(fallbackProp.sprite).color);
+  });
+
   it("draws the entity with the larger y on top when two share the same x", () => {
     const scene = createTownScene();
     // 清掉排版表里的实体，只留两枚纯色方块观察绘制顺序。
@@ -461,7 +499,7 @@ describe("town layout in the scene", () => {
     const bounds = scene.camera.bounds;
     if (!bounds) throw new Error("小镇场景必须带相机边界");
 
-    // 沿两条对角线各扫 48 步，覆盖整张 1024×576 地图。
+    // 沿两条对角线各扫 48 步，覆盖整张地图。
     const steps = 48;
     const sweeps: Array<{ from: [number, number]; to: [number, number] }> = [
       { from: [bounds.minX, bounds.minY], to: [bounds.maxX, bounds.maxY] },

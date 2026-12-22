@@ -22,10 +22,10 @@ export interface SpriteAnchor {
 }
 
 /**
- * 把一张 RGBA 像素精灵画到 stage 的 `(left, top)` 处，透明像素跳过。
+ * 把一张 RGBA 像素精灵从 stage 左上角 (0,0) 起按 1:1 画上去，透明像素跳过。
  * 供转台缓存首次烘焙精灵时使用，每件精灵只画一次。
  */
-function drawSpritePixels(stage: Stage, sprite: RgbaImage, left: number, top: number): void {
+function drawSpritePixels(stage: Stage, sprite: RgbaImage): void {
   // 逐行逐列扫描精灵像素：alpha 为 0 的透明底不写，其余像素按 1:1 落到 stage。
   for (let y = 0; y < sprite.height; y++) {
     for (let x = 0; x < sprite.width; x++) {
@@ -39,7 +39,7 @@ function drawSpritePixels(stage: Stage, sprite: RgbaImage, left: number, top: nu
         sprite.data[i + 2] ?? 0,
         alpha,
       );
-      stage.setPixel(left + x, top + y, color, 0);
+      stage.setPixel(x, y, color, 0);
     }
   }
 }
@@ -57,7 +57,7 @@ export function createSpriteCache(sprite: RgbaImage, anchor?: SpriteAnchor): Tur
   return createTurntableCache(
     (stage) => {
       // 精灵从缓存画布的左上角 (0,0) 开始画；锚点是相对精灵的偏移，烘焙时据此换算。
-      drawSpritePixels(stage, sprite, 0, 0);
+      drawSpritePixels(stage, sprite);
     },
     { steps: 1, size, anchorX, anchorY, outline: false },
   );
