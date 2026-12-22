@@ -1,0 +1,10 @@
+/**
+ * `@our-town/town-view` 的公共入口：相机换算与平移、场景骨架与地面裁切、显示尺寸、
+ * 键盘输入以及浏览器挂载函数都从这里导出，页面层只需要引用这个包。
+ */
+export * from "./camera";
+export * from "./constants";
+export * from "./display";
+export * from "./scene";
+export { attachKeyboardPanInput, type KeyboardPanInput } from "./input";
+export { mountTownView, type TownViewHandle } from "./mount";

@@ -12,6 +12,7 @@
   "dependencies": {
     "@our-town/protocol": "*",
     "@our-town/simulation": "*",
+    "@our-town/town-view": "*",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

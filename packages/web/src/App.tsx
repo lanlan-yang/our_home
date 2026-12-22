@@ -1,7 +1,8 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { TOWN_HEIGHT, TOWN_NAME, TOWN_WIDTH } from '@our-town/simulation';
+import { TOWN_NAME } from '@our-town/simulation';
 import { NICKNAME_MAX_LENGTH, normalizeNickname, type Resident, type Town } from '@our-town/protocol';
 import { ApiRequestError, activateWithCode, fetchHealth, fetchIdentity, fetchTown } from './api.js';
+import { TownCanvas } from './TownCanvas.js';
 
 type LoadState =
   | { kind: 'loading' }
@@ -70,30 +71,8 @@ export function App(): React.JSX.Element {
       {state.kind === 'unauthenticated' ? <ActivateForm onActivated={handleActivated} /> : null}
 
       {state.kind === 'ready' ? (
-        <section className="town" aria-label="小镇地块">
-          <div
-            className="town__ground"
-            style={{ aspectRatio: `${String(TOWN_WIDTH)} / ${String(TOWN_HEIGHT)}` }}
-          >
-            {state.town.plots.map((plot) => (
-              <article
-                key={plot.id}
-                className="plot"
-                style={{
-                  left: `${String((plot.x / TOWN_WIDTH) * 100)}%`,
-                  top: `${String((plot.y / TOWN_HEIGHT) * 100)}%`,
-                  width: `${String((plot.width / TOWN_WIDTH) * 100)}%`,
-                  height: `${String((plot.height / TOWN_HEIGHT) * 100)}%`,
-                }}
-              >
-                <span className="plot__label">{plot.label}</span>
-                <span className="plot__hint">空地块</span>
-              </article>
-            ))}
-          </div>
-          <p className="town__footnote">
-            共 {state.town.plots.length} 处预设地块。移动、聊天与小屋编辑在后续票里实现。
-          </p>
+        <section className="town" aria-label="小镇">
+          <TownCanvas />
         </section>
       ) : null}
     </main>

@@ -132,8 +132,14 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
     server = await startServer(dataDir);
     vite = await startVite(await freePort(), server.url);
     browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--no-sandbox'] });
-    const context = await browser.newContext();
+    // 固定一个足够放下 4 倍画布（1280×720）的窗口，校验整数倍清晰显示。
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
+    // 收集页面未捕获异常，激活与操作画布全程都不允许出现。
+    const pageErrors: string[] = [];
+    page.on('pageerror', (error) => {
+      pageErrors.push(error.message);
+    });
     await page.goto(vite.url);
 
     // 登录页只有登录码输入与一个提交按钮，不存在注册入口。
@@ -149,11 +155,119 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
     await page.fill('#login-nickname', '溪溪');
     await page.getByRole('button', { name: '完成激活' }).click();
 
-    // 激活成功后显示当前镇民与 10 个地块。
+    // 激活成功后显示当前镇民与就绪的 320×180 小镇画布，不再出现 CSS 网格地块占位。
     await page.locator('.identity strong').waitFor();
     assert.equal(await page.locator('.identity strong').textContent(), '溪溪');
-    await page.locator('.plot').first().waitFor();
-    assert.equal(await page.locator('.plot').count(), 10);
+    await page.locator('#scene[data-scene-ready="true"]').waitFor({ timeout: 30_000 });
+    assert.equal(await page.locator('.plot').count(), 0);
+    assert.equal(await page.locator('.town__ground').count(), 0);
+
+    // 画布内部像素固定 320×180，窗口 1440×900 下按 4 倍显示为 1280×720，且像素边缘锐利。
+    // 用字符串表达式读取 DOM，避免服务端测试工程引入 DOM 类型库。
+    interface CanvasInfo {
+      width: number;
+      height: number;
+      cssWidth: string;
+      cssHeight: string;
+      clientWidth: number;
+      clientHeight: number;
+      rectWidth: number;
+      rectHeight: number;
+      imageRendering: string;
+    }
+    const canvasInfo = (await page.evaluate(`(() => {
+      const canvas = document.querySelector('#scene');
+      if (canvas === null) {
+        throw new Error('找不到小镇画布');
+      }
+      const rect = canvas.getBoundingClientRect();
+      return {
+        width: canvas.width,
+        height: canvas.height,
+        cssWidth: canvas.style.width,
+        cssHeight: canvas.style.height,
+        clientWidth: canvas.clientWidth,
+        clientHeight: canvas.clientHeight,
+        rectWidth: rect.width,
+        rectHeight: rect.height,
+        imageRendering: getComputedStyle(canvas).imageRendering,
+      };
+    })()`)) as CanvasInfo;
+    assert.equal(canvasInfo.width, 320);
+    assert.equal(canvasInfo.height, 180);
+    assert.equal(canvasInfo.cssWidth, '1280px');
+    assert.equal(canvasInfo.cssHeight, '720px');
+    // 内容盒也必须正好是整数倍，边框或内边距会把 320×180 压成非整数缩放。
+    assert.equal(canvasInfo.clientWidth, 1280);
+    assert.equal(canvasInfo.clientHeight, 720);
+    assert.equal(canvasInfo.rectWidth, 1280);
+    assert.equal(canvasInfo.rectHeight, 720);
+    assert.equal(canvasInfo.imageRendering, 'pixelated');
+
+    // 读取画布像素快照；比较前后快照里颜色发生变化的像素数。
+    const readCanvasPixels = (): Promise<number[]> =>
+      page.evaluate(`(() => {
+        const canvas = document.querySelector('#scene');
+        if (canvas === null) {
+          throw new Error('找不到小镇画布');
+        }
+        const ctx = canvas.getContext('2d');
+        if (ctx === null) {
+          throw new Error('画布没有 2D 上下文');
+        }
+        return Array.from(ctx.getImageData(0, 0, canvas.width, canvas.height).data);
+      })()`) as Promise<number[]>;
+    const countChangedPixels = (before: number[], after: number[]): number => {
+      let changed = 0;
+      for (let i = 0; i < before.length; i += 4) {
+        if (
+          before[i] !== after[i] ||
+          before[i + 1] !== after[i + 1] ||
+          before[i + 2] !== after[i + 2] ||
+          before[i + 3] !== after[i + 3]
+        ) {
+          changed++;
+        }
+      }
+      return changed;
+    };
+
+    // 初始相机画面左缘能看到溪水；连续采样约 2 秒，确认四帧水面在切帧流动。
+    const readWaterWindow = (): Promise<number[]> =>
+      page.evaluate(`(() => {
+        const canvas = document.querySelector('#scene');
+        if (canvas === null) {
+          throw new Error('找不到小镇画布');
+        }
+        const ctx = canvas.getContext('2d');
+        if (ctx === null) {
+          throw new Error('画布没有 2D 上下文');
+        }
+        return Array.from(ctx.getImageData(0, 0, 14, 60).data);
+      })()`) as Promise<number[]>;
+    const waterBaseline = await readWaterWindow();
+    let maxWaterChanged = 0;
+    const waterDeadline = Date.now() + 2000;
+    while (Date.now() < waterDeadline && maxWaterChanged <= 15) {
+      await page.waitForTimeout(40);
+      const sample = await readWaterWindow();
+      maxWaterChanged = Math.max(maxWaterChanged, countChangedPixels(waterBaseline, sample));
+    }
+    assert.ok(maxWaterChanged > 15, '溪水应在四帧之间循环切帧，画面左缘水面应发生变化');
+
+    // 按 D 平移相机：阻尼起速后按住约半秒，地面应大幅位移，画布像素明显变化。
+    const beforePan = await readCanvasPixels();
+    await page.keyboard.down('d');
+    await page.waitForTimeout(500);
+    await page.keyboard.up('d');
+    // 松手后等动画循环再画出一帧，确保读到的是平移后的画面。
+    await page.waitForTimeout(120);
+    const afterPan = await readCanvasPixels();
+    // 溪水切帧只会改动少量水面像素；整屏大幅变化说明相机确实平移了。
+    assert.ok(
+      countChangedPixels(beforePan, afterPan) > 3000,
+      '按 D 后画布像素应有大幅变化，说明相机已平移',
+    );
 
     // 前端脚本读不到会话 Cookie；浏览器中的两枚令牌都带 HttpOnly 与 Secure。
     // 用字符串表达式读取，避免服务端测试工程引入 DOM 类型库。
@@ -176,11 +290,15 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
       '/api/v1/auth/refresh',
     );
 
-    // 刷新页面后仍以同一身份可见。
+    // 刷新页面后仍以同一身份可见，画布重新就绪，仍无旧地块占位。
     await page.reload();
     await page.locator('.identity strong').waitFor();
     assert.equal(await page.locator('.identity strong').textContent(), '溪溪');
-    assert.equal(await page.locator('.plot').count(), 10);
+    await page.locator('#scene[data-scene-ready="true"]').waitFor({ timeout: 30_000 });
+    assert.equal(await page.locator('#scene').count(), 1);
+    assert.equal(await page.locator('.plot').count(), 0);
+    // 激活、平移与刷新全程不允许有未捕获的页面异常。
+    assert.deepEqual(pageErrors, []);
   } finally {
     await browser?.close();
     await vite?.stop();

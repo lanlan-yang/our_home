@@ -26,7 +26,7 @@ body {
 }
 
 .page {
-  max-width: 960px;
+  max-width: 1360px;
   margin: 0 auto;
   padding: 48px 24px 72px;
 }
@@ -175,57 +175,20 @@ body {
 
 .town {
   margin-top: 28px;
-}
-
-.town__ground {
-  position: relative;
-  width: 100%;
-  border-radius: 20px;
-  border: 1px solid var(--meadow-deep);
-  background:
-    repeating-linear-gradient(135deg, rgba(111, 155, 99, 0.07) 0 12px, transparent 12px 24px),
-    linear-gradient(180deg, var(--meadow) 0%, #cfdfc0 100%);
-  box-shadow: inset 0 0 60px rgba(63, 107, 70, 0.12);
-  overflow: hidden;
-}
-
-.plot {
-  position: absolute;
   display: flex;
-  flex-direction: column;
   justify-content: center;
-  gap: 4px;
-  padding: 8px;
-  border-radius: 10px;
-  border: 1px dashed rgba(63, 107, 70, 0.55);
-  background: rgba(255, 255, 255, 0.42);
-  text-align: center;
 }
 
-.plot__label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--leaf-deep);
-}
-
-.plot__hint {
-  font-size: 11px;
-  color: var(--ink-soft);
-}
-
-.town__footnote {
-  margin-top: 14px;
-  font-size: 13px;
-  color: var(--ink-soft);
+.town__canvas {
+  flex: none;
+  box-shadow:
+    0 0 0 1px var(--meadow-deep),
+    0 18px 40px rgba(63, 107, 70, 0.16);
+  image-rendering: pixelated;
 }
 
 @media (max-width: 560px) {
   .page {
     padding: 32px 16px 56px;
-  }
-
-  .plot__label,
-  .plot__hint {
-    font-size: 10px;
   }
 }
