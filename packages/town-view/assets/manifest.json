@@ -1,0 +1,531 @@
+{
+  "version": 2,
+  "keyArt": {
+    "topdown-town": "key-art-03"
+  },
+  "assets": [
+    {
+      "id": "key-art-03",
+      "type": "key-art",
+      "scene": "topdown-town",
+      "status": "canonical",
+      "files": {
+        "source": "raw.png",
+        "notes": "notes.md"
+      },
+      "palette": {
+        "grass": [
+          "#57761e",
+          "#76921d",
+          "#8aa21c",
+          "#9daf1a",
+          "#abb91a",
+          "#b8c21b",
+          "#c7d122"
+        ],
+        "water": [
+          "#254a54",
+          "#149bb3",
+          "#16a9bd",
+          "#44cadc",
+          "#1b86a0",
+          "#dcf1f8"
+        ],
+        "roof": [
+          "#2b444b",
+          "#335354",
+          "#3c6b63",
+          "#6ca48c"
+        ],
+        "wood": [
+          "#5b2314",
+          "#642b1c",
+          "#7b3b23",
+          "#8c4324"
+        ],
+        "sakura": [
+          "#fba3d3",
+          "#fbc4e4",
+          "#fbd4eb"
+        ],
+        "maple": [
+          "#934b24",
+          "#ec5414",
+          "#f4631b"
+        ]
+      },
+      "prompt": "16-bit 像素风游戏场景整图，星露谷物语风格的日式小镇，正俯视视角（俯角接近垂直、略带一点房屋立面，能看见屋顶和小截正面墙），画面从上到下全部被地面铺满，没有天空、没有地平线、没有远景山，画面四边也是草地与建筑。一条约两格宽的溪流从画面上方偏右斜向下流到画面下方偏左，贯穿整张图，水是分层的蓝绿色，岸边有沙土和碎石，溪流中段有一座木桥横跨。溪流东岸的北半部是一条东西向的石板主街，沿街南北两排日式房屋：一栋青灰瓦顶的宽阔主屋，带木格窗、屋檐和深色木柱，一栋木墙小屋，街上还有水井和木栅栏。东岸南半部一条土路通向一座朱红色鸟居，路两侧是成排的樱花树，粉色花瓣落在土路上。西岸是枫林，成片的橙红色枫树和一条窄土路小径。草地上散布绿树、灌木、小野花和几块石头。清晨柔和的暖阳与薄薄的光雾，草地明亮的黄绿、樱花粉与枫叶橙红分区清楚，像素颗粒清晰统一、颜色干净不发脏。无文字、无 UI、无角色、无边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1920x1080",
+      "format": "png",
+      "source": "text-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), 1 request, no reference image, prompt optimize off, watermark off",
+      "generatedAt": "2026-12-22"
+    },
+    {
+      "id": "ground-01",
+      "type": "ground",
+      "status": "canonical",
+      "files": {
+        "ground-0": "ground-0.png",
+        "ground-1": "ground-1.png",
+        "ground-2": "ground-2.png",
+        "ground-3": "ground-3.png"
+      },
+      "processing": {
+        "script": "scripts/bake-ground.ts",
+        "method": "procedural",
+        "painter": "src/town/ground-paint.ts",
+        "layout": "src/town/ground-layout.ts",
+        "frames": 4,
+        "frameIntervalMs": 140,
+        "palette": "草地 7 + 小花 4 + 溪水 6 + 岸线 4 + 碎石 2 + 街面 6 + 土路 3",
+        "toneSource": "key-art-03",
+        "maxColors": 64,
+        "outputWidth": 1024,
+        "outputHeight": 576
+      },
+      "generatedAt": "2026-12-22"
+    },
+    {
+      "id": "house-01",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "80x72",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "参考图1石板主街旁那栋宽阔的日式青瓦主屋。单独画这一栋完整的建筑：正俯视、略带一点立面，能看见大片青灰色瓦片屋顶和一截正面墙；屋顶有清晰瓦垄与屋脊，屋檐下是深色木梁、深棕色木格窗与木柱，门前有一小段木台阶。屋顶的青灰、木料的深棕与参考图1一致，16-bit 像素风，像素颗粒清晰统一。只画这一栋房子，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5.0-pro",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model pro (doubao-seedream-5.0-pro), reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 80,
+        "maxHeight": 72,
+        "maxColors": 32,
+        "outputWidth": 72,
+        "outputHeight": 72
+      }
+    },
+    {
+      "id": "house-02",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "64x64",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "参考图1主街旁那栋木墙小屋。单独画这一栋完整的建筑：正俯视、略带一点立面，能看见青灰色坡屋顶和一截正面木墙；深棕色木板墙、深色木门窗、短木台阶，屋顶与木料颜色和参考图1一致，16-bit 像素风，像素颗粒清晰统一。只画这一栋房子，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5.0-pro",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model pro (doubao-seedream-5.0-pro), reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 64,
+        "maxHeight": 64,
+        "maxColors": 32,
+        "outputWidth": 62,
+        "outputHeight": 64
+      }
+    },
+    {
+      "id": "torii-01",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "48x40",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "参考图1樱花道尽头的朱红色鸟居。单独画这一座完整的鸟居：正俯视、略带一点立面，两根朱红立柱、顶部两层横梁（笠木与岛木）、中间贯木，木料表面有深浅砖红像素层次，颜色与参考图1一致，16-bit 像素风，像素颗粒清晰统一。鸟居左右对称，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 48,
+        "maxHeight": 40,
+        "maxColors": 32,
+        "outputWidth": 45,
+        "outputHeight": 40
+      }
+    },
+    {
+      "id": "sakura-01",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "48x64",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "参考图1东岸樱花道上的樱花树，注意参考图1里樱花是柔和的暖粉色（粉中带一点桃色），不是洋红或荧光粉。单独画这一棵完整的树：正俯视、略带一点立面，从粉色树冠顶部到深棕色树干根部完整呈现；树冠由亮粉、浅粉与深粉三层樱花团簇组成，粉色要偏暖、红色通道明显高于蓝色通道，饱和柔和，不要紫调、不要洋红、不要荧光粉；深棕色枝干从树冠里伸出来，颜色与参考图1一致，16-bit 像素风，像素颗粒清晰统一。只画这一棵树，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 158,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 48,
+        "maxHeight": 64,
+        "maxColors": 32,
+        "outputWidth": 48,
+        "outputHeight": 48
+      }
+    },
+    {
+      "id": "maple-01",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "48x64",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "参考图1西岸枫林里的枫树。单独画这一棵完整的树：正俯视、略带一点立面，从枫叶树冠顶部到深棕色树干根部完整呈现；树冠由橙红、橘黄与深红三层枫叶团簇组成，深棕色枝干从树冠里伸出来，颜色与参考图1一致，16-bit 像素风，像素颗粒清晰统一。只画这一棵树，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 48,
+        "maxHeight": 64,
+        "maxColors": 32,
+        "outputWidth": 48,
+        "outputHeight": 61
+      }
+    },
+    {
+      "id": "tree-04",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "参考图1草地上的一棵圆冠绿树。单独画这一棵完整的树：正俯视、略带一点立面，从树冠顶部到棕色树干根部完整呈现；明亮黄绿色树冠、深绿色阴影、深棕色树干，颜色与参考图1一致，16-bit 像素风，像素颗粒清晰统一。只画这一棵树，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 40,
+        "maxHeight": 56,
+        "maxColors": 32,
+        "outputWidth": 40,
+        "outputHeight": 52
+      }
+    },
+    {
+      "id": "bush-02",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "24x20",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "参考图1草地上的小灌木丛。单独画一丛完整的灌木：正俯视、略带一点立面，圆润茂密的黄绿色与深绿色叶丛，点缀少量浅色小叶片，没有树干，颜色与参考图1一致，16-bit 像素风，像素颗粒清晰统一。只画这一丛灌木，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 24,
+        "maxHeight": 20,
+        "maxColors": 32,
+        "outputWidth": 24,
+        "outputHeight": 20
+      }
+    },
+    {
+      "id": "well-01",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "24x24",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "views": "views-raw.png",
+        "slices": "slices.png",
+        "check": "check.png",
+        "notes": "notes.md"
+      },
+      "prompt": "参考图1主街上的石砌水井。单独画这一口完整的水井：正俯视、略带一点侧面，圆形青灰色石砌井圈、深色井口，井圈上方两根深棕色木柱撑起横梁，横梁下用麻绳吊着一只深棕色木桶（木桶必须是深棕色木板，绝对不要粉色、洋红或亮红色方块，不要任何粉色悬挂物），石料与木料颜色与参考图1一致，16-bit 像素风，像素颗粒清晰统一。只画这一口水井，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 24,
+        "maxHeight": 24,
+        "maxColors": 32,
+        "outputWidth": 22,
+        "outputHeight": 24
+      },
+      "viewSheet": {
+        "files": "views-raw.png",
+        "prompt": "16-bit 像素风单口水井的正交四视图模型表（orthographic model sheet），2x2 网格排布：左上为 TOP 俯视图（从正上方看，井口完整呈圆形），右上为 SIDE 侧视图（前端朝左），左下为 FRONT 正视图，右下为 BACK 后视图。同一口水井：圆形青灰色石砌井圈、深色井口，两根深棕色木柱撑起横梁，横梁下挂着木吊桶与绳索，石料与木料有 3 到 4 档明暗层次，1 像素深色描边。四个视图严格正交投影，没有透视、没有倾斜、没有 3/4 角度，四个视图比例和尺寸完全一致，各自居中放在自己的网格单元里，视图之间留出明显空隙。颜色与参考图1的日式小镇石料木料一致。背景是完全均匀的纯洋红色（#FF00FF），无渐变、无纹理、无地面、无投影、无其他物体、无文字、无标签、无 UI、无网格线，抗锯齿关闭。",
+        "model": "doubao-seedream-5-0-flash",
+        "size": "1024x1024",
+        "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, 2x2 orthographic model sheet on solid #FF00FF magenta background, 1 request, prompt optimize off, watermark off; kept at original size for the sprite-stacking gate",
+        "gateStatus": "failed"
+      }
+    },
+    {
+      "id": "lantern-01",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "16x24",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "views": "views-raw.png",
+        "slices": "slices.png",
+        "check": "check.png",
+        "notes": "notes.md"
+      },
+      "prompt": "参考图1路边的日式石灯笼。单独画这一座完整的石灯笼：正俯视、略带一点立面，从下到上依次是方形石座、细石柱、四面灯室（窗口透出暖黄光）、四角攒尖石顶，青灰色石料有明暗层次，颜色与参考图1一致，16-bit 像素风，像素颗粒清晰统一。只画这一座石灯笼，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 16,
+        "maxHeight": 24,
+        "maxColors": 32,
+        "outputWidth": 14,
+        "outputHeight": 24
+      },
+      "viewSheet": {
+        "files": "views-raw.png",
+        "prompt": "16-bit 像素风单个日式石灯笼的正交四视图模型表（orthographic model sheet），2x2 网格排布：左上为 TOP 俯视图（从正上方看，灯室前端朝下），右上为 SIDE 侧视图（前端朝左），左下为 FRONT 正视图，右下为 BACK 后视图。同一座石灯笼：方形青灰石座、细石柱、四面灯室（窗口透暖黄光）、四角攒尖石顶，石料有 3 到 4 档明暗层次，1 像素深色描边。四个视图严格正交投影，没有透视、没有倾斜、没有 3/4 角度，四个视图比例和尺寸完全一致，各自居中放在自己的网格单元里，视图之间留出明显空隙。颜色与参考图1的日式小镇石料一致。背景是完全均匀的纯洋红色（#FF00FF），无渐变、无纹理、无地面、无投影、无其他物体、无文字、无标签、无 UI、无网格线，抗锯齿关闭。",
+        "model": "doubao-seedream-5-0-flash",
+        "size": "1024x1024",
+        "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, 2x2 orthographic model sheet on solid #FF00FF magenta background, 1 request, prompt optimize off, watermark off; kept at original size for the sprite-stacking gate",
+        "gateStatus": "failed"
+      }
+    },
+    {
+      "id": "bridge-01",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "48x16",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "views": "views-raw.png",
+        "slices": "slices.png",
+        "check": "check.png",
+        "notes": "notes.md"
+      },
+      "prompt": "参考图1横跨溪流的水平木桥。单独画这一座完整的木桥：正俯视，桥面呈横向长条从左到右完整展开，深棕色木板一条条横向铺满桥面，桥面两侧各有一道低矮木栏杆，桥头两端有深色木梁；不要画溪水、不要画岸、不要画桥墩，木料颜色与参考图1一致，16-bit 像素风，像素颗粒清晰统一。只画这一座木桥，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 48,
+        "maxHeight": 16,
+        "maxColors": 32,
+        "outputWidth": 48,
+        "outputHeight": 16,
+        "forcedSize": "48x16",
+        "forcedSizeMethod": "nearest-neighbour-stretch"
+      },
+      "viewSheet": {
+        "files": "views-raw.png",
+        "prompt": "16-bit 像素风单座水平木桥的正交四视图模型表（orthographic model sheet），2x2 网格排布：左上为 TOP 俯视图（从正上方看，桥面横向展开，前端朝下），右上为 SIDE 侧视图（前端朝左，桥身短而低），左下为 FRONT 正视图（桥面横向展开，能看见栏杆），右下为 BACK 后视图。同一座木桥：深棕色木板桥面、两侧低矮木栏杆、两端深色木梁，木料有 3 到 4 档明暗层次，1 像素深色描边。四个视图严格正交投影，没有透视、没有倾斜、没有 3/4 角度，四个视图比例和尺寸完全一致，各自居中放在自己的网格单元里，视图之间留出明显空隙。颜色与参考图1的日式小镇木料一致。背景是完全均匀的纯洋红色（#FF00FF），无渐变、无纹理、无地面、无投影、无其他物体、无文字、无标签、无 UI、无网格线，抗锯齿关闭。",
+        "model": "doubao-seedream-5-0-flash",
+        "size": "1024x1024",
+        "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, 2x2 orthographic model sheet on solid #FF00FF magenta background, 1 request, prompt optimize off, watermark off; kept at original size for the sprite-stacking gate",
+        "gateStatus": "failed"
+      }
+    },
+    {
+      "id": "fence-01",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "16x16",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "参考图1主街旁的木栅栏。单独画一段可以左右无缝拼接的日式木栅栏，这一段接近正方形：两根深棕色木立柱分别位于画面最左和最右，柱高约占画面高度的 80%；中间两道横向木条，左右两端正好落在立柱上，使这一段与下一段并排时能直接接上；木料颜色与参考图1一致，16-bit 像素风，像素颗粒清晰统一。栅栏占满画面宽度和大部分高度，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 16,
+        "maxHeight": 16,
+        "maxColors": 16,
+        "outputWidth": 16,
+        "outputHeight": 8,
+        "tileableEdges": "right-column-copied-from-left"
+      }
+    },
+    {
+      "id": "stone-04",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "four-view",
+      "targetSize": "16x12",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "views": "views-raw.png",
+        "top": "top.png",
+        "side": "side.png",
+        "front": "front.png",
+        "back": "back.png",
+        "slices": "slices.png",
+        "check": "check.png",
+        "voxel": "voxel.png",
+        "notes": "notes.md"
+      },
+      "prompt": "参考图1溪边与草地上的石头。单独画一块完整的石头：圆润偏扁的青灰色石头，顶部有浅灰蓝高光、底部深灰阴影，顶上带少量绿色青苔，颜色与参考图1一致，16-bit 像素风，像素颗粒清晰统一。只画这一块石头，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 16,
+        "maxHeight": 12,
+        "maxColors": 32,
+        "outputWidth": 16,
+        "outputHeight": 12
+      },
+      "voxelBake": {
+        "script": "scripts/bake-voxel.ts",
+        "volume": "8x6x5",
+        "outputWidth": 15,
+        "outputHeight": 11,
+        "anchorX": 7,
+        "anchorY": 10
+      },
+      "viewSheet": {
+        "files": "views-raw.png",
+        "prompt": "16-bit 像素风单个石头的正交四视图模型表（orthographic model sheet），2x2 网格排布：左上为 TOP 俯视图（从正上方看，石头前端朝下），右上为 SIDE 侧视图（前端朝左），左下为 FRONT 正视图，右下为 BACK 后视图。同一块石头：圆润偏扁的青灰色石头，表面有浅灰蓝高光、深灰阴影和几块绿色青苔，3 到 4 档色阶，1 像素深色描边。四个视图严格正交投影，没有透视、没有倾斜、没有 3/4 角度，四个视图比例和尺寸完全一致，各自居中放在自己的网格单元里，视图之间留出明显空隙。颜色与参考图1的溪边石头一致。背景是完全均匀的纯洋红色（#FF00FF），无渐变、无纹理、无地面、无投影、无其他物体、无文字、无标签、无 UI、无网格线，抗锯齿关闭。",
+        "model": "doubao-seedream-5-0-flash",
+        "size": "1024x1024",
+        "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, 2x2 orthographic model sheet on solid #FF00FF magenta background, 1 request, prompt optimize off, watermark off; kept at original size for the sprite-stacking gate",
+        "gateStatus": "passed"
+      }
+    },
+    {
+      "id": "flower-01",
+      "type": "single",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "16x16",
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "参考图1草地上的小野花草丛。单独画一簇完整的花草丛：正俯视、略带一点立面，一丛青绿色草叶上开着几朵白色和淡粉色小花（花心淡黄），颜色与参考图1一致，16-bit 像素风，像素颗粒清晰统一。只画这一簇花草，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体；轮廓清晰锐利，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03, requested solid #FF00FF magenta background, prompt optimize off, watermark off; request count and manual retries recorded in issue 06",
+      "generatedAt": "2026-12-22",
+      "processing": {
+        "script": "scripts/process-asset.ts",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "cropToOpaque": true,
+        "downsample": "nearest",
+        "maxWidth": 16,
+        "maxHeight": 16,
+        "maxColors": 32,
+        "outputWidth": 16,
+        "outputHeight": 13
+      }
+    }
+  ]
+}

@@ -7,15 +7,16 @@
     "packages/protocol",
     "packages/simulation",
     "packages/server",
+    "packages/town-view",
     "packages/web"
   ],
   "engines": {
-    "node": ">=22.5.0"
+    "node": ">=22.18"
   },
   "scripts": {
     "build": "npm run build -w @our-town/protocol && npm run build -w @our-town/simulation && npm run build -w @our-town/server && npm run build -w @our-town/web",
-    "typecheck": "npm run build -w @our-town/protocol && npm run build -w @our-town/simulation && npm run typecheck -w @our-town/protocol && npm run typecheck -w @our-town/simulation && npm run typecheck -w @our-town/server && npm run typecheck -w @our-town/web",
-    "test": "npm run build && npm run test -w @our-town/simulation && npm run test -w @our-town/server && node --test scripts/test/deploy-config.test.mjs scripts/test/release.test.mjs",
+    "typecheck": "npm run build -w @our-town/protocol && npm run build -w @our-town/simulation && npm run typecheck -w @our-town/protocol && npm run typecheck -w @our-town/simulation && npm run typecheck -w @our-town/server && npm run typecheck -w @our-town/town-view && npm run typecheck -w @our-town/web",
+    "test": "npm run build && npm run test -w @our-town/simulation && npm run test -w @our-town/server && npm run test -w @our-town/town-view && node --test scripts/test/deploy-config.test.mjs scripts/test/release.test.mjs",
     "package:release": "node scripts/package-release.mjs",
     "db:migrate": "npm run db:migrate -w @our-town/server",
     "status": "npm run status -w @our-town/server",

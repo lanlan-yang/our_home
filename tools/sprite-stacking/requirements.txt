@@ -1,0 +1,4 @@
+# 堆叠闸门的 Python 依赖，装在 tools/sprite-stacking/.venv 里。
+# 版本为 2026-12-22 实际验证过的版本（Python 3.12 / Windows）。
+Pillow==13.0.0
+numpy==2.5.5

@@ -1,0 +1,22 @@
+{
+  "name": "@our-town/town-view",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "check:views": "node scripts/check-views.ts"
+  },
+  "dependencies": {
+    "ply2d": "0.1.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.7.3",
+    "vitest": "^4.1.8"
+  }
+}

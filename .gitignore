@@ -8,3 +8,7 @@ data/
 .tmp/
 dist-release/
 coverage/
+# 堆叠闸门的项目内虚拟环境、Python 缓存与本地转台页面不入库
+tools/sprite-stacking/.venv/
+__pycache__/
+packages/town-view/assets/library/**/viewer.html

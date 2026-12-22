@@ -18,10 +18,23 @@ jobs:
           node-version: 22
           cache: npm
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       # 锁定依赖：干净工作区必须能装、能查、能构建。
       - run: npm ci
       - run: npm run typecheck
       - run: npm run build
+
+      # 四视图堆叠闸门依赖项目内 Python 虚拟环境；建好后闸门命令行测试才会真实运行。
+      - name: Set up sprite-stacking gate virtualenv
+        run: |
+          set -eu
+          python -m venv tools/sprite-stacking/.venv
+          tools/sprite-stacking/.venv/bin/python -m pip install -r tools/sprite-stacking/requirements.txt
+          test -x tools/sprite-stacking/.venv/bin/python
+
       - run: npm test
 
       # 显式迁移 + 真实进程启动，确认服务端能在 CI 的干净数据目录里跑起来。
