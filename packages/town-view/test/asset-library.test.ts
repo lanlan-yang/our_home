@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { RgbaImage } from "ply2d";
 import { decodePng } from "ply2d/importers/png";
+import { AVATAR_ASSET_IDS } from "../src/avatar";
 
 /** 素材库根目录与唯一索引，测试里的路径都从这两处出发。 */
 const LIBRARY_DIR = fileURLToPath(new URL("../assets/library/", import.meta.url));
@@ -33,8 +34,13 @@ const TOWN_FOUR_VIEW_IDS = ["lantern-01", "stone-04", "well-01", "bridge-01"];
 /** 本次搬入的整张地面底图与定稿整图。 */
 const GROUND_ID = "ground-01";
 const KEY_ART_ID = "key-art-03";
-/** 素材库只允许保留俯视小镇这 15 件素材，旧溪边小景与草稿整图都不搬入。 */
-const EXPECTED_IDS = [...TOWN_ASSETS.map((asset) => asset.id), GROUND_ID, KEY_ART_ID].sort();
+/** 素材库只允许保留俯视小镇 15 件素材与分层化身 23 件层素材，旧溪边小景与草稿整图都不搬入。 */
+const EXPECTED_IDS = [
+  ...TOWN_ASSETS.map((asset) => asset.id),
+  GROUND_ID,
+  KEY_ART_ID,
+  ...AVATAR_ASSET_IDS,
+].sort();
 
 interface AssetEntry {
   id: string;

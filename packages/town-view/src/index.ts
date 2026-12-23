@@ -1,8 +1,10 @@
 /**
- * `@our-town/town-view` 的公共入口：相机换算与平移、场景骨架与地面裁切、显示尺寸、
- * 植物微摆与花瓣/枫叶飘落等轻动效、键盘输入以及浏览器挂载函数都从这里导出，
- * 页面层只需要引用这个包。
+ * `@our-town/town-view` 的公共入口：分层化身素材目录与精灵地址表、相机换算与平移、
+ * 场景骨架与地面裁切、显示尺寸、植物微摆与花瓣/枫叶飘落等轻动效、键盘输入以及浏览器挂载函数
+ * 都从这里导出，页面层只需要引用这个包。
  */
+export * from "./avatar";
+export { AVATAR_SPRITE_URLS, resolveAvatarSpriteUrls } from "./avatar-assets";
 export * from "./camera";
 export * from "./constants";
 export * from "./display";

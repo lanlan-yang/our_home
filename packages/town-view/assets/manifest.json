@@ -526,6 +526,1907 @@
         "outputWidth": 16,
         "outputHeight": 13
       }
+    },
+    {
+      "id": "avatar-base",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "base",
+        "option": "fixed",
+        "drawOrder": 0,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "16-bit 像素风 RPG 角色精灵，正俯视 3/4 视角，一个年轻镇民的固定身体与脸部基础：正面朝南站立，双臂自然垂在身体两侧，双手空着；圆润的浅暖肤色脸、两只黑色像素眼睛、简单小嘴，头顶无头发（光头）、无胡须、无眼镜、无任何头饰；穿一件纯浅米白色圆领短袖内衫、深棕色长裤和棕色鞋；约 2.5 头身、头大身小的小镇角色比例，从头顶到鞋底完整呈现；配色与参考图1的日式小镇低饱和暖色调一致，16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中放在纯洋红色（#FF00FF）纯色背景上，背景完全均匀，无渐变、无纹理、无地面、无投影、无其他物体，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "text-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference key-art-03 for the town palette, requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "canvas-place",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24
+      }
+    },
+    {
+      "id": "avatar-hair-short",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "hair",
+        "option": "short",
+        "drawOrder": 2,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "ink": "sprite-ink.png",
+          "brown": "sprite-brown.png",
+          "chestnut": "sprite-chestnut.png",
+          "flax": "sprite-flax.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-ink": "sprite-ink.png",
+        "sprite-brown": "sprite-brown.png",
+        "sprite-chestnut": "sprite-chestnut.png",
+        "sprite-flax": "sprite-flax.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只修改头顶：给角色加上一款利落的侧分短发，深棕色，头发盖住头顶和两侧耳上，露出额头与眉毛，顶部略微蓬起；人物其余部分完全保持不变：同样的站姿、身体比例、位置与大小、同样的脸和肤色、同样的浅米白短袖内衫、深棕色长裤、棕色鞋、同样的纯洋红色（#FF00FF）背景；不要改动脸、身体、衣服与背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 0,
+          "x1": 31,
+          "y1": 31,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        },
+        "recolor": {
+          "fabricOnly": false,
+          "defaultColor": "brown",
+          "palettes": {
+            "ink": [
+              "#171414",
+              "#2a2422",
+              "#3d3633",
+              "#56504a",
+              "#7a7268"
+            ],
+            "brown": [
+              "#241712",
+              "#3b241a",
+              "#553526",
+              "#744b34",
+              "#996747"
+            ],
+            "chestnut": [
+              "#3a2014",
+              "#5c3420",
+              "#7d4a2e",
+              "#a36843",
+              "#c58d63"
+            ],
+            "flax": [
+              "#4a3424",
+              "#75543a",
+              "#9a7552",
+              "#bd9872",
+              "#dcc09b"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-hair-long",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "hair",
+        "option": "long",
+        "drawOrder": 2,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "ink": "sprite-ink.png",
+          "brown": "sprite-brown.png",
+          "chestnut": "sprite-chestnut.png",
+          "flax": "sprite-flax.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-ink": "sprite-ink.png",
+        "sprite-brown": "sprite-brown.png",
+        "sprite-chestnut": "sprite-chestnut.png",
+        "sprite-flax": "sprite-flax.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只修改头发：给角色加上及肩长直发，深棕色，齐刘海，两侧长发垂到肩膀以下并盖住耳侧；人物其余部分完全保持不变：同样的站姿、身体比例、位置与大小、同样的脸和肤色、同样的浅米白短袖内衫、深棕色长裤、棕色鞋、同样的纯洋红色（#FF00FF）背景；不要改动脸、身体、衣服与背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 0,
+          "x1": 31,
+          "y1": 31,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        },
+        "recolor": {
+          "fabricOnly": false,
+          "defaultColor": "brown",
+          "palettes": {
+            "ink": [
+              "#171414",
+              "#2a2422",
+              "#3d3633",
+              "#56504a",
+              "#7a7268"
+            ],
+            "brown": [
+              "#241712",
+              "#3b241a",
+              "#553526",
+              "#744b34",
+              "#996747"
+            ],
+            "chestnut": [
+              "#3a2014",
+              "#5c3420",
+              "#7d4a2e",
+              "#a36843",
+              "#c58d63"
+            ],
+            "flax": [
+              "#4a3424",
+              "#75543a",
+              "#9a7552",
+              "#bd9872",
+              "#dcc09b"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-hair-bun",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "hair",
+        "option": "bun",
+        "drawOrder": 2,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "ink": "sprite-ink.png",
+          "brown": "sprite-brown.png",
+          "chestnut": "sprite-chestnut.png",
+          "flax": "sprite-flax.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-ink": "sprite-ink.png",
+        "sprite-brown": "sprite-brown.png",
+        "sprite-chestnut": "sprite-chestnut.png",
+        "sprite-flax": "sprite-flax.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只修改头发：给角色加上高丸子头，深棕色，头顶正上方盘一个明显的圆形发髻，其余头发贴头收拢，露出额头；人物其余部分完全保持不变：同样的站姿、身体比例、位置与大小、同样的脸和肤色、同样的浅米白短袖内衫、深棕色长裤、棕色鞋、同样的纯洋红色（#FF00FF）背景；不要改动脸、身体、衣服与背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 0,
+          "x1": 31,
+          "y1": 31,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        },
+        "recolor": {
+          "fabricOnly": false,
+          "defaultColor": "brown",
+          "palettes": {
+            "ink": [
+              "#171414",
+              "#2a2422",
+              "#3d3633",
+              "#56504a",
+              "#7a7268"
+            ],
+            "brown": [
+              "#241712",
+              "#3b241a",
+              "#553526",
+              "#744b34",
+              "#996747"
+            ],
+            "chestnut": [
+              "#3a2014",
+              "#5c3420",
+              "#7d4a2e",
+              "#a36843",
+              "#c58d63"
+            ],
+            "flax": [
+              "#4a3424",
+              "#75543a",
+              "#9a7552",
+              "#bd9872",
+              "#dcc09b"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-hair-curly",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "hair",
+        "option": "curly",
+        "drawOrder": 2,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "ink": "sprite-ink.png",
+          "brown": "sprite-brown.png",
+          "chestnut": "sprite-chestnut.png",
+          "flax": "sprite-flax.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-ink": "sprite-ink.png",
+        "sprite-brown": "sprite-brown.png",
+        "sprite-chestnut": "sprite-chestnut.png",
+        "sprite-flax": "sprite-flax.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只修改头发：给角色加上蓬松短卷发，深棕色，头顶和两侧由一圈卷曲发团组成，轮廓比头型更宽；人物其余部分完全保持不变：同样的站姿、身体比例、位置与大小、同样的脸和肤色、同样的浅米白短袖内衫、深棕色长裤、棕色鞋、同样的纯洋红色（#FF00FF）背景；不要改动脸、身体、衣服与背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 0,
+          "x1": 31,
+          "y1": 31,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        },
+        "recolor": {
+          "fabricOnly": false,
+          "defaultColor": "brown",
+          "palettes": {
+            "ink": [
+              "#171414",
+              "#2a2422",
+              "#3d3633",
+              "#56504a",
+              "#7a7268"
+            ],
+            "brown": [
+              "#241712",
+              "#3b241a",
+              "#553526",
+              "#744b34",
+              "#996747"
+            ],
+            "chestnut": [
+              "#3a2014",
+              "#5c3420",
+              "#7d4a2e",
+              "#a36843",
+              "#c58d63"
+            ],
+            "flax": [
+              "#4a3424",
+              "#75543a",
+              "#9a7552",
+              "#bd9872",
+              "#dcc09b"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-hair-ponytail",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "hair",
+        "option": "ponytail",
+        "drawOrder": 2,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "ink": "sprite-ink.png",
+          "brown": "sprite-brown.png",
+          "chestnut": "sprite-chestnut.png",
+          "flax": "sprite-flax.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-ink": "sprite-ink.png",
+        "sprite-brown": "sprite-brown.png",
+        "sprite-chestnut": "sprite-chestnut.png",
+        "sprite-flax": "sprite-flax.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只修改头发：给角色加上高马尾，深棕色，头顶扎起一束长马尾，马尾垂在人物右侧（画面左侧）肩膀旁边；人物其余部分完全保持不变：同样的站姿、身体比例、位置与大小、同样的脸和肤色、同样的浅米白短袖内衫、深棕色长裤、棕色鞋、同样的纯洋红色（#FF00FF）背景；不要改动脸、身体、衣服与背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 0,
+          "x1": 31,
+          "y1": 31,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        },
+        "recolor": {
+          "fabricOnly": false,
+          "defaultColor": "brown",
+          "palettes": {
+            "ink": [
+              "#171414",
+              "#2a2422",
+              "#3d3633",
+              "#56504a",
+              "#7a7268"
+            ],
+            "brown": [
+              "#241712",
+              "#3b241a",
+              "#553526",
+              "#744b34",
+              "#996747"
+            ],
+            "chestnut": [
+              "#3a2014",
+              "#5c3420",
+              "#7d4a2e",
+              "#a36843",
+              "#c58d63"
+            ],
+            "flax": [
+              "#4a3424",
+              "#75543a",
+              "#9a7552",
+              "#bd9872",
+              "#dcc09b"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-hair-buzz",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "hair",
+        "option": "buzz",
+        "drawOrder": 2,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "ink": "sprite-ink.png",
+          "brown": "sprite-brown.png",
+          "chestnut": "sprite-chestnut.png",
+          "flax": "sprite-flax.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-ink": "sprite-ink.png",
+        "sprite-brown": "sprite-brown.png",
+        "sprite-chestnut": "sprite-chestnut.png",
+        "sprite-flax": "sprite-flax.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只修改头顶：给角色加上极短寸头，深棕色，贴着头皮的短发茬，几乎不改变头型轮廓；人物其余部分完全保持不变：同样的站姿、身体比例、位置与大小、同样的脸和肤色、同样的浅米白短袖内衫、深棕色长裤、棕色鞋、同样的纯洋红色（#FF00FF）背景；不要改动脸、身体、衣服与背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 0,
+          "x1": 31,
+          "y1": 31,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        },
+        "recolor": {
+          "fabricOnly": false,
+          "defaultColor": "brown",
+          "palettes": {
+            "ink": [
+              "#171414",
+              "#2a2422",
+              "#3d3633",
+              "#56504a",
+              "#7a7268"
+            ],
+            "brown": [
+              "#241712",
+              "#3b241a",
+              "#553526",
+              "#744b34",
+              "#996747"
+            ],
+            "chestnut": [
+              "#3a2014",
+              "#5c3420",
+              "#7d4a2e",
+              "#a36843",
+              "#c58d63"
+            ],
+            "flax": [
+              "#4a3424",
+              "#75543a",
+              "#9a7552",
+              "#bd9872",
+              "#dcc09b"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-facial-stubble",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "facial-hair",
+        "option": "stubble",
+        "drawOrder": 3,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-stubble": "sprite-stubble.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只在嘴巴周围、下巴和下颌线上添加一层明显的青灰色胡茬：像两三天没刮干净的短胡茬，下巴发青，灰棕色的小胡茬覆盖上唇上方、嘴角两侧、下巴和整条下颌线，远看也能一眼看出下巴有胡茬；人物其余部分完全保持不变：同样的光头、脸型、眼睛、肤色、站姿、身体、浅米白短袖内衫、深棕色长裤、棕色鞋与纯洋红色（#FF00FF）背景；不要添加头发。16-bit 像素风，像素颗粒清晰统一；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request; regenerated once for stronger visible stubble (2 requests)",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 16,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 14,
+          "y0": 20,
+          "x1": 27,
+          "y1": 26,
+          "threshold": 12,
+          "minComponent": 1,
+          "closeRadius": 0,
+          "fillHoles": false
+        },
+        "recolor": {
+          "fabricOnly": false,
+          "defaultColor": "stubble",
+          "palettes": {
+            "stubble": [
+              "#8a6a58",
+              "#9d7a64",
+              "#b08d76",
+              "#c3a189",
+              "#d4b59e"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-facial-mustache",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "facial-hair",
+        "option": "mustache",
+        "drawOrder": 3,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只在鼻子下方、上嘴唇上方添加一撇八字小胡：深棕色，左右两小撮，两端微微向下弯，不要连到下巴；人物其余部分完全保持不变：同样的光头、脸型、眼睛、肤色、站姿、身体、浅米白短袖内衫、深棕色长裤、棕色鞋与纯洋红色（#FF00FF）背景；不要添加头发。16-bit 像素风，像素颗粒清晰统一；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 16,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 14,
+          "y0": 20,
+          "x1": 27,
+          "y1": 26,
+          "threshold": 12,
+          "minComponent": 1,
+          "closeRadius": 0,
+          "fillHoles": false
+        }
+      }
+    },
+    {
+      "id": "avatar-facial-goatee",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "facial-hair",
+        "option": "goatee",
+        "drawOrder": 3,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只在下巴尖和嘴巴下方添加一小撮山羊胡：深棕色，集中在下巴中下部，嘴巴两侧和脸颊保持干净；人物其余部分完全保持不变：同样的光头、脸型、眼睛、肤色、站姿、身体、浅米白短袖内衫、深棕色长裤、棕色鞋与纯洋红色（#FF00FF）背景；不要添加头发。16-bit 像素风，像素颗粒清晰统一；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 16,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 14,
+          "y0": 20,
+          "x1": 27,
+          "y1": 26,
+          "threshold": 12,
+          "minComponent": 1,
+          "closeRadius": 0,
+          "fillHoles": false
+        }
+      }
+    },
+    {
+      "id": "avatar-facial-beard",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "facial-hair",
+        "option": "beard",
+        "drawOrder": 3,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只在下半张脸添加浓密的络腮大胡子：深棕色，从耳前鬓角沿两颊一直连到下巴，覆盖嘴周与下颌，嘴巴仍能看见，轮廓明显；人物其余部分完全保持不变：同样的光头、脸型、眼睛、肤色、站姿、身体、浅米白短袖内衫、深棕色长裤、棕色鞋与纯洋红色（#FF00FF）背景；不要添加头发。16-bit 像素风，像素颗粒清晰统一；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 16,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 14,
+          "y0": 20,
+          "x1": 27,
+          "y1": 26,
+          "threshold": 12,
+          "minComponent": 1,
+          "closeRadius": 0,
+          "fillHoles": false
+        }
+      }
+    },
+    {
+      "id": "avatar-headwear-straw-hat",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "headwear",
+        "option": "straw-hat",
+        "drawOrder": 4,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只在头顶添加一顶宽檐草帽：浅黄色草编材质，横向展开的宽帽檐，略尖的帽顶，帽檐边缘有一圈深棕色草绳；人物其余部分完全保持不变：同样的光头、脸型、眼睛、肤色、站姿、身体、浅米白短袖内衫、深棕色长裤、棕色鞋与纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 4,
+          "y0": 0,
+          "x1": 36,
+          "y1": 24,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        }
+      }
+    },
+    {
+      "id": "avatar-headwear-cap",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "headwear",
+        "option": "cap",
+        "drawOrder": 4,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只在头顶添加一顶藏青色鸭舌帽：棒球帽形状，帽檐朝前，帽顶有缝线和小帽扣；人物其余部分完全保持不变：同样的光头、脸型、眼睛、肤色、站姿、身体、浅米白短袖内衫、深棕色长裤、棕色鞋与纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 4,
+          "y0": 0,
+          "x1": 36,
+          "y1": 24,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        }
+      }
+    },
+    {
+      "id": "avatar-headwear-beanie",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "headwear",
+        "option": "beanie",
+        "drawOrder": 4,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只在头顶添加一顶砖红色针织毛线帽：卷边帽檐，帽顶圆润，盖住头顶和耳朵上方；人物其余部分完全保持不变：同样的脸型、眼睛、肤色、站姿、身体、浅米白短袖内衫、深棕色长裤、棕色鞋与纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 4,
+          "y0": 0,
+          "x1": 36,
+          "y1": 24,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        }
+      }
+    },
+    {
+      "id": "avatar-headwear-flower-crown",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "headwear",
+        "option": "flower-crown",
+        "drawOrder": 4,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只在头顶添加一圈花环：由粉色与白色小花和绿色叶片编成，戴在头顶额前，花环上方仍露出光头；人物其余部分完全保持不变：同样的光头、脸型、眼睛、肤色、站姿、身体、浅米白短袖内衫、深棕色长裤、棕色鞋与纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 4,
+          "y0": 0,
+          "x1": 36,
+          "y1": 24,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        }
+      }
+    },
+    {
+      "id": "avatar-headwear-headphones",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "headwear",
+        "option": "headphones",
+        "drawOrder": 4,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只在头顶添加一副头戴式耳机：深灰色头梁跨过头顶，左右两侧各有一个圆形耳罩盖在耳朵位置；人物其余部分完全保持不变：同样的光头、脸型、眼睛、肤色、站姿、身体、浅米白短袖内衫、深棕色长裤、棕色鞋与纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 4,
+          "y0": 0,
+          "x1": 36,
+          "y1": 24,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        }
+      }
+    },
+    {
+      "id": "avatar-headwear-bunny-ears",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "headwear",
+        "option": "bunny-ears",
+        "drawOrder": 4,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只在头顶添加一个兔耳发箍：浅粉色细发箍卡在头顶，两只白色毛绒长兔耳竖在头顶两侧，耳内是浅粉色；人物其余部分完全保持不变：同样的光头、脸型、眼睛、肤色、站姿、身体、浅米白短袖内衫、深棕色长裤、棕色鞋与纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 4,
+          "y0": 0,
+          "x1": 36,
+          "y1": 24,
+          "threshold": 40,
+          "minComponent": 3,
+          "closeRadius": 0,
+          "fillHoles": false
+        }
+      }
+    },
+    {
+      "id": "avatar-outfit-gardener",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "outfit",
+        "option": "gardener",
+        "drawOrder": 1,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "moss": "sprite-moss.png",
+          "navy": "sprite-navy.png",
+          "brick": "sprite-brick.png",
+          "ochre": "sprite-ochre.png",
+          "denim": "sprite-denim.png",
+          "plum": "sprite-plum.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-moss": "sprite-moss.png",
+        "sprite-navy": "sprite-navy.png",
+        "sprite-brick": "sprite-brick.png",
+        "sprite-ochre": "sprite-ochre.png",
+        "sprite-denim": "sprite-denim.png",
+        "sprite-plum": "sprite-plum.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只更换上身衣服：把浅米白短袖内衫换成园丁背带围裙装，主面料是浅亚麻白色短袖衬衫加同色背带围裙，胸前有一个方形口袋，腰间系带，口袋边和系带用深棕色点缀；不要改变头部、脸、肤色、露出的手臂与双手、深棕色长裤、棕色鞋、站姿、位置与大小、纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 23,
+          "x1": 32,
+          "y1": 51,
+          "threshold": 22,
+          "minComponent": 3,
+          "closeRadius": 1,
+          "fillHoles": true
+        },
+        "recolor": {
+          "fabricOnly": true,
+          "defaultColor": "moss",
+          "palettes": {
+            "moss": [
+              "#2f3a25",
+              "#4f6234",
+              "#6f8248",
+              "#93a35f",
+              "#b7c27f"
+            ],
+            "navy": [
+              "#1f2738",
+              "#34435d",
+              "#4b5f80",
+              "#6f84a6",
+              "#96a9c4"
+            ],
+            "brick": [
+              "#3a2620",
+              "#5c3a2c",
+              "#824a36",
+              "#aa664b",
+              "#cf8a6d"
+            ],
+            "ochre": [
+              "#4d3a1f",
+              "#7a5c2d",
+              "#a57e3d",
+              "#c7a15a",
+              "#e2c486"
+            ],
+            "denim": [
+              "#22303d",
+              "#344c5e",
+              "#496a80",
+              "#6b8da3",
+              "#95b3c4"
+            ],
+            "plum": [
+              "#3a2638",
+              "#573a52",
+              "#75516e",
+              "#997490",
+              "#bd9cb4"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-outfit-fisher",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "outfit",
+        "option": "fisher",
+        "drawOrder": 1,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "moss": "sprite-moss.png",
+          "navy": "sprite-navy.png",
+          "brick": "sprite-brick.png",
+          "ochre": "sprite-ochre.png",
+          "denim": "sprite-denim.png",
+          "plum": "sprite-plum.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-moss": "sprite-moss.png",
+        "sprite-navy": "sprite-navy.png",
+        "sprite-brick": "sprite-brick.png",
+        "sprite-ochre": "sprite-ochre.png",
+        "sprite-denim": "sprite-denim.png",
+        "sprite-plum": "sprite-plum.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只更换上身衣服：把浅米白短袖内衫换成渔夫粗布上衣，主面料是浅亚麻白色短袖粗布衫，外面套同色系无袖小马甲，马甲上有两个口袋，腰间挂一只深棕色编织小鱼篓与布带点缀；不要改变头部、脸、肤色、露出的手臂与双手、深棕色长裤、棕色鞋、站姿、位置与大小、纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 23,
+          "x1": 32,
+          "y1": 51,
+          "threshold": 22,
+          "minComponent": 3,
+          "closeRadius": 1,
+          "fillHoles": true
+        },
+        "recolor": {
+          "fabricOnly": true,
+          "defaultColor": "moss",
+          "palettes": {
+            "moss": [
+              "#2f3a25",
+              "#4f6234",
+              "#6f8248",
+              "#93a35f",
+              "#b7c27f"
+            ],
+            "navy": [
+              "#1f2738",
+              "#34435d",
+              "#4b5f80",
+              "#6f84a6",
+              "#96a9c4"
+            ],
+            "brick": [
+              "#3a2620",
+              "#5c3a2c",
+              "#824a36",
+              "#aa664b",
+              "#cf8a6d"
+            ],
+            "ochre": [
+              "#4d3a1f",
+              "#7a5c2d",
+              "#a57e3d",
+              "#c7a15a",
+              "#e2c486"
+            ],
+            "denim": [
+              "#22303d",
+              "#344c5e",
+              "#496a80",
+              "#6b8da3",
+              "#95b3c4"
+            ],
+            "plum": [
+              "#3a2638",
+              "#573a52",
+              "#75516e",
+              "#997490",
+              "#bd9cb4"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-outfit-painter",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "outfit",
+        "option": "painter",
+        "drawOrder": 1,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "moss": "sprite-moss.png",
+          "navy": "sprite-navy.png",
+          "brick": "sprite-brick.png",
+          "ochre": "sprite-ochre.png",
+          "denim": "sprite-denim.png",
+          "plum": "sprite-plum.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-moss": "sprite-moss.png",
+        "sprite-navy": "sprite-navy.png",
+        "sprite-brick": "sprite-brick.png",
+        "sprite-ochre": "sprite-ochre.png",
+        "sprite-denim": "sprite-denim.png",
+        "sprite-plum": "sprite-plum.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只更换上身衣服：把浅米白短袖内衫换成画家宽松罩衫，主面料浅亚麻白色长袖衬衫式罩衫，直筒下摆垂到腰部以下，袖子宽松，胸前有两块深棕色补丁口袋，衣襟有深棕色扣子点缀；不要改变头部、脸、肤色、露出的双手、深棕色长裤、棕色鞋、站姿、位置与大小、纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 23,
+          "x1": 32,
+          "y1": 51,
+          "threshold": 22,
+          "minComponent": 3,
+          "closeRadius": 1,
+          "fillHoles": true
+        },
+        "recolor": {
+          "fabricOnly": true,
+          "defaultColor": "moss",
+          "palettes": {
+            "moss": [
+              "#2f3a25",
+              "#4f6234",
+              "#6f8248",
+              "#93a35f",
+              "#b7c27f"
+            ],
+            "navy": [
+              "#1f2738",
+              "#34435d",
+              "#4b5f80",
+              "#6f84a6",
+              "#96a9c4"
+            ],
+            "brick": [
+              "#3a2620",
+              "#5c3a2c",
+              "#824a36",
+              "#aa664b",
+              "#cf8a6d"
+            ],
+            "ochre": [
+              "#4d3a1f",
+              "#7a5c2d",
+              "#a57e3d",
+              "#c7a15a",
+              "#e2c486"
+            ],
+            "denim": [
+              "#22303d",
+              "#344c5e",
+              "#496a80",
+              "#6b8da3",
+              "#95b3c4"
+            ],
+            "plum": [
+              "#3a2638",
+              "#573a52",
+              "#75516e",
+              "#997490",
+              "#bd9cb4"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-outfit-hiker",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "outfit",
+        "option": "hiker",
+        "drawOrder": 1,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "moss": "sprite-moss.png",
+          "navy": "sprite-navy.png",
+          "brick": "sprite-brick.png",
+          "ochre": "sprite-ochre.png",
+          "denim": "sprite-denim.png",
+          "plum": "sprite-plum.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-moss": "sprite-moss.png",
+        "sprite-navy": "sprite-navy.png",
+        "sprite-brick": "sprite-brick.png",
+        "sprite-ochre": "sprite-ochre.png",
+        "sprite-denim": "sprite-denim.png",
+        "sprite-plum": "sprite-plum.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只更换上身衣服：把浅米白短袖内衫换成旅人厚夹克，主面料浅亚麻白色夹克外套，立领、前襟有一排深棕色扣子、胸前两道深棕色竖向背包带，袖口收紧；不要改变头部、脸、肤色、双手、深棕色长裤、棕色鞋、站姿、位置与大小、纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 23,
+          "x1": 32,
+          "y1": 51,
+          "threshold": 22,
+          "minComponent": 3,
+          "closeRadius": 1,
+          "fillHoles": true
+        },
+        "recolor": {
+          "fabricOnly": true,
+          "defaultColor": "moss",
+          "palettes": {
+            "moss": [
+              "#2f3a25",
+              "#4f6234",
+              "#6f8248",
+              "#93a35f",
+              "#b7c27f"
+            ],
+            "navy": [
+              "#1f2738",
+              "#34435d",
+              "#4b5f80",
+              "#6f84a6",
+              "#96a9c4"
+            ],
+            "brick": [
+              "#3a2620",
+              "#5c3a2c",
+              "#824a36",
+              "#aa664b",
+              "#cf8a6d"
+            ],
+            "ochre": [
+              "#4d3a1f",
+              "#7a5c2d",
+              "#a57e3d",
+              "#c7a15a",
+              "#e2c486"
+            ],
+            "denim": [
+              "#22303d",
+              "#344c5e",
+              "#496a80",
+              "#6b8da3",
+              "#95b3c4"
+            ],
+            "plum": [
+              "#3a2638",
+              "#573a52",
+              "#75516e",
+              "#997490",
+              "#bd9cb4"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-outfit-tea",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "outfit",
+        "option": "tea",
+        "drawOrder": 1,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "moss": "sprite-moss.png",
+          "navy": "sprite-navy.png",
+          "brick": "sprite-brick.png",
+          "ochre": "sprite-ochre.png",
+          "denim": "sprite-denim.png",
+          "plum": "sprite-plum.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-moss": "sprite-moss.png",
+        "sprite-navy": "sprite-navy.png",
+        "sprite-brick": "sprite-brick.png",
+        "sprite-ochre": "sprite-ochre.png",
+        "sprite-denim": "sprite-denim.png",
+        "sprite-plum": "sprite-plum.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只更换上身衣服：把浅米白短袖内衫换成茶客交领长衫，主面料浅亚麻白色宽松交领长衫，袖口宽松，腰间系一条深棕色布带，下摆垂到小腿，衣摆有深棕色滚边点缀；不要改变头部、脸、肤色、双手、棕色鞋、站姿、位置与大小、纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 23,
+          "x1": 32,
+          "y1": 51,
+          "threshold": 22,
+          "minComponent": 3,
+          "closeRadius": 1,
+          "fillHoles": true
+        },
+        "recolor": {
+          "fabricOnly": true,
+          "defaultColor": "moss",
+          "palettes": {
+            "moss": [
+              "#2f3a25",
+              "#4f6234",
+              "#6f8248",
+              "#93a35f",
+              "#b7c27f"
+            ],
+            "navy": [
+              "#1f2738",
+              "#34435d",
+              "#4b5f80",
+              "#6f84a6",
+              "#96a9c4"
+            ],
+            "brick": [
+              "#3a2620",
+              "#5c3a2c",
+              "#824a36",
+              "#aa664b",
+              "#cf8a6d"
+            ],
+            "ochre": [
+              "#4d3a1f",
+              "#7a5c2d",
+              "#a57e3d",
+              "#c7a15a",
+              "#e2c486"
+            ],
+            "denim": [
+              "#22303d",
+              "#344c5e",
+              "#496a80",
+              "#6b8da3",
+              "#95b3c4"
+            ],
+            "plum": [
+              "#3a2638",
+              "#573a52",
+              "#75516e",
+              "#997490",
+              "#bd9cb4"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "avatar-outfit-chef",
+      "type": "avatar-layer",
+      "status": "canonical",
+      "volumeSource": "sprite",
+      "targetSize": "40x56",
+      "avatar": {
+        "layer": "outfit",
+        "option": "chef",
+        "drawOrder": 1,
+        "anchor": {
+          "x": 20,
+          "y": 55
+        },
+        "colorFiles": {
+          "moss": "sprite-moss.png",
+          "navy": "sprite-navy.png",
+          "brick": "sprite-brick.png",
+          "ochre": "sprite-ochre.png",
+          "denim": "sprite-denim.png",
+          "plum": "sprite-plum.png"
+        }
+      },
+      "files": {
+        "source": "raw.png",
+        "sprite": "sprite.png",
+        "sprite-moss": "sprite-moss.png",
+        "sprite-navy": "sprite-navy.png",
+        "sprite-brick": "sprite-brick.png",
+        "sprite-ochre": "sprite-ochre.png",
+        "sprite-denim": "sprite-denim.png",
+        "sprite-plum": "sprite-plum.png"
+      },
+      "prompt": "以参考图1这张像素角色为基础，只更换上身衣服：把浅米白短袖内衫换成厨师服，主面料浅亚麻白色双排扣厨师上衣，前襟两排深棕色扣子，袖口卷起，腰间系一条同色长围裙，围裙带用深棕色点缀；不要改变头部、脸、肤色、露出的小臂与双手、深棕色长裤、棕色鞋、站姿、位置与大小、纯洋红色（#FF00FF）背景。16-bit 像素风，像素颗粒清晰统一，轮廓清晰锐利；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
+      "model": "doubao-seedream-5-0-flash",
+      "size": "1024x1024",
+      "format": "png",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "generatedAt": "2026-12-23",
+      "processing": {
+        "script": "scripts/process-avatar.ts",
+        "method": "layer-diff",
+        "base": "avatar-base",
+        "keyColor": "#FF00FF",
+        "keyTolerance": 48,
+        "downsample": "nearest",
+        "canvasWidth": 40,
+        "canvasHeight": 56,
+        "anchorX": 20,
+        "anchorY": 55,
+        "baseHeight": 46,
+        "outputWidth": 40,
+        "outputHeight": 56,
+        "maxColors": 24,
+        "alignSearch": 1,
+        "alignFromY": 26,
+        "alignThreshold": 40,
+        "region": {
+          "x0": 8,
+          "y0": 23,
+          "x1": 32,
+          "y1": 51,
+          "threshold": 22,
+          "minComponent": 3,
+          "closeRadius": 1,
+          "fillHoles": true
+        },
+        "recolor": {
+          "fabricOnly": true,
+          "defaultColor": "moss",
+          "palettes": {
+            "moss": [
+              "#2f3a25",
+              "#4f6234",
+              "#6f8248",
+              "#93a35f",
+              "#b7c27f"
+            ],
+            "navy": [
+              "#1f2738",
+              "#34435d",
+              "#4b5f80",
+              "#6f84a6",
+              "#96a9c4"
+            ],
+            "brick": [
+              "#3a2620",
+              "#5c3a2c",
+              "#824a36",
+              "#aa664b",
+              "#cf8a6d"
+            ],
+            "ochre": [
+              "#4d3a1f",
+              "#7a5c2d",
+              "#a57e3d",
+              "#c7a15a",
+              "#e2c486"
+            ],
+            "denim": [
+              "#22303d",
+              "#344c5e",
+              "#496a80",
+              "#6b8da3",
+              "#95b3c4"
+            ],
+            "plum": [
+              "#3a2638",
+              "#573a52",
+              "#75516e",
+              "#997490",
+              "#bd9cb4"
+            ]
+          }
+        }
+      }
     }
   ]
 }

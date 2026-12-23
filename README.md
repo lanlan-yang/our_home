@@ -13,7 +13,7 @@ npm workspaces 单仓库，五个逻辑包：
 - `packages/protocol`：Zod 协议与共享类型（`/healthz`、`/api/v1/town`）
 - `packages/simulation`：纯 TypeScript 模拟逻辑（小镇名称、预设地块布局）
 - `packages/server`：Node 22 + Fastify 服务端；SQLite 由专用 Worker 串行读写
-- `packages/town-view`：俯视小镇素材库（13 件物件、四帧地面、定稿整图与 manifest）、四视图堆叠闸门命令与后续 2.5D 渲染适配层
+- `packages/town-view`：俯视小镇素材库（13 件物件、四帧地面、定稿整图与 23 件分层化身层素材，统一登记在 manifest）、四视图堆叠闸门、化身分层目录与后续 2.5D 渲染适配层
 - `packages/web`：React + Vite 前端
 - `tools/sprite-stacking/`：从上游 `ply2d` 复制的四视图堆叠闸门技能副本（Python 虚拟环境不入库）
 - `deploy/`：systemd 单元、独立 Nginx 站点配置、生产环境示例与发布管理命令
