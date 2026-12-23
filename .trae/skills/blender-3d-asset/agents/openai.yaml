@@ -1,0 +1,3 @@
+interface:
+  display_name: "Blender 像素精灵工作流"
+  short_description: "用 Blender 实时体素建模 → glb → ply2d 切片 → 预览验收制作 3D 像素精灵"

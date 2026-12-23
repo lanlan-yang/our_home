@@ -11,3 +11,7 @@ Triage uses the five default canonical labels: `needs-triage`, `needs-info`, `re
 ### Domain docs
 
 Single-context layout: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### 3D 精灵资产
+
+需要制作带 3D 体积的像素**精灵**（树、灌木等有机形态）时，使用项目内 skill：`.trae/skills/blender-3d-asset/SKILL.md`。

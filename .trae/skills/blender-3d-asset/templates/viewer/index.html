@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PROTOTYPE · 体素精灵 → ply2d 真实运行时</title>
+    <!-- 依赖仓库 node_modules/ply2d，需以仓库根为 --root 启动 serve.mjs -->
+    <link rel="stylesheet" href="/node_modules/ply2d/style.css" />
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: system-ui, "Segoe UI", "Microsoft YaHei", sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: #1b1c21;
+        color: #e8e6ef;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+      }
+      .badge {
+        font-size: 12px;
+        letter-spacing: 0.08em;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #ffd75e;
+        color: #2a2410;
+        font-weight: 700;
+      }
+      h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 600;
+      }
+      .stage {
+        padding: 24px 36px;
+        border-radius: 20px;
+        background: radial-gradient(circle at 50% 62%, #9db93a 0%, #7d9a2c 58%, #5f7a24 100%);
+        box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      canvas {
+        display: block;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      .hint {
+        margin: 0;
+        font-size: 12px;
+        opacity: 0.72;
+      }
+      .bar {
+        position: fixed;
+        left: 50%;
+        bottom: 18px;
+        transform: translateX(-50%);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 9px 14px;
+        border-radius: 14px;
+        background: #2c2e37;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .bar button {
+        border: 0;
+        border-radius: 9px;
+        padding: 6px 10px;
+        background: #454958;
+        color: inherit;
+        font: inherit;
+        cursor: pointer;
+      }
+      .bar button:hover {
+        background: #565b6e;
+      }
+      .bar label {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .bar input[type="range"] {
+        width: 86px;
+      }
+      #pose {
+        min-width: 136px;
+        text-align: right;
+        opacity: 0.8;
+        font-variant-numeric: tabular-nums;
+      }
+      #status {
+        font-size: 12px;
+        opacity: 0.75;
+        min-height: 16px;
+      }
+    </style>
+  </head>
+  <body>
+    <span class="badge">PROTOTYPE · 一次性验证</span>
+    <h1>体素模型 → glb → ply2d 真实运行时</h1>
+    <div class="stage">
+      <canvas id="stack" aria-label="Interactive voxel sprite stack"></canvas>
+    </div>
+    <p class="hint">拖动旋转 · 滚轮/方向键 · 点击触发分离 · 底部控制条切换参数</p>
+    <div id="status">加载 ply2d 切片中…</div>
+
+    <div class="bar">
+      <button id="spin">暂停自转</button>
+      <label>间距 <input id="spacing" type="range" min="1" max="2.4" step="0.05" value="1" /></label>
+      <label>俯仰 <input id="squash" type="range" min="0.45" max="1" step="0.01" value="0.68" /></label>
+      <label>
+        放大
+        <select id="scale">
+          <option value="4">4x</option>
+          <option value="6" selected>6x</option>
+          <option value="8">8x</option>
+        </select>
+      </label>
+      <button id="reset">重置</button>
+      <span id="pose"></span>
+    </div>
+
+    <script type="module">
+      import { createSpriteStack } from "/node_modules/ply2d/dist/index.js";
+      import { loadVolume } from "/node_modules/ply2d/dist/importers/load.js";
+
+      const status = document.getElementById("status");
+      const poseEl = document.getElementById("pose");
+      const canvas = document.getElementById("stack");
+
+      // 用 ?stack=<manifest 路径> 指定体积；相对路径按当前页面地址解析
+      const stackParam = new URLSearchParams(location.search).get("stack") || "../out/voxel-asset.stack.json";
+      const stackUrl = new URL(stackParam, location.href).href;
+
+      try {
+        const volume = await loadVolume(stackUrl);
+        status.textContent = `已加载 ply2d 体积：${volume.w}×${volume.l}×${volume.h} 体素，颜色 ${volume.palCount} 色`;
+
+        let spinning = true;
+        const ctrl = createSpriteStack(canvas, {
+          volume,
+          scale: 6,
+          squash: 0.68,
+          spacing: 1,
+          autoSpin: 0.7,
+          interactive: { drag: true, tilt: true, light: true, shatter: true, keyboard: true },
+          outline: true,
+          shadow: true,
+          yaw: 0.4,
+          onPoseChange: (pose) => {
+            const deg = ((pose.yaw * 180) / Math.PI) % 360;
+            poseEl.textContent = `yaw ${deg.toFixed(0).padStart(3, " ")}°`;
+          },
+        });
+        window.__stack = ctrl;
+
+        document.getElementById("spin").addEventListener("click", (e) => {
+          spinning = !spinning;
+          ctrl.update({ autoSpin: spinning ? 0.7 : false });
+          e.target.textContent = spinning ? "暂停自转" : "开始自转";
+        });
+        document.getElementById("spacing").addEventListener("input", (e) => {
+          ctrl.update({ spacing: Number(e.target.value) });
+        });
+        document.getElementById("squash").addEventListener("input", (e) => {
+          ctrl.update({ squash: Number(e.target.value) });
+        });
+        document.getElementById("scale").addEventListener("change", (e) => {
+          ctrl.update({ scale: Number(e.target.value) });
+        });
+        document.getElementById("reset").addEventListener("click", () => ctrl.reset());
+      } catch (err) {
+        status.textContent = `加载失败：${err?.message ?? err}（检查 ?stack= 路径与 serve.mjs --root）`;
+      }
+    </script>
+  </body>
+</html>
