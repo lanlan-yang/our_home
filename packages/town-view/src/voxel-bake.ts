@@ -40,7 +40,7 @@ export interface VoxelBakeConfig {
   lightDir: readonly [number, number, number];
   /** 是否给烘焙精灵描 1px 深色轮廓。 */
   outline: boolean;
-  /** 是否把投影阴影烘焙进贴图。 */
+  /** 投影阴影的偏移、浓淡色与抖动配置；偏移都为 0 时不画阴影。 */
   shadow: VoxelBakeShadowConfig;
   /** 画布四周给 1px 描边留出的透明边。 */
   padding: number;

@@ -35,7 +35,7 @@ interface ProcessingEntry {
   /** 强制拉伸到的尺寸与拉伸方式（木桥必须盖满 48×16 桥位）。 */
   forcedSize?: string;
   forcedSizeMethod?: string;
-  /** 横向平铺时把右列复制成左列的记录（木栅栏接缝处理）。 */
+  /** 横向平铺时右列复制自左列的记录（木栅栏接缝处理）。 */
   tileableEdges?: string;
 }
 

@@ -247,7 +247,7 @@ async function main(): Promise<void> {
     const source = sources[i]!;
     let result = frames[i]!;
     // 像素化后再按需强制拉伸到目标占位尺寸，木桥靠这一步盖满 48×16。
-    if (options.forcedSize) {
+    if (options.forcedSize && options.forcedSizeMethod === "nearest-neighbour-stretch") {
       result = stretchNearest(result, options.forcedSize.width, options.forcedSize.height);
     }
     // 平铺素材最后把左列复制到右列，保证并排时接缝处没有色差。
