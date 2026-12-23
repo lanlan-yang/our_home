@@ -1405,6 +1405,7 @@
         "layer": "headwear",
         "option": "straw-hat",
         "drawOrder": 4,
+        "hidesHairTop": true,
         "anchor": {
           "x": 20,
           "y": 55
@@ -1460,6 +1461,7 @@
         "layer": "headwear",
         "option": "cap",
         "drawOrder": 4,
+        "hidesHairTop": true,
         "anchor": {
           "x": 20,
           "y": 55
@@ -1515,6 +1517,7 @@
         "layer": "headwear",
         "option": "beanie",
         "drawOrder": 4,
+        "hidesHairTop": true,
         "anchor": {
           "x": 20,
           "y": 55
@@ -1570,6 +1573,7 @@
         "layer": "headwear",
         "option": "flower-crown",
         "drawOrder": 4,
+        "hidesHairTop": false,
         "anchor": {
           "x": 20,
           "y": 55
@@ -1625,6 +1629,7 @@
         "layer": "headwear",
         "option": "headphones",
         "drawOrder": 4,
+        "hidesHairTop": true,
         "anchor": {
           "x": 20,
           "y": 55
@@ -1680,6 +1685,7 @@
         "layer": "headwear",
         "option": "bunny-ears",
         "drawOrder": 4,
+        "hidesHairTop": false,
         "anchor": {
           "x": 20,
           "y": 55

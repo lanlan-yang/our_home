@@ -68,15 +68,19 @@ export const AVATAR_FACIAL_HAIRS = [
 /** 胡须状态 id 的联合类型。 */
 export type AvatarFacialHairId = (typeof AVATAR_FACIAL_HAIRS)[number]["id"];
 
-/** 头饰选项：无头饰不叠层，其余头饰各对应一件头饰层素材。 */
+/**
+ * 头饰选项：无头饰不叠层，其余头饰各对应一件头饰层素材。
+ * `hidesHairTop` 表示帽类盖住头顶：叠放时会把高出发顶的头发（发髻、马尾顶、卷发顶）
+ * 裁到帽顶轮廓以下，避免头发穿出帽子；花环与兔耳发箍戴在头发上，不裁剪。
+ */
 export const AVATAR_HEADWEAR = [
-  { id: "none", label: "无头饰", assetId: null },
-  { id: "straw-hat", label: "宽檐草帽", assetId: "avatar-headwear-straw-hat" },
-  { id: "cap", label: "鸭舌帽", assetId: "avatar-headwear-cap" },
-  { id: "beanie", label: "针织毛线帽", assetId: "avatar-headwear-beanie" },
-  { id: "flower-crown", label: "花环", assetId: "avatar-headwear-flower-crown" },
-  { id: "headphones", label: "头戴耳机", assetId: "avatar-headwear-headphones" },
-  { id: "bunny-ears", label: "兔耳发箍", assetId: "avatar-headwear-bunny-ears" },
+  { id: "none", label: "无头饰", assetId: null, hidesHairTop: false },
+  { id: "straw-hat", label: "宽檐草帽", assetId: "avatar-headwear-straw-hat", hidesHairTop: true },
+  { id: "cap", label: "鸭舌帽", assetId: "avatar-headwear-cap", hidesHairTop: true },
+  { id: "beanie", label: "针织毛线帽", assetId: "avatar-headwear-beanie", hidesHairTop: true },
+  { id: "flower-crown", label: "花环", assetId: "avatar-headwear-flower-crown", hidesHairTop: false },
+  { id: "headphones", label: "头戴耳机", assetId: "avatar-headwear-headphones", hidesHairTop: true },
+  { id: "bunny-ears", label: "兔耳发箍", assetId: "avatar-headwear-bunny-ears", hidesHairTop: false },
 ] as const;
 
 /** 头饰 id 的联合类型。 */
@@ -144,6 +148,14 @@ export interface AvatarLayerSpec {
   file: string;
   /** 相对素材库根目录的路径，形如 `avatar-hair-short/sprite-brown.png`。 */
   path: string;
+}
+
+/** 已解码的一层精灵：目录解析出的层说明与对应像素图，叠放时靠层说明判断裁剪规则。 */
+export interface AvatarLayerImage {
+  /** 这一层的解析结果：层类型、素材 id 与文件名。 */
+  spec: AvatarLayerSpec;
+  /** 这一层对应文件的像素图，必须与统一画布同尺寸。 */
+  image: RgbaImage;
 }
 
 /** 单件分层素材在素材库里的全部 id：与 manifest 里的 avatar-layer 条目一一对应。 */
@@ -219,30 +231,62 @@ export function resolveAvatarLayers(selection: AvatarSelection): AvatarLayerSpec
   return layers;
 }
 
+/** 按素材 id 查头饰选项。 */
+function headwearOption(assetId: string): (typeof AVATAR_HEADWEAR)[number] | undefined {
+  return AVATAR_HEADWEAR.find((option) => option.assetId === assetId);
+}
+
+/** 量出一张层精灵每一列最上方的不透明像素纵坐标；整列透明时记 undefined。 */
+function columnTops(image: RgbaImage): (number | undefined)[] {
+  const tops: (number | undefined)[] = [];
+  for (let x = 0; x < image.width; x++) {
+    let top: number | undefined;
+    for (let y = 0; y < image.height; y++) {
+      if ((image.data[(y * image.width + x) * 4 + 3] ?? 0) === 0) continue;
+      top = y;
+      break;
+    }
+    tops.push(top);
+  }
+  return tops;
+}
+
 /**
  * 把同一画布尺寸的若干层按传入顺序从下到上叠成一张透明底像素图，后传入的层盖住前面的层。
- * 所有层必须与统一画布同尺寸，避免锚点不一致导致错位；用来生成预览与验收叠放效果。
+ * 所有层必须与统一画布同尺寸，避免锚点不一致导致错位；用来生成预览、运行渲染与验收叠放效果。
+ * 叠放戴在头顶的帽类时，头发高于帽顶轮廓（同一列头饰最高点以上）的像素会被裁掉，避免发髻、马尾顶穿出帽子。
  */
-export function composeAvatarLayers(layers: readonly RgbaImage[]): RgbaImage {
+export function composeAvatarLayers(layers: readonly AvatarLayerImage[]): RgbaImage {
   const output: RgbaImage = {
     width: AVATAR_CANVAS_WIDTH,
     height: AVATAR_CANVAS_HEIGHT,
     data: new Uint8ClampedArray(AVATAR_CANVAS_WIDTH * AVATAR_CANVAS_HEIGHT * 4),
   };
+  // 先找到盖住头顶的头饰，用它每一列的最高点作为头发裁剪线；没有这类头饰时不裁剪。
+  const crownHeadwear = layers.find(
+    (layer) => layer.spec.kind === "headwear" && headwearOption(layer.spec.assetId)?.hidesHairTop === true,
+  );
+  const hairClipTops = crownHeadwear ? columnTops(crownHeadwear.image) : undefined;
   for (const layer of layers) {
-    if (layer.width !== AVATAR_CANVAS_WIDTH || layer.height !== AVATAR_CANVAS_HEIGHT) {
+    if (layer.image.width !== AVATAR_CANVAS_WIDTH || layer.image.height !== AVATAR_CANVAS_HEIGHT) {
       throw new RangeError(
-        `化身层画布必须是 ${AVATAR_CANVAS_WIDTH}x${AVATAR_CANVAS_HEIGHT}，收到 ${layer.width}x${layer.height}`,
+        `化身层画布必须是 ${AVATAR_CANVAS_WIDTH}x${AVATAR_CANVAS_HEIGHT}，收到 ${layer.image.width}x${layer.image.height}`,
       );
     }
-    for (let i = 0; i < output.data.length; i += 4) {
-      const alpha = layer.data[i + 3] ?? 0;
-      if (alpha === 0) continue;
-      // 层精灵都是硬边像素（alpha 为 255 或 0），直接覆盖下层像素即可。
-      output.data[i] = layer.data[i] ?? 0;
-      output.data[i + 1] = layer.data[i + 1] ?? 0;
-      output.data[i + 2] = layer.data[i + 2] ?? 0;
-      output.data[i + 3] = alpha;
+    const clipTops = layer.spec.kind === "hair" ? hairClipTops : undefined;
+    for (let y = 0; y < AVATAR_CANVAS_HEIGHT; y++) {
+      for (let x = 0; x < AVATAR_CANVAS_WIDTH; x++) {
+        const top = clipTops?.[x];
+        if (top !== undefined && y < top) continue;
+        const i = (y * AVATAR_CANVAS_WIDTH + x) * 4;
+        const alpha = layer.image.data[i + 3] ?? 0;
+        if (alpha === 0) continue;
+        // 层精灵都是硬边像素（alpha 为 255 或 0），直接覆盖下层像素即可。
+        output.data[i] = layer.image.data[i] ?? 0;
+        output.data[i + 1] = layer.image.data[i + 1] ?? 0;
+        output.data[i + 2] = layer.image.data[i + 2] ?? 0;
+        output.data[i + 3] = alpha;
+      }
     }
   }
   return output;

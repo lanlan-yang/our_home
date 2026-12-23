@@ -24,6 +24,7 @@ import {
   AVATAR_OUTFITS,
   composeAvatarLayers,
   resolveAvatarLayers,
+  type AvatarLayerImage,
   type AvatarSelection,
 } from "../src/avatar";
 import { AVATAR_SPRITE_URLS, resolveAvatarSpriteUrls } from "../src/avatar-assets";
@@ -91,6 +92,7 @@ interface ManifestAsset {
     layer?: string;
     option?: string;
     drawOrder?: number;
+    hidesHairTop?: boolean;
     anchor?: { x: number; y: number };
     colorFiles?: Record<string, string>;
   };
@@ -118,6 +120,21 @@ async function readLibrarySprite(assetId: string, file: string): Promise<RgbaIma
   return decodePng(new Uint8Array(await readFile(join(LIBRARY_DIR, assetId, file))));
 }
 
+/** 按目录解析出的顺序把一套选择的每层精灵解码好，供叠放使用。 */
+async function loadAvatarLayers(selection: AvatarSelection): Promise<AvatarLayerImage[]> {
+  return Promise.all(
+    resolveAvatarLayers(selection).map(async (spec) => ({
+      spec,
+      image: await readLibrarySprite(spec.assetId, spec.file),
+    })),
+  );
+}
+
+/** 把一套选择按目录规则叠成一张化身像素图。 */
+async function composeSelection(selection: AvatarSelection): Promise<RgbaImage> {
+  return composeAvatarLayers(await loadAvatarLayers(selection));
+}
+
 /** 统计两张同尺寸图的像素差异数：RGBA 任一通道不同都算一个差异像素。 */
 function pixelDifference(a: RgbaImage, b: RgbaImage): number {
   let diff = 0;
@@ -129,6 +146,25 @@ function pixelDifference(a: RgbaImage, b: RgbaImage): number {
       a.data[i + 3] !== b.data[i + 3]
     ) {
       diff++;
+    }
+  }
+  return diff;
+}
+
+/** 统计两张同尺寸图在指定行范围内（含最后一行）的差异像素数。 */
+function pixelDifferenceUpTo(a: RgbaImage, b: RgbaImage, maxY: number): number {
+  let diff = 0;
+  for (let y = 0; y <= maxY; y++) {
+    for (let x = 0; x < a.width; x++) {
+      const i = (y * a.width + x) * 4;
+      if (
+        a.data[i] !== b.data[i] ||
+        a.data[i + 1] !== b.data[i + 1] ||
+        a.data[i + 2] !== b.data[i + 2] ||
+        a.data[i + 3] !== b.data[i + 3]
+      ) {
+        diff++;
+      }
     }
   }
   return diff;
@@ -317,6 +353,10 @@ describe("avatar layer catalog", () => {
         : "headwear";
       expect(entry?.avatar?.layer, `${option.id} 层类型`).toBe(expectedLayer);
       expect(entry?.avatar?.option, `${option.id} 选项 id`).toBe(option.id);
+      if (expectedLayer === "headwear") {
+        const headwear = AVATAR_HEADWEAR.find((candidate) => candidate.id === option.id);
+        expect(entry?.avatar?.hidesHairTop, `${option.id} 是否盖住头顶`).toBe(headwear?.hidesHairTop);
+      }
     }
   });
 
@@ -531,14 +571,12 @@ describe("avatar layer sprites", () => {
     const composed = new Map<string, RgbaImage>();
     const layerCounts = new Map<string, number>();
     for (const state of AVATAR_FACIAL_HAIRS) {
-      if (state.assetId === null) {
-        composed.set(state.id, composeAvatarLayers([base]));
-        layerCounts.set(state.id, 0);
-        continue;
-      }
-      const layer = await readLibrarySprite(state.assetId, "sprite.png");
-      layerCounts.set(state.id, countOpaque(layer));
-      composed.set(state.id, composeAvatarLayers([base, layer]));
+      const layers = (await loadAvatarLayers({ ...AVATAR_DEFAULT_SELECTION, facialHair: state.id })).filter(
+        (layer) => layer.spec.kind === "base" || layer.spec.kind === "facial-hair",
+      );
+      const facialLayer = layers.find((layer) => layer.spec.kind === "facial-hair");
+      layerCounts.set(state.id, facialLayer ? countOpaque(facialLayer.image) : 0);
+      composed.set(state.id, composeAvatarLayers(layers));
     }
 
     // 无胡须 → 胡茬 → 络腮胡的像素量逐级增加；胡茬与络腮胡都明显改变下半脸。
@@ -592,6 +630,75 @@ describe("avatar layer sprites", () => {
     }
   });
 
+  it("tucks tall hairstyles under crown-covering headwear without clipping headbands that sit on hair", async () => {
+    const crownHeadwear = AVATAR_HEADWEAR.filter((option) => option.assetId !== null && option.hidesHairTop);
+    expect(crownHeadwear.map((option) => option.id)).toEqual(["straw-hat", "cap", "beanie", "headphones"]);
+
+    for (const headwear of crownHeadwear) {
+      const headwearImage = await readLibrarySprite(headwear.assetId as string, "sprite.png");
+      // 头饰每一列最上方的不透明像素：头发不允许露在它上面。
+      const tops = new Array<number | undefined>(AVATAR_CANVAS_WIDTH).fill(undefined);
+      for (let x = 0; x < headwearImage.width; x++) {
+        for (let y = 0; y < headwearImage.height; y++) {
+          if ((headwearImage.data[(y * headwearImage.width + x) * 4 + 3] ?? 0) === 0) continue;
+          tops[x] = y;
+          break;
+        }
+      }
+      for (const style of AVATAR_HAIR_STYLES) {
+        const selection: AvatarSelection = {
+          ...AVATAR_DEFAULT_SELECTION,
+          hairStyle: style.id,
+          headwear: headwear.id,
+        };
+        const layers = await loadAvatarLayers(selection);
+        const withHair = composeAvatarLayers(layers);
+        const withoutHair = composeAvatarLayers(layers.filter((layer) => layer.spec.kind !== "hair"));
+        let leaks = 0;
+        const firstLeaks: string[] = [];
+        for (let x = 0; x < AVATAR_CANVAS_WIDTH; x++) {
+          const top = tops[x];
+          if (top === undefined) continue;
+          for (let y = 0; y < top; y++) {
+            const i = (y * AVATAR_CANVAS_WIDTH + x) * 4;
+            const samePixel =
+              withHair.data[i] === withoutHair.data[i] &&
+              withHair.data[i + 1] === withoutHair.data[i + 1] &&
+              withHair.data[i + 2] === withoutHair.data[i + 2] &&
+              withHair.data[i + 3] === withoutHair.data[i + 3];
+            if (samePixel) continue;
+            leaks++;
+            if (firstLeaks.length < 5) firstLeaks.push(`(${x},${y})`);
+          }
+        }
+        expect(leaks, `${style.id} × ${headwear.id} 帽顶以上露出头发: ${firstLeaks.join(" ")}`).toBe(0);
+        // 裁剪只压住帽顶以上，帽子下面仍要看得见头发；寸头戴鸭舌帽本来就会被整顶盖住。
+        if (style.id !== "buzz") {
+          expect(
+            pixelDifference(withHair, withoutHair),
+            `${style.id} × ${headwear.id} 头发被整层裁没了`,
+          ).toBeGreaterThan(0);
+        }
+      }
+    }
+
+    // 花环与兔耳发箍戴在头发上，不能把发髻裁掉。
+    for (const headwear of AVATAR_HEADWEAR.filter((option) => option.assetId !== null && !option.hidesHairTop)) {
+      const selection: AvatarSelection = {
+        ...AVATAR_DEFAULT_SELECTION,
+        hairStyle: "bun",
+        headwear: headwear.id,
+      };
+      const layers = await loadAvatarLayers(selection);
+      const withHair = composeAvatarLayers(layers);
+      const withoutHair = composeAvatarLayers(layers.filter((layer) => layer.spec.kind !== "hair"));
+      expect(
+        pixelDifferenceUpTo(withHair, withoutHair, 12),
+        `${headwear.id} 不该裁掉发髻`,
+      ).toBeGreaterThan(0);
+    }
+  });
+
   it("keeps outfit colours as palette swaps on the same garment and keeps outfits clear of the head", async () => {
     for (const outfit of AVATAR_OUTFITS) {
       const moss = await readLibrarySprite(outfit.assetId, "sprite-moss.png");
@@ -624,7 +731,6 @@ describe("avatar layer sprites", () => {
   });
 
   it("composes layered avatars on the shared canvas without misalignment or face corruption", async () => {
-    const base = await readLibrarySprite(AVATAR_BASE.assetId, AVATAR_BASE.file);
     const selection: AvatarSelection = {
       hairStyle: "long",
       hairColor: "chestnut",
@@ -633,13 +739,7 @@ describe("avatar layer sprites", () => {
       outfit: "tea",
       outfitColor: "plum",
     };
-    const layers = resolveAvatarLayers(selection).map((layer) => layer.path);
-    const images = [];
-    for (const path of layers) {
-      const [assetId, file] = path.split("/") as [string, string];
-      images.push(await readLibrarySprite(assetId, file));
-    }
-    const composed = composeAvatarLayers(images);
+    const composed = await composeSelection(selection);
     expect([composed.width, composed.height]).toEqual([AVATAR_CANVAS_WIDTH, AVATAR_CANVAS_HEIGHT]);
 
     // 图层叠完后，眼睛与脸的中央仍保留基础像素（没被头发、胡须、头饰改花）。
@@ -652,21 +752,19 @@ describe("avatar layer sprites", () => {
       outfit: "gardener",
       outfitColor: "moss",
     };
-    const singleLayers = resolveAvatarLayers(single).map((layer) => layer.path);
-    const singleImages = [];
-    for (const path of singleLayers) {
-      const [assetId, file] = path.split("/") as [string, string];
-      singleImages.push(await readLibrarySprite(assetId, file));
-    }
-    const singleComposed = composeAvatarLayers(singleImages);
+    const singleComposed = await composeSelection(single);
     // 叠层必须真的生效：全副武装与默认三层应有明显差异。
     expect(pixelDifference(composed, singleComposed)).toBeGreaterThanOrEqual(80);
     // 脚底与画布底边仍然对齐。
     expect(opaqueBounds(composed)?.y1).toBe(AVATAR_ANCHOR_Y);
     // 不允许传入尺寸不一致的层，防止锚点错位。
-    expect(() => composeAvatarLayers([base, { width: 10, height: 10, data: new Uint8ClampedArray(400) }])).toThrow(
-      RangeError,
-    );
+    const baseLayer = (await loadAvatarLayers(single))[0] as AvatarLayerImage;
+    expect(() =>
+      composeAvatarLayers([
+        baseLayer,
+        { spec: baseLayer.spec, image: { width: 10, height: 10, data: new Uint8ClampedArray(400) } },
+      ]),
+    ).toThrow(RangeError);
   });
 });
 
