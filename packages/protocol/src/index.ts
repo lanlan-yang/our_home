@@ -33,22 +33,51 @@ export function normalizeNickname(raw: string): string | null {
   return trimmed;
 }
 
-/** 一个预设地块在小镇中的固定位置与尺寸，单位为小镇坐标。 */
-export const PlotSchema = z.object({
-  id: z.string().uuid(),
-  plotIndex: z.number().int().min(0),
-  label: z.string().min(1),
-  x: z.number(),
-  y: z.number(),
-  width: z.number().positive(),
-  height: z.number().positive(),
+/** 地图瓦片边长（像素）：小镇地图与地块坐标都以它为对齐单位。 */
+export const MAP_TILE_SIZE = 16 as const;
+/** 地图横向瓦片数。 */
+export const MAP_TILES_X = 64 as const;
+/** 地图纵向瓦片数。 */
+export const MAP_TILES_Y = 36 as const;
+/** 地图总宽度（像素），与地面底图和场景世界坐标同一套单位。 */
+export const MAP_WIDTH = MAP_TILE_SIZE * MAP_TILES_X;
+/** 地图总高度（像素）。 */
+export const MAP_HEIGHT = MAP_TILE_SIZE * MAP_TILES_Y;
+
+/** 唯一小镇的地图规格：客户端、服务端与种子数据共用同一份尺寸。 */
+export const TownMapSchema = z.object({
+  tileSize: z.literal(MAP_TILE_SIZE),
+  tilesX: z.literal(MAP_TILES_X),
+  tilesY: z.literal(MAP_TILES_Y),
+  width: z.literal(MAP_WIDTH),
+  height: z.literal(MAP_HEIGHT),
 });
+export type TownMap = z.infer<typeof TownMapSchema>;
+
+/**
+ * 一个预设小屋地块在地图上的固定位置与尺寸。
+ * 单位是地图像素（不是旧的抽象网格坐标），左上角为 `(x, y)`，四边都对齐瓦片格。
+ */
+export const PlotSchema = z
+  .object({
+    id: z.string().uuid(),
+    plotIndex: z.number().int().min(0),
+    label: z.string().min(1),
+    x: z.number().int().min(0).multipleOf(MAP_TILE_SIZE),
+    y: z.number().int().min(0).multipleOf(MAP_TILE_SIZE),
+    width: z.number().int().positive().multipleOf(MAP_TILE_SIZE),
+    height: z.number().int().positive().multipleOf(MAP_TILE_SIZE),
+  })
+  .refine((plot) => plot.x + plot.width <= MAP_WIDTH && plot.y + plot.height <= MAP_HEIGHT, {
+    message: '小屋地块超出地图范围',
+  });
 export type Plot = z.infer<typeof PlotSchema>;
 
-/** 唯一小镇的空壳：名称与预设地块，登录、移动、聊天与小屋编辑不在此协议内。 */
+/** 唯一小镇的空壳：名称、地图规格与预设地块，登录、移动、聊天与小屋编辑不在此协议内。 */
 export const TownSchema = z.object({
   id: z.string().uuid(),
   name: z.string().min(1),
+  map: TownMapSchema,
   plots: z.array(PlotSchema),
 });
 export type Town = z.infer<typeof TownSchema>;

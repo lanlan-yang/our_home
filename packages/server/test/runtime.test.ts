@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { TOWN_NAME, PLOT_COUNT } from '@our-town/simulation';
+import {
+  DEFAULT_PLOTS,
+  PLOT_COUNT,
+  TOWN_ID,
+  TOWN_NAME,
+  plotIdForIndex,
+} from '@our-town/simulation';
 import { HealthResponseSchema, TownResponseSchema, type TownResponse } from '@our-town/protocol';
 import { buildApp } from '../src/app.js';
 import { DbClient } from '../src/db/client.js';
@@ -27,8 +34,8 @@ test('干净数据目录：显式迁移幂等，进程可服务，小镇空壳�
     await t.test('显式迁移可以重复执行且不产生重复实体', async () => {
       const first = await runNode(MIGRATE_ENTRY, [], env);
       assert.equal(first.code, 0, first.stderr);
-      assert.match(first.stdout, /schema version: 2\b/);
-      assert.match(first.stdout, /applied: 1, 2\b/);
+      assert.match(first.stdout, /schema version: 3\b/);
+      assert.match(first.stdout, /applied: 1, 2, 3\b/);
 
       const second = await runNode(MIGRATE_ENTRY, [], env);
       assert.equal(second.code, 0, second.stderr);
@@ -49,7 +56,17 @@ test('干净数据目录：显式迁移幂等，进程可服务，小镇空壳�
         assert.equal(townResponse.status, 200);
         firstTown = TownResponseSchema.parse(await townResponse.json());
         assert.equal(firstTown.town.name, TOWN_NAME);
+        // 协议暴露的地图规格就是俯视地图的 64×36 瓦片 / 1024×576 像素。
+        assert.deepEqual(firstTown.town.map, {
+          tileSize: 16,
+          tilesX: 64,
+          tilesY: 36,
+          width: 1024,
+          height: 576,
+        });
         assert.equal(firstTown.town.plots.length, PLOT_COUNT);
+        // 接口读到的 10 个地块与地图对齐的种子数据逐项一致。
+        assert.deepEqual(firstTown.town.plots, [...DEFAULT_PLOTS]);
         const plotIds = new Set(firstTown.town.plots.map((plot) => plot.id));
         assert.equal(plotIds.size, PLOT_COUNT);
       } finally {
@@ -71,6 +88,96 @@ test('干净数据目录：显式迁移幂等，进程可服务，小镇空壳�
         await second.stop();
       }
     });
+  } finally {
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('旧 5×2 网格坐标的既有数据库：显式迁移原地更新为地图坐标，重复迁移幂等', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'our-town-legacy-'));
+  const env: NodeJS.ProcessEnv = { ...process.env, DATA_DIR: dataDir };
+  try {
+    // 手工造一个停在 schema 2、地块仍是旧抽象网格坐标的真实 SQLite 数据目录。
+    const db = new DatabaseSync(join(dataDir, 'town.sqlite3'));
+    try {
+      for (const file of ['0001_town_skeleton.sql', '0002_accounts_and_sessions.sql']) {
+        db.exec(await readFile(new URL(`../migrations/${file}`, import.meta.url), 'utf8'));
+      }
+      db.exec(
+        `CREATE TABLE schema_migrations (
+           version INTEGER PRIMARY KEY,
+           name TEXT NOT NULL,
+           applied_at TEXT NOT NULL
+         )`,
+      );
+      const now = '2026-12-22T00:00:00.000Z';
+      const recordMigration = db.prepare(
+        'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)',
+      );
+      recordMigration.run(1, '0001_town_skeleton.sql', now);
+      recordMigration.run(2, '0002_accounts_and_sessions.sql', now);
+      db.prepare('INSERT INTO towns (id, name, created_at) VALUES (?, ?, ?)').run(
+        TOWN_ID,
+        TOWN_NAME,
+        now,
+      );
+      const insertPlot = db.prepare(
+        `INSERT INTO plots
+           (id, town_id, plot_index, label, x, y, width, height, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      );
+      for (let index = 0; index < PLOT_COUNT; index += 1) {
+        // 旧布局：5×2 抽象网格，地块 8×6、横向步进 10、纵向步进 9、原点 (4, 6)。
+        const column = index % 5;
+        const row = Math.floor(index / 5);
+        insertPlot.run(
+          plotIdForIndex(index),
+          TOWN_ID,
+          index,
+          `第 ${index + 1} 号地块`,
+          4 + column * 10,
+          6 + row * 9,
+          8,
+          6,
+          now,
+        );
+      }
+    } finally {
+      db.close();
+    }
+
+    const first = await runNode(MIGRATE_ENTRY, [], env);
+    assert.equal(first.code, 0, first.stderr);
+    assert.match(first.stdout, /schema version: 3\b/);
+    assert.match(first.stdout, /applied: 3\b/);
+
+    const second = await runNode(MIGRATE_ENTRY, [], env);
+    assert.equal(second.code, 0, second.stderr);
+    assert.match(second.stdout, /already up to date/);
+
+    // 迁移后仍是一座小镇、10 个地块，id 不变，坐标与种子数据一致。
+    const check = new DatabaseSync(join(dataDir, 'town.sqlite3'));
+    try {
+      const townCount = check.prepare('SELECT COUNT(*) AS count FROM towns').get() as {
+        count: number;
+      };
+      const plotCount = check.prepare('SELECT COUNT(*) AS count FROM plots').get() as {
+        count: number;
+      };
+      assert.equal(townCount.count, 1);
+      assert.equal(plotCount.count, PLOT_COUNT);
+    } finally {
+      check.close();
+    }
+    const migrated = await startServer(dataDir);
+    try {
+      const response = await fetch(`${migrated.url}/api/v1/town`);
+      assert.equal(response.status, 200);
+      const town = TownResponseSchema.parse(await response.json());
+      assert.deepEqual(town.town.plots, [...DEFAULT_PLOTS]);
+    } finally {
+      await migrated.stop();
+    }
   } finally {
     await rm(dataDir, { recursive: true, force: true });
   }

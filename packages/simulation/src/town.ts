@@ -1,23 +1,44 @@
-import type { Plot } from '@our-town/protocol';
+import {
+  MAP_HEIGHT,
+  MAP_TILE_SIZE,
+  MAP_WIDTH,
+  type Plot,
+} from '@our-town/protocol';
 
 /** 唯一小镇的固定身份。UUID 一旦发布就不能改变，否则迁移会创建第二个小镇。 */
 export const TOWN_ID = '6f1d3c1e-0b2a-4d55-9a41-1f0f2b8f7c11';
 export const TOWN_NAME = '溪畔花田';
 
-/** 地块在小镇中的尺寸与间距，服务端播种与客户端绘制共用同一份数字。 */
-export const PLOT_WIDTH = 8;
-export const PLOT_HEIGHT = 6;
-export const PLOT_GAP_X = 2;
-export const PLOT_GAP_Y = 3;
-export const PLOT_COLUMNS = 5;
-export const PLOT_ROWS = 2;
-export const ORIGIN_X = 4;
-export const ORIGIN_Y = 6;
+/** 小镇范围与俯视地图共用同一套像素尺寸（64×36 瓦片 × 16 像素 = 1024×576）。 */
+export const TOWN_WIDTH = MAP_WIDTH;
+export const TOWN_HEIGHT = MAP_HEIGHT;
 
-export const PLOT_COUNT = PLOT_COLUMNS * PLOT_ROWS;
+/** 小屋地块的固定尺寸：5×4 个瓦片（80×64 像素），足以容纳小屋并留出门口空地。 */
+export const PLOT_TILE_WIDTH = 5;
+export const PLOT_TILE_HEIGHT = 4;
+export const PLOT_WIDTH = PLOT_TILE_WIDTH * MAP_TILE_SIZE;
+export const PLOT_HEIGHT = PLOT_TILE_HEIGHT * MAP_TILE_SIZE;
 
-export const TOWN_WIDTH = ORIGIN_X * 2 + PLOT_COLUMNS * PLOT_WIDTH + (PLOT_COLUMNS - 1) * PLOT_GAP_X;
-export const TOWN_HEIGHT = ORIGIN_Y * 2 + PLOT_ROWS * PLOT_HEIGHT + (PLOT_ROWS - 1) * PLOT_GAP_Y;
+/**
+ * 10 个小屋地块在地图瓦片网格上的左上角（列、行，0 起）。
+ * 这些位置避开了溪流与岸线、石板主街、石板广场、桥位、全部土路，
+ * 也避开了 13 件素材排版表里的房屋/树木整格占位、小道具与 100 簇花草，
+ * 因此无需调整现有高密度树/花排版（树 46 / 花 100）。
+ */
+export const PLOT_TILE_ORIGINS: readonly { col: number; row: number }[] = [
+  { col: 8, row: 1 },
+  { col: 29, row: 6 },
+  { col: 16, row: 8 },
+  { col: 1, row: 17 },
+  { col: 21, row: 20 },
+  { col: 10, row: 22 },
+  { col: 59, row: 22 },
+  { col: 18, row: 30 },
+  { col: 42, row: 31 },
+  { col: 56, row: 32 },
+];
+
+export const PLOT_COUNT = PLOT_TILE_ORIGINS.length;
 
 /** FNV-1a 32 位哈希，用于从地块序号得到稳定的 128 位 id，不需要额外依赖。 */
 function hash32(input: string, seed: number): number {
@@ -54,16 +75,12 @@ export function plotIdForIndex(index: number): string {
 }
 
 /** 10 个预设地块的完整布局；顺序即 plotIndex，客户端与小屋归属都以此为准。 */
-export const DEFAULT_PLOTS: readonly Plot[] = Array.from({ length: PLOT_COUNT }, (_, index) => {
-  const column = index % PLOT_COLUMNS;
-  const row = Math.floor(index / PLOT_COLUMNS);
-  return {
-    id: plotIdForIndex(index),
-    plotIndex: index,
-    label: `第 ${index + 1} 号地块`,
-    x: ORIGIN_X + column * (PLOT_WIDTH + PLOT_GAP_X),
-    y: ORIGIN_Y + row * (PLOT_HEIGHT + PLOT_GAP_Y),
-    width: PLOT_WIDTH,
-    height: PLOT_HEIGHT,
-  };
-});
+export const DEFAULT_PLOTS: readonly Plot[] = PLOT_TILE_ORIGINS.map((origin, index) => ({
+  id: plotIdForIndex(index),
+  plotIndex: index,
+  label: `第 ${index + 1} 号地块`,
+  x: origin.col * MAP_TILE_SIZE,
+  y: origin.row * MAP_TILE_SIZE,
+  width: PLOT_WIDTH,
+  height: PLOT_HEIGHT,
+}));

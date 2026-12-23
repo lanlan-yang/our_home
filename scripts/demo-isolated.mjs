@@ -93,7 +93,7 @@ async function fetchJsonWithRetry(url) {
   throw new Error(`fetch ${url} failed: ${lastError?.message ?? 'unknown error'} (${cause})`);
 }
 
-/** 演示主流程：发布 A/B -> 兼容回滚 -> schema 3 升级 -> 拒绝不兼容回滚 -> 保留 5 个发布。 */
+/** 演示主流程：发布 A/B -> 兼容回滚 -> 结构版本升级 -> 拒绝不兼容回滚 -> 保留 5 个发布。 */
 async function main() {
   const flags = parseCliArgs(process.argv.slice(2));
   if (flags.get('help') === true || !flags.has('artifact')) {
@@ -221,11 +221,13 @@ async function main() {
     console.log(`[demo] loopback port: ${String(port)}`);
     const manifestA = readArtifactManifest(artifactA);
     const idA = manifestA.releaseId;
-    console.log(`[demo] artifact A: ${idA} (schema ${String(manifestA.schemaVersion)})`);
+    const baseSchema = manifestA.schemaVersion;
+    const upgradedSchema = baseSchema + 1;
+    console.log(`[demo] artifact A: ${idA} (schema ${String(baseSchema)})`);
 
     // 1. 首次发布：解包、显式迁移、切链接、启动并做最小健康检查。
     expectOk(['deploy', artifactA], 'deploy A');
-    await assertHealthy(idA, 2);
+    await assertHealthy(idA, baseSchema);
     console.log(`[demo] PASS: deploy ${idA} unpacked and healthy without npm install/build`);
 
     // 2. 第二份不可变制品（同一结构版本）发布。
@@ -237,42 +239,45 @@ async function main() {
     }));
     const idB = manifestB.releaseId;
     expectOk(['deploy', artifactB], 'deploy B');
-    await assertHealthy(idB, 2);
+    await assertHealthy(idB, baseSchema);
     console.log(`[demo] PASS: deploy ${idB}`);
 
     // 3. 兼容回滚：不指定目标时自动回到上一个发布。
     expectOk(['rollback'], 'rollback to previous release');
-    await assertHealthy(idA, 2);
+    await assertHealthy(idA, baseSchema);
     console.log(`[demo] PASS: rollback to compatible previous release ${idA}`);
 
-    // 4. 模拟一次带数据库迁移的结构升级（schema 3）。
+    // 4. 模拟一次带数据库迁移的结构升级（版本号比当前仓库迁移多 1）。
     const artifactC = join(workspace, 'artifact-c.tar.gz');
+    const upgradeMigration = `${String(upgradedSchema).padStart(4, '0')}_demo_marker.sql`;
     const manifestC = deriveArtifact(artifactA, artifactC, (manifest, dir) => {
       const migrationDir = join(dir, 'packages', 'server', 'migrations');
       writeFileSync(
-        join(migrationDir, '0003_demo_marker.sql'),
+        join(migrationDir, upgradeMigration),
         'CREATE TABLE demo_marker (id INTEGER PRIMARY KEY, note TEXT);\n',
         'utf8',
       );
       return {
         ...manifest,
-        releaseId: `${idA}-schema3`,
+        releaseId: `${idA}-schema${String(upgradedSchema)}`,
         builtAt: new Date().toISOString(),
-        schemaVersion: 3,
+        schemaVersion: upgradedSchema,
       };
     });
     const idC = manifestC.releaseId;
-    expectOk(['deploy', artifactC], 'deploy schema 3 release');
-    await assertHealthy(idC, 3);
-    console.log(`[demo] PASS: deploy ${idC} with explicit migration to schema 3`);
+    expectOk(['deploy', artifactC], `deploy schema ${String(upgradedSchema)} release`);
+    await assertHealthy(idC, upgradedSchema);
+    console.log(
+      `[demo] PASS: deploy ${idC} with explicit migration to schema ${String(upgradedSchema)}`,
+    );
 
-    // 5. 拒绝不兼容回滚：数据库结构已是 3，旧发布只兼容 2。
+    // 5. 拒绝不兼容回滚：数据库结构已升级，旧发布只兼容上一版结构。
     const refused = expectFail(['rollback', idB], 'incompatible rollback');
     assert(
       `${refused.stdout}\n${refused.stderr}`.includes('incompatible rollback'),
       'incompatible rollback should explain the schema mismatch',
     );
-    await assertHealthy(idC, 3);
+    await assertHealthy(idC, upgradedSchema);
     console.log(`[demo] PASS: incompatible rollback to ${idB} refused, current remains ${idC}`);
 
     // 6. 保留最近 5 个发布：塞入 5 个旧发布后部署 D，最老的发布被清理。
@@ -287,7 +292,7 @@ async function main() {
             releaseId: oldId,
             commit: 'old',
             builtAt: '2020-01-01T00:00:00.000Z',
-            schemaVersion: 2,
+            schemaVersion: baseSchema,
             format: 1,
           },
           null,
@@ -301,12 +306,12 @@ async function main() {
     const artifactD = join(workspace, 'artifact-d.tar.gz');
     const manifestD = deriveArtifact(artifactC, artifactD, (manifest) => ({
       ...manifest,
-      releaseId: `${idA}-schema3-next`,
+      releaseId: `${idA}-schema${String(upgradedSchema)}-next`,
       builtAt: new Date().toISOString(),
     }));
     const idD = manifestD.releaseId;
     expectOk(['deploy', artifactD], 'deploy D');
-    await assertHealthy(idD, 3);
+    await assertHealthy(idD, upgradedSchema);
     const listResult = expectOk(['list', '--json'], 'list releases');
     const listLines = listResult.stdout.trim().split(/\r?\n/);
     const listed = JSON.parse(listLines[listLines.length - 1]);

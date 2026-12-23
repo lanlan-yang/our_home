@@ -48,7 +48,7 @@ test('不可变发布包：只含构建产物与生产依赖，隔离环境完�
     assert.match(digest, /^[0-9a-f]{64}$/);
     const manifest = readArtifactManifest(artifact);
     assert.equal(manifest.releaseId, 'ci-test-a');
-    assert.equal(manifest.schemaVersion, 2);
+    assert.equal(manifest.schemaVersion, 3);
     assert.equal(manifest.format, 1);
 
     // 制品内容：包含 dist、migrations 与生产依赖，不包含源码和开发依赖。
@@ -63,6 +63,7 @@ test('不可变发布包：只含构建产物与生产依赖，隔离环境完�
     assert.ok(entries.includes('packages/server/dist/cli/status.js'));
     assert.ok(entries.includes('packages/server/dist/cli/schema.js'));
     assert.ok(entries.includes('packages/server/migrations/0002_accounts_and_sessions.sql'));
+    assert.ok(entries.includes('packages/server/migrations/0003_plots_on_map.sql'));
     assert.ok(entries.includes('packages/web/dist/index.html'));
     assert.ok(entries.includes('node_modules/fastify/package.json'));
     assert.ok(entries.includes('node_modules/@our-town/protocol/dist/index.js'));
@@ -76,7 +77,7 @@ test('不可变发布包：只含构建产物与生产依赖，隔离环境完�
       assert.ok(!entries.includes(forbidden), `artifact must not contain ${forbidden}`);
     }
 
-    // 隔离环境：部署 A -> 部署 B -> 兼容回滚 -> schema 3 升级 -> 拒绝不兼容回滚 -> 保留 5 个发布。
+    // 隔离环境：部署 A -> 部署 B -> 兼容回滚 -> 结构版本升级 -> 拒绝不兼容回滚 -> 保留 5 个发布。
     const demoResult = spawnSync(
       process.execPath,
       ['scripts/demo-isolated.mjs', '--artifact', artifact],

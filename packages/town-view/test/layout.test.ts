@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { packRgba, type RgbaImage } from "ply2d";
 import { decodePng } from "ply2d/importers/png";
+import { DEFAULT_PLOTS, PLOT_COUNT, TOWN_HEIGHT, TOWN_WIDTH } from "@our-town/simulation";
 import { beforeAll, describe, expect, it } from "vitest";
 import { worldToScreen } from "../src/camera";
 import {
@@ -250,6 +251,78 @@ describe("town layout table", () => {
             }
           }
         }
+      }
+    }
+  });
+});
+
+describe("house plots on the town map", () => {
+  it("uses the same 1024x576 tile coordinate system as the map", () => {
+    expect(DEFAULT_PLOTS).toHaveLength(PLOT_COUNT);
+    expect(TOWN_WIDTH).toBe(MAP_WIDTH);
+    expect(TOWN_HEIGHT).toBe(MAP_HEIGHT);
+    for (const plot of DEFAULT_PLOTS) {
+      // 地块四边都按 16 像素瓦片对齐，并且整块落在地图内。
+      for (const value of [plot.x, plot.y, plot.width, plot.height]) {
+        expect(value % TILE_SIZE, `${plot.label} 未对齐瓦片：${value}`).toBe(0);
+      }
+      expect(plot.x).toBeGreaterThanOrEqual(0);
+      expect(plot.y).toBeGreaterThanOrEqual(0);
+      expect(plot.x + plot.width).toBeLessThanOrEqual(MAP_WIDTH);
+      expect(plot.y + plot.height).toBeLessThanOrEqual(MAP_HEIGHT);
+    }
+  });
+
+  it("keeps plots off terrain and clear of the 46-tree / 100-flower layout baseline", () => {
+    const streamClearance = STREAM.width / 2 + STREAM.bankWidth;
+    const footprinted = TOWN_PLACEMENTS.filter((placement) => placement.footprint);
+    const pointPlacements = TOWN_PLACEMENTS.filter((placement) => !placement.footprint);
+    for (const plot of DEFAULT_PLOTS) {
+      // 逐像素避开溪流与岸线、主街、广场、桥位和全部土路。
+      for (let y = plot.y; y < plot.y + plot.height; y++) {
+        for (let x = plot.x; x < plot.x + plot.width; x++) {
+          const cx = x + 0.5;
+          const cy = y + 0.5;
+          if (distanceToPolyline(cx, cy, STREAM.points) <= streamClearance) {
+            throw new Error(`${plot.label} 压进溪流或岸线 (${x},${y})`);
+          }
+          if (rectContains(MAIN_STREET, x, y)) {
+            throw new Error(`${plot.label} 压到主街 (${x},${y})`);
+          }
+          if (rectContains(PLAZA, x, y)) {
+            throw new Error(`${plot.label} 压到广场 (${x},${y})`);
+          }
+          if (rectContains(BRIDGE, x, y)) {
+            throw new Error(`${plot.label} 压到桥位 (${x},${y})`);
+          }
+          for (const stroke of DIRT_PATHS) {
+            if (distanceToPolyline(cx, cy, stroke.points) <= stroke.width / 2) {
+              throw new Error(`${plot.label} 压到土路 (${x},${y})`);
+            }
+          }
+        }
+      }
+
+      // 不压现有 48 个整格占位（房屋与 46 棵树）。
+      for (const placement of footprinted) {
+        const footprint = placement.footprint!;
+        const left = footprint.col * TILE_SIZE;
+        const top = footprint.row * TILE_SIZE;
+        const right = (footprint.col + footprint.cols) * TILE_SIZE;
+        const bottom = (footprint.row + footprint.rows) * TILE_SIZE;
+        const overlaps =
+          plot.x < right && left < plot.x + plot.width && plot.y < bottom && top < plot.y + plot.height;
+        expect(overlaps, `${plot.label} 压到 ${placement.id} 的占位`).toBe(false);
+      }
+
+      // 不压小道具与 100 簇花草的站位点。
+      for (const placement of pointPlacements) {
+        const inside =
+          placement.x >= plot.x &&
+          placement.x < plot.x + plot.width &&
+          placement.y >= plot.y &&
+          placement.y < plot.y + plot.height;
+        expect(inside, `${plot.label} 压到 ${placement.id}`).toBe(false);
       }
     }
   });
