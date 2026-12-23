@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { RgbaImage } from "ply2d";
 import { decodePng } from "ply2d/importers/png";
 import { describe, expect, it } from "vitest";
+import { opaqueBounds } from "../src/pixelate";
 import {
   AVATAR_ANCHOR_X,
   AVATAR_ANCHOR_Y,
@@ -32,8 +33,12 @@ const PACKAGE_DIR = fileURLToPath(new URL("..", import.meta.url));
 /** 素材库目录与唯一索引。 */
 const LIBRARY_DIR = join(PACKAGE_DIR, "assets", "library");
 const MANIFEST_PATH = join(PACKAGE_DIR, "assets", "manifest.json");
-/** 分层化妆素材处理脚本。 */
+/** 分层化身素材处理脚本。 */
 const PROCESS_SCRIPT = join(PACKAGE_DIR, "scripts", "process-avatar.ts");
+/** 有实际层素材的胡须状态数（去掉不叠层的无胡须）。 */
+const FACIAL_LAYER_COUNT = AVATAR_FACIAL_HAIRS.filter((option) => option.assetId !== null).length;
+/** 有实际层素材的头饰数（去掉不叠层的无头饰）。 */
+const HEADWEAR_LAYER_COUNT = AVATAR_HEADWEAR.filter((option) => option.assetId !== null).length;
 
 /** manifest 中化身素材的处理参数里测试会用到的字段。 */
 interface AvatarProcessingEntry {
@@ -41,10 +46,13 @@ interface AvatarProcessingEntry {
   script?: string;
   /** 处理方式。 */
   method?: string;
-  /** 画布与锚点。 */
+  /** 画布宽度。 */
   canvasWidth?: number;
+  /** 画布高度。 */
   canvasHeight?: number;
+  /** 锚点横坐标。 */
   anchorX?: number;
+  /** 锚点纵坐标。 */
   anchorY?: number;
   /** 颜色上限。 */
   maxColors?: number;
@@ -68,9 +76,11 @@ interface ManifestAsset {
   volumeSource?: string;
   /** 目标尺寸。 */
   targetSize?: string;
-  /** 生成提示词、模型与尺寸。 */
+  /** 生成提示词。 */
   prompt?: string;
+  /** 生成模型。 */
   model?: string;
+  /** 生成尺寸。 */
   size?: string;
   /** 目录里的文件表。 */
   files: Record<string, string>;
@@ -106,24 +116,6 @@ async function avatarEntries(): Promise<ManifestAsset[]> {
 /** 读入素材库里某件素材的一张图。 */
 async function readLibrarySprite(assetId: string, file: string): Promise<RgbaImage> {
   return decodePng(new Uint8Array(await readFile(join(LIBRARY_DIR, assetId, file))));
-}
-
-/** 计算不透明像素的包围盒；没有不透明像素时返回 null。 */
-function opaqueBounds(image: RgbaImage): { x0: number; y0: number; x1: number; y1: number } | null {
-  let x0 = image.width;
-  let y0 = image.height;
-  let x1 = -1;
-  let y1 = -1;
-  for (let y = 0; y < image.height; y++) {
-    for (let x = 0; x < image.width; x++) {
-      if (image.data[(y * image.width + x) * 4 + 3] === 0) continue;
-      x0 = Math.min(x0, x);
-      y0 = Math.min(y0, y);
-      x1 = Math.max(x1, x);
-      y1 = Math.max(y1, y);
-    }
-  }
-  return x1 < 0 ? null : { x0, y0, x1, y1 };
 }
 
 /** 统计两张同尺寸图的像素差异数：RGBA 任一通道不同都算一个差异像素。 */
@@ -360,8 +352,15 @@ describe("avatar layer catalog", () => {
       "avatar-headwear-straw-hat/sprite.png",
     ]);
 
+    // 地址表只收录解析时会用到的精灵：基础 1 + 发型×发色 + 胡须层 + 头饰层 + 服装×主色。
+    expect(Object.keys(AVATAR_SPRITE_URLS)).toHaveLength(
+      1 +
+        AVATAR_HAIR_STYLES.length * AVATAR_HAIR_COLORS.length +
+        FACIAL_LAYER_COUNT +
+        HEADWEAR_LAYER_COUNT +
+        AVATAR_OUTFITS.length * AVATAR_OUTFIT_COLORS.length,
+    );
     // 任意单选项切换后解析出的路径都必须有对应精灵文件和浏览器 URL。
-    expect(Object.keys(AVATAR_SPRITE_URLS)).toHaveLength(1 + 6 * 4 + 4 + 6 + 6 * 6);
     for (const [key, url] of Object.entries(AVATAR_SPRITE_URLS)) {
       expect(url, `${key} 缺少 URL`).toBeTruthy();
       await expect(access(join(LIBRARY_DIR, key)), `${key} 对应的精灵文件不存在`).resolves.toBeUndefined();
@@ -428,9 +427,12 @@ describe("avatar layer sprites", () => {
         expect(partial, `${entry.id}/${file} 不该有半透明像素`).toBe(0);
         expect(colors.size, `${entry.id}/${file} 颜色数`).toBeLessThanOrEqual(32);
       }
-      // sprite.png 是默认颜色变体，必须与对应颜色文件逐像素一致，方便直接取用。
-      if (entry.processing?.recolor?.defaultColor) {
-        const defaultFile = `sprite-${entry.processing.recolor.defaultColor}.png`;
+      // 多色带素材的 sprite.png 是默认颜色变体，必须与对应颜色文件逐像素一致，方便直接取用。
+      // 单色带素材（如胡茬）只有 sprite.png 一份结果，不存在独立颜色文件。
+      const paletteCount = Object.keys(entry.processing?.recolor?.palettes ?? {}).length;
+      const defaultColor = entry.processing?.recolor?.defaultColor;
+      if (defaultColor && paletteCount > 1) {
+        const defaultFile = `sprite-${defaultColor}.png`;
         const defaultSprite = await readLibrarySprite(entry.id, "sprite.png");
         const colorSprite = await readLibrarySprite(entry.id, defaultFile);
         expect(Array.from(defaultSprite.data), `${entry.id} 默认精灵应等于 ${defaultFile}`).toEqual(
@@ -438,7 +440,13 @@ describe("avatar layer sprites", () => {
         );
       }
     }
-    expect(spriteTotal).toBe(1 + 6 * 5 + 1 + 4 + 6 + 6 * 7);
+    const expectedSprites =
+      1 + // 基础身体只有一份 sprite.png
+      AVATAR_HAIR_STYLES.length * (AVATAR_HAIR_COLORS.length + 1) + // 每款发型：四种发色 + 一份默认 sprite.png
+      FACIAL_LAYER_COUNT + // 每个有素材的胡须状态一份 sprite.png
+      HEADWEAR_LAYER_COUNT + // 每个头饰一份 sprite.png
+      AVATAR_OUTFITS.length * (AVATAR_OUTFIT_COLORS.length + 1); // 每款服装：六种主色 + 一份默认 sprite.png
+    expect(spriteTotal).toBe(expectedSprites);
 
     // 基础身体的脚底站在统一锚点最底行，且横向以锚点居中。
     const base = await readLibrarySprite(AVATAR_BASE.assetId, AVATAR_BASE.file);
@@ -564,20 +572,20 @@ describe("avatar layer sprites", () => {
   });
 
   it("keeps all six headwear options distinct and above the face", async () => {
-    const masks = new Map<string, RgbaImage>();
+    const images = new Map<string, RgbaImage>();
     for (const option of AVATAR_HEADWEAR) {
       if (option.assetId === null) continue;
       const image = await readLibrarySprite(option.assetId, "sprite.png");
-      masks.set(option.id, image);
+      images.set(option.id, image);
       expect(countOpaque(image), `${option.id} 头饰像素太少`).toBeGreaterThan(40);
       const bounds = opaqueBounds(image);
       expect(bounds?.y1, `${option.id} 不该盖住嘴巴以下`).toBeLessThanOrEqual(21);
     }
-    const ids = [...masks.keys()];
+    const ids = [...images.keys()];
     for (let i = 0; i < ids.length; i++) {
       for (let j = i + 1; j < ids.length; j++) {
         expect(
-          pixelDifference(masks.get(ids[i]!) as RgbaImage, masks.get(ids[j]!) as RgbaImage),
+          pixelDifference(images.get(ids[i]!) as RgbaImage, images.get(ids[j]!) as RgbaImage),
           `${ids[i]} 与 ${ids[j]} 头饰差异太小`,
         ).toBeGreaterThanOrEqual(25);
       }

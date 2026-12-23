@@ -601,7 +601,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -700,7 +700,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -799,7 +799,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -898,7 +898,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -997,7 +997,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1096,7 +1096,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1179,14 +1179,13 @@
       },
       "files": {
         "source": "raw.png",
-        "sprite": "sprite.png",
-        "sprite-stubble": "sprite-stubble.png"
+        "sprite": "sprite.png"
       },
       "prompt": "以参考图1这张像素角色为基础，只在嘴巴周围、下巴和下颌线上添加一层明显的青灰色胡茬：像两三天没刮干净的短胡茬，下巴发青，灰棕色的小胡茬覆盖上唇上方、嘴角两侧、下巴和整条下颌线，远看也能一眼看出下巴有胡茬；人物其余部分完全保持不变：同样的光头、脸型、眼睛、肤色、站姿、身体、浅米白短袖内衫、深棕色长裤、棕色鞋与纯洋红色（#FF00FF）背景；不要添加头发。16-bit 像素风，像素颗粒清晰统一；只画这一个完整人物，完整居中，不要文字、不要 UI、不要边框。",
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request; regenerated once for stronger visible stubble (2 requests)",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request; regenerated once for stronger visible stubble (2 requests)",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1254,7 +1253,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1309,7 +1308,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1364,7 +1363,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1419,7 +1418,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1474,7 +1473,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1529,7 +1528,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1584,7 +1583,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1639,7 +1638,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1694,7 +1693,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1763,7 +1762,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1880,7 +1879,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -1997,7 +1996,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -2114,7 +2113,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -2231,7 +2230,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",
@@ -2348,7 +2347,7 @@
       "model": "doubao-seedream-5-0-flash",
       "size": "1024x1024",
       "format": "png",
-      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
+      "source": "image-to-image via local Seedream skill script (byted-ark-seedream-skill generate.js), --model flash, reference avatar-base raw.png (fixed body and face; avatar-base itself inherits the town palette from key-art-03), requested solid #FF00FF magenta background, prompt optimize off, watermark off; 1 request",
       "generatedAt": "2026-12-23",
       "processing": {
         "script": "scripts/process-avatar.ts",

@@ -233,6 +233,7 @@ function findAlignment(
     let match = 0;
     let mismatch = 0;
     let missing = 0;
+    // 只在基础身体已有的下半身像素上比对：同色加分，错色和身体缺失扣分。
     for (let y = fromY; y < height; y++) {
       for (let x = 0; x < width; x++) {
         const bi = (y * width + x) * 4;
@@ -259,6 +260,7 @@ function findAlignment(
     for (let dx = -search; dx <= search; dx++) {
       if (dx === 0 && dy === 0) continue;
       const score = scoreAt(dx, dy);
+      // 同分时保持零位移，只有严格更高分才采用偏移量，避免无意义的平移。
       if (score > best.score) best = { dx, dy, score };
     }
   }
@@ -290,6 +292,7 @@ function filterComponents(mask: Uint8Array, width: number, height: number, minCo
   const visited = new Uint8Array(width * height);
   for (let start = 0; start < width * height; start++) {
     if (!mask[start] || visited[start]) continue;
+    // 用显式栈收集这一块连通域，不递归以免大块掩码爆栈。
     const stack = [start];
     const component: number[] = [];
     visited[start] = 1;
@@ -312,6 +315,7 @@ function filterComponents(mask: Uint8Array, width: number, height: number, minCo
         }
       }
     }
+    // 太小的孤立块当作编辑器抖动留下的噪点清掉，不进入层精灵。
     if (component.length < minComponent) {
       for (const index of component) mask[index] = 0;
     }
@@ -323,6 +327,7 @@ function closeMask(mask: Uint8Array, width: number, height: number, region: Avat
   const dilate = (source: Uint8Array, steps: number): Uint8Array => {
     let current = source;
     for (let step = 0; step < steps; step++) {
+      // 8 邻域膨胀：给区域内的空格子补上邻居的掩码值。
       const next = new Uint8Array(current);
       for (let y = region.y0; y <= region.y1; y++) {
         for (let x = region.x0; x <= region.x1; x++) {
@@ -346,6 +351,7 @@ function closeMask(mask: Uint8Array, width: number, height: number, region: Avat
   const erode = (source: Uint8Array, steps: number): Uint8Array => {
     let current = source;
     for (let step = 0; step < steps; step++) {
+      // 8 邻域腐蚀：邻域里只要有一个空格子就把这一格收回。
       const next = new Uint8Array(current);
       for (let y = region.y0; y <= region.y1; y++) {
         for (let x = region.x0; x <= region.x1; x++) {
@@ -366,6 +372,7 @@ function closeMask(mask: Uint8Array, width: number, height: number, region: Avat
     }
     return current;
   };
+  // 先膨胀补上细缝，再腐蚀还原原有边缘厚度，避免浅色布料之间留下细洞。
   const closed = erode(dilate(mask, radius), radius);
   mask.set(closed);
 }
@@ -380,6 +387,7 @@ function fillMaskHoles(mask: Uint8Array, width: number, height: number): void {
       queue.push(index);
     }
   };
+  // 从四条边开始四邻域泛洪，能走到的格子都属于掩码外部。
   for (let x = 0; x < width; x++) {
     push(x);
     push((height - 1) * width + x);
@@ -398,6 +406,7 @@ function fillMaskHoles(mask: Uint8Array, width: number, height: number): void {
     if (cy > 0) push(current - width);
     if (cy < height - 1) push(current + width);
   }
+  // 没被泛洪到又不在掩码里的格子被掩码包围，属于封闭空洞，一并补进掩码。
   for (let index = 0; index < width * height; index++) {
     if (!outside[index] && !mask[index]) mask[index] = 1;
   }
@@ -413,9 +422,11 @@ function extractLayer(
   if (!region) throw new Error("layer-diff 处理缺少 region 参数");
   const width = processing.canvasWidth;
   const height = processing.canvasHeight;
+  // 先对齐变体画布，再差分出这一层改动的像素，还原成单独可叠放的透明底图。
   const alignment = findAlignment(baseRawCanvas, variantCanvas, processing);
   const aligned = shiftCanvas(variantCanvas, alignment.dx, alignment.dy);
   const mask = new Uint8Array(width * height);
+  // 区域内有改动的像素才进掩码：基础为空（新增头发/帽子）或颜色差异超过阈值。
   for (let y = region.y0; y <= region.y1; y++) {
     for (let x = region.x0; x <= region.x1; x++) {
       const i = (y * width + x) * 4;
@@ -427,9 +438,11 @@ function extractLayer(
       if (changed) mask[y * width + x] = 1;
     }
   }
+  // 先清零星噪点，再按层类型需要做补缝和填洞。
   filterComponents(mask, width, height, region.minComponent);
   if (region.closeRadius > 0) closeMask(mask, width, height, region, region.closeRadius);
   if (region.fillHoles) fillMaskHoles(mask, width, height);
+  // 把掩码内的变体像素拷进透明底画布，其余位置保持透明。
   const layer: RgbaImage = { width, height, data: new Uint8ClampedArray(width * height * 4) };
   for (let index = 0; index < width * height; index++) {
     if (!mask[index]) continue;
@@ -449,6 +462,7 @@ function recolorLayer(
   width: number,
   height: number,
 ): Map<string, RgbaImage> {
+  // 挑出要换色的像素：服装只选低饱和浅色主面料，头发与胡茬等则选全部不透明像素。
   const selected: number[] = [];
   for (let i = 0; i < width * height * 4; i += 4) {
     if (layer.data[i + 3] === 0) continue;
@@ -463,12 +477,14 @@ function recolorLayer(
     selected.push(i);
   }
   if (selected.length === 0) throw new Error("换色时没有选中任何像素，检查 fabricOnly 参数");
+  // 按选中像素自身的亮度范围归一化，再映射到 5 阶明暗色带。
   const luminance = selected.map(
     (i) => 0.2126 * (layer.data[i] ?? 0) + 0.7152 * (layer.data[i + 1] ?? 0) + 0.0722 * (layer.data[i + 2] ?? 0),
   );
   const minLum = Math.min(...luminance);
   const maxLum = Math.max(...luminance);
   const variants = new Map<string, RgbaImage>();
+  // 每个颜色 id 生成一张只替换选中像素、其余像素保持原样的变体。
   for (const [colorId, palette] of Object.entries(recolor.palettes)) {
     if (palette.length !== 5) throw new Error(`颜色 ${colorId} 的色带必须正好 5 阶`);
     const tones = palette.map(parseHex);
@@ -476,6 +492,7 @@ function recolorLayer(
     for (let k = 0; k < selected.length; k++) {
       const i = selected[k] as number;
       const t = maxLum === minLum ? 0.5 : ((luminance[k] ?? 0) - minLum) / (maxLum - minLum);
+      // 亮度分档阈值与调色板的 5 阶一一对应。
       const bin = t < 0.18 ? 0 : t < 0.38 ? 1 : t < 0.6 ? 2 : t < 0.82 ? 3 : 4;
       const tone = tones[bin] as RgbColor;
       output.data[i] = tone.r;
@@ -527,12 +544,13 @@ async function processAsset(manifest: Manifest, name: string, outDirOverride?: s
     const layer = extractLayer(baseRawCanvas, variantCanvas, processing);
     if (processing.recolor) {
       const variants = recolorLayer(layer, processing.recolor, processing.canvasWidth, processing.canvasHeight);
-      for (const [colorId, sprite] of variants) {
-        assertCanvas(sprite, processing);
-        outputs.set(`sprite-${colorId}.png`, sprite);
-      }
+      for (const sprite of variants.values()) assertCanvas(sprite, processing);
       const defaultSprite = variants.get(processing.recolor.defaultColor);
       if (!defaultSprite) throw new Error(`defaultColor ${processing.recolor.defaultColor} 不在 palettes 里`);
+      // 只有一套色带时（如胡茬），sprite.png 就是唯一结果，不再多写一份重复变体文件。
+      if (variants.size > 1) {
+        for (const [colorId, sprite] of variants) outputs.set(`sprite-${colorId}.png`, sprite);
+      }
       outputs.set("sprite.png", defaultSprite);
     } else {
       assertCanvas(layer, processing);
@@ -542,13 +560,17 @@ async function processAsset(manifest: Manifest, name: string, outDirOverride?: s
     throw new Error(`未知的化身素材处理方式 ${String(processing.method)}`);
   }
 
+  // 逐个写出精灵文件，默认 sprite.png 始终是这套素材的基准或默认颜色。
   for (const [fileName, image] of outputs) {
     await writeFile(join(outDir, fileName), await encodePng(image));
   }
-  const opaque = [...outputs.values()][0];
+  // 统计默认精灵的不透明像素数，方便核对每层是否正常落在画布上。
+  const summarySprite = outputs.get("sprite.png") ?? [...outputs.values()][0];
   let opaquePixels = 0;
-  for (let i = 3; i < (opaque?.data.length ?? 0); i += 4) {
-    if (opaque?.data[i] !== 0) opaquePixels++;
+  if (summarySprite) {
+    for (let i = 3; i < summarySprite.data.length; i += 4) {
+      if (summarySprite.data[i] !== 0) opaquePixels++;
+    }
   }
   console.log(
     `[${name}] ${processing.method} → ${outDir}，写出 ${outputs.size} 个文件（${processing.canvasWidth}x${processing.canvasHeight}，不透明像素 ${opaquePixels}）`,

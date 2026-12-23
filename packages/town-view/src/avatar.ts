@@ -220,7 +220,7 @@ export function resolveAvatarLayers(selection: AvatarSelection): AvatarLayerSpec
 }
 
 /**
- * 把同一画布尺寸的若干层自上而下叠成一张透明底像素图（source-over）。
+ * 把同一画布尺寸的若干层按传入顺序从下到上叠成一张透明底像素图，后传入的层盖住前面的层。
  * 所有层必须与统一画布同尺寸，避免锚点不一致导致错位；用来生成预览与验收叠放效果。
  */
 export function composeAvatarLayers(layers: readonly RgbaImage[]): RgbaImage {
