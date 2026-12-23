@@ -269,7 +269,8 @@ export function paintStream(
     const sample = samplePolyline(x + 0.5, y + 0.5, stream.points);
     if (sample.distance > outer + 1) return;
     const { along } = sample;
-    // 岸线内缘随流向缓慢摆动，水边不是一条尺子画出来的直边；只向内收，桥面永远盖得住水面。
+    // 岸线内缘随流向缓慢摆动，水边不是一条尺子画出来的直边；摆动最多让水面略超名义半宽约 0.3 像素，
+    // 仍在桥面覆盖余量内，桥面永远盖得住水面。
     const wobble = (valueNoise(0, along, 26, 41) - 0.5) * 3;
     const edge = half - 1.2 + wobble;
     // 岸宽也跟着流向变窄变宽（三到六像素），否则岸线会像一条等宽的木板。

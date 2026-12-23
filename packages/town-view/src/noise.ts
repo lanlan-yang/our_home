@@ -34,8 +34,3 @@ export function valueNoise(x: number, y: number, cell: number, salt = 0): number
   const bottom = v01 + (v11 - v01) * fx;
   return top + (bottom - top) * fy;
 }
-
-/** 两个八度叠加的噪声：粗网格决定大块起伏，细网格补细节。 */
-export function fbmNoise(x: number, y: number, coarse: number, salt = 0): number {
-  return valueNoise(x, y, coarse, salt) * 0.65 + valueNoise(x, y, coarse / 3, salt + 1) * 0.35;
-}

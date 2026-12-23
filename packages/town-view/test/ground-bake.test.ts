@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import type { RgbaImage } from "ply2d";
 import { decodePng } from "ply2d/importers/png";
 import { beforeAll, describe, expect, it } from "vitest";
+import { rgbKey } from "../src/color";
 import { MAP_HEIGHT, MAP_WIDTH, TILE_SIZE } from "../src/constants";
 import {
   GROUND_FRAME_COUNT,
@@ -110,14 +111,21 @@ describe("ground bake", () => {
 
   it("keeps grass, street, dirt paths and banks identical across frames, and only moves the water", () => {
     const waterWidth = STREAM.width / 2 + STREAM.bankWidth + 1;
+    const first = frames[0]!.data;
     let changed = 0;
     for (let y = 0; y < MAP_HEIGHT; y++) {
       for (let x = 0; x < MAP_WIDTH; x++) {
         const index = (y * MAP_WIDTH + x) * 4;
-        const same =
-          frames[0]!.data[index] === frames[1]!.data[index] &&
-          frames[0]!.data[index] === frames[2]!.data[index] &&
-          frames[0]!.data[index] === frames[3]!.data[index];
+        // 四个通道全部一致才算该像素在帧之间没变，只比 RGB 任一分量都可能漏掉差异。
+        const same = frames.every((frame) => {
+          const data = frame.data;
+          return (
+            data[index] === first[index] &&
+            data[index + 1] === first[index + 1] &&
+            data[index + 2] === first[index + 2] &&
+            data[index + 3] === first[index + 3]
+          );
+        });
         if (distanceToStream(x, y) > waterWidth) {
           expect(same, `水面之外的像素 ${x},${y} 在帧之间变了`).toBe(true);
         } else if (!same) {
@@ -135,19 +143,20 @@ describe("ground bake", () => {
     expect(noiseRatio(frames[0]!)).toBeLessThan(0.14);
   }, 30000);
 
-  it("keeps the painted water inside the nominal width, so the bridge deck covers it", () => {
-    // 岸线内缘只向内收，水面最宽也不会超过设定宽度，桥面才盖得住每一列水。
+  it("keeps the painted water within the bridge coverage margin", () => {
+    // 岸线内缘随流向摆动，水面最多略超名义半宽约 0.3 像素，仍落在桥面覆盖的 1.5 像素余量内。
     const waterKeys = new Set(
-      Object.values(WATER_COLORS).map((color) => (color.r << 16) | (color.g << 8) | color.b),
+      Object.values(WATER_COLORS).map((color) => rgbKey(color.r, color.g, color.b)),
     );
     let outside = 0;
     for (let y = 0; y < MAP_HEIGHT; y++) {
       for (let x = 0; x < MAP_WIDTH; x++) {
         const index = (y * MAP_WIDTH + x) * 4;
-        const key =
-          (frames[0]!.data[index]! << 16) |
-          (frames[0]!.data[index + 1]! << 8) |
-          frames[0]!.data[index + 2]!;
+        const key = rgbKey(
+          frames[0]!.data[index]!,
+          frames[0]!.data[index + 1]!,
+          frames[0]!.data[index + 2]!,
+        );
         if (!waterKeys.has(key)) continue;
         if (distanceToStream(x, y) > STREAM.width / 2 + 1.5) outside++;
       }
@@ -157,7 +166,7 @@ describe("ground bake", () => {
 });
 
 describe("ground layout", () => {
-  it("keeps the stream two to three tiles wide and crossing the whole map", () => {
+  it("keeps the stream two to three map cells wide and crossing the whole map", () => {
     expect(STREAM.width).toBeGreaterThanOrEqual(TILE_SIZE * 2);
     expect(STREAM.width).toBeLessThanOrEqual(TILE_SIZE * 3);
     expect(streamCenterXAt(0)).toBeGreaterThan(0);

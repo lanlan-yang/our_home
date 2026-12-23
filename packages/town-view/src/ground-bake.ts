@@ -21,7 +21,10 @@ import {
 } from "./ground-layout.ts";
 import { hash2 } from "./noise.ts";
 
-/** 地面底图的颜色数上限：草地 7 + 小花 4 + 溪水 6 + 岸线 6 + 石板 4 + 土路 3。 */
+/**
+ * 地面底图的颜色数上限：实际色板为草地 7 + 小花 4 + 溪水 6 + 岸线 4 + 碎石 2 +
+ * 街面 6 + 土路 3 = 32 种，64 是留有余量的上限。
+ */
 export const GROUND_MAX_COLORS = 64;
 
 /** 水面动画帧数。 */
@@ -268,13 +271,6 @@ function bakeGroundBase(): RgbaImage {
   paintGrass(ground);
   for (const path of DIRT_PATHS) drawDirtStroke(ground, path);
   drawStoneArea(ground, [MAIN_STREET, PLAZA]);
-  return ground;
-}
-
-/** 烘一帧完整地面：在不含水的那一层上画溪流与岸线，`frame` 只决定水面波纹的相位。 */
-export function bakeGroundFrame(frame: number): RgbaImage {
-  const ground = bakeGroundBase();
-  paintStream(ground, STREAM, frame, GROUND_FRAME_COUNT);
   return ground;
 }
 

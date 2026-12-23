@@ -42,20 +42,19 @@ async function main(): Promise<void> {
 
   const frames = bakeGroundFrames();
   if (frames.length !== GROUND_FRAME_COUNT) throw new Error(`帧数应为 ${GROUND_FRAME_COUNT}`);
-  const targetDir = outputDir;
-  await mkdir(targetDir, { recursive: true });
+  await mkdir(outputDir, { recursive: true });
 
   for (const [index, frame] of frames.entries()) {
     if (frame.width !== MAP_WIDTH || frame.height !== MAP_HEIGHT) {
       throw new Error(`地面底图尺寸应为 ${MAP_WIDTH}x${MAP_HEIGHT}，实际 ${frame.width}x${frame.height}`);
     }
-    const path = resolve(targetDir, groundFrameFile(index));
+    const path = resolve(outputDir, groundFrameFile(index));
     await writeFile(path, await encodePng(frame));
     console.log(
       `第 ${index} 帧 ${frame.width}x${frame.height}，颜色 ${countOpaqueColors(frame)} 种 → ${path}`,
     );
   }
-  console.log(`已写入 ${frames.length} 帧地面底图到 ${targetDir}`);
+  console.log(`已写入 ${frames.length} 帧地面底图到 ${outputDir}`);
 }
 
 main().catch((error: unknown) => {
