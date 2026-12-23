@@ -26,13 +26,14 @@ export interface PlantSwayProfile {
 
 /**
  * 会随风微摆的五类植物素材；房屋、鸟居、桥、栅栏、水井、灯笼、石头保持静止。
- * 树类弯曲两像素、灌木与花草弯曲一像素，避免大窗口下动效抢戏。
+ * 树类弯曲三像素、灌木与花草弯曲一像素，避免大窗口下动效抢戏。
  */
 export const PLANT_SWAY_PROFILES: Partial<Record<TownAssetId, PlantSwayProfile>> = {
-  // 树类沿用 ply2d 的弯曲幂次 1.85：底部约四成树干不动，树冠中上部随弯曲帧轻晃。
-  "sakura-01": { maxBend: 2, power: 1.85, gain: 1, freq: 1.55, zeta: 0.6 },
-  "maple-01": { maxBend: 2, power: 1.85, gain: 1, freq: 1.45, zeta: 0.58 },
-  "tree-04": { maxBend: 2, power: 1.85, gain: 1, freq: 1.6, zeta: 0.6 },
+  // 树类把弯曲量分到 -3..+3 七档、幂次降到 1.3：台阶从三档变四档，越靠树冠越密，
+  // 位移仍从根部 0 递增，树干基本不动，但不再被读成几层错开的薄片。
+  "sakura-01": { maxBend: 3, power: 1.3, gain: 1.5, freq: 1.55, zeta: 0.6 },
+  "maple-01": { maxBend: 3, power: 1.3, gain: 1.5, freq: 1.45, zeta: 0.58 },
+  "tree-04": { maxBend: 3, power: 1.3, gain: 1.5, freq: 1.6, zeta: 0.6 },
   // 灌木与花草更矮，幂次略降，让上半丛叶子也能轻晃而不是只动最顶一行。
   "bush-02": { maxBend: 1, power: 1.6, gain: 0.65, freq: 1.8, zeta: 0.55 },
   "flower-01": { maxBend: 1, power: 1.5, gain: 0.45, freq: 2, zeta: 0.5 },
