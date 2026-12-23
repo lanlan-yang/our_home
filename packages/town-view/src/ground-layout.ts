@@ -131,6 +131,54 @@ export function distanceToPolyline(x: number, y: number, points: GroundPoint[]):
   return best;
 }
 
+/** 点到折线的取样结果：距离、沿流向的里程、在折线哪一侧。 */
+export interface PolylineSample {
+  /** 到折线的最短距离（像素）。 */
+  distance: number;
+  /** 从折线起点算起的里程（像素），用来给水纹定相位。 */
+  along: number;
+  /** 点在折线的哪一侧：+1 / -1，用来算出横跨方向的偏移。 */
+  side: number;
+}
+
+/**
+ * 逐点取样折线：取最近线段上的投影，给出距离、里程与所在侧。
+ * 水面的波纹要沿流向排相位、沿横跨方向摆动，光有距离不够，所以单独实现一份。
+ */
+export function samplePolyline(x: number, y: number, points: GroundPoint[]): PolylineSample {
+  // 最近距离、对应里程与所在侧；没有线段时保持初始值。
+  let distance = Infinity;
+  let along = 0;
+  let side = 1;
+  // 沿折线累计的里程，用来把各段投影换算成从起点算起的里程。
+  let travelled = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    // 折线顶点由调用方保证成对存在，索引 i 与 i+1 一定有效。
+    const from = points[i]!;
+    const to = points[i + 1]!;
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const length = Math.hypot(dx, dy);
+    const lengthSquared = dx * dx + dy * dy;
+    // 查询点投影到线段上的参数，夹在 0–1 之间即最近点落在线段内。
+    const t =
+      lengthSquared === 0
+        ? 0
+        : Math.max(0, Math.min(1, ((x - from.x) * dx + (y - from.y) * dy) / lengthSquared));
+    const nearestX = from.x + dx * t;
+    const nearestY = from.y + dy * t;
+    const current = Math.hypot(x - nearestX, y - nearestY);
+    if (current < distance) {
+      distance = current;
+      along = travelled + length * t;
+      // 叉积符号判断查询点在折线的哪一侧。
+      side = dx * (y - from.y) - dy * (x - from.x) < 0 ? -1 : 1;
+    }
+    travelled += length;
+  }
+  return { distance, along, side };
+}
+
 /** 折线在某个 y 上的中心 x：只用于校对桥位这种跨溪位置，超出折线范围时返回端点。 */
 export function streamCenterXAt(y: number): number {
   const points = STREAM.points;

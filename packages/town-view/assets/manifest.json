@@ -74,8 +74,8 @@
       "processing": {
         "script": "scripts/bake-ground.ts",
         "method": "procedural",
-        "painter": "src/town/ground-paint.ts",
-        "layout": "src/town/ground-layout.ts",
+        "painter": "src/ground-paint.ts",
+        "layout": "src/ground-layout.ts",
         "frames": 4,
         "frameIntervalMs": 140,
         "palette": "草地 7 + 小花 4 + 溪水 6 + 岸线 4 + 碎石 2 + 街面 6 + 土路 3",
