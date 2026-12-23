@@ -1,0 +1,3 @@
+interface:
+  display_name: "Blender 低模角色烘焙"
+  short_description: "用 Blender 低模角色 + 骨架烘焙 8 向 8 帧走路帧表，输出描边 atlas 与 character.json"

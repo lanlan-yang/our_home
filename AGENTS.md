@@ -15,3 +15,5 @@ Single-context layout: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `
 ### 3D 精灵资产
 
 需要制作带 3D 体积的像素**精灵**（树、灌木等有机形态）时，使用项目内 skill：`.trae/skills/blender-3d-asset/SKILL.md`。
+
+需要制作或修改带骨架、8 向走路动画的**烘焙帧表**化身（Blender 低模角色 → `atlas.png` + `character.json`）时，使用项目内 skill：`.trae/skills/blender-baked-character/SKILL.md`。

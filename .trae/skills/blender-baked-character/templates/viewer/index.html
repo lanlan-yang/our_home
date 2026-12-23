@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Baked character viewer · 8 向 × 8 帧</title>
+<style>
+  :root { color-scheme: light; }
+  body { margin: 0; padding: 20px 24px; font: 13px/1.5 ui-sans-serif, system-ui, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f4f1ea; color: #2b2b2b; }
+  h1 { font-size: 16px; margin: 0 0 4px; }
+  p { margin: 0 0 12px; color: #666; }
+  .row { display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap; }
+  canvas { image-rendering: pixelated; display: block; border-radius: 8px; box-shadow: 0 2px 10px #0002; }
+  #stage { width: 720px; height: 405px; background: #9ab356; }
+  #sheet { width: 384px; height: 512px; background: #222; }
+  code { background: #e7e2d6; padding: 1px 5px; border-radius: 4px; }
+  #hud { margin-top: 8px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+  <h1>Baked character viewer</h1>
+  <p>WASD / 方向键移动，松手停在 idle 第 1 帧。参数：<code>?char=&lt;角色目录&gt;</code>、<code>?bg=r,g,b</code>。用仓库根起的静态服务打开，例如 <code>python -m http.server 8103</code>。</p>
+  <div class="row">
+    <div>
+      <canvas id="stage" width="480" height="270"></canvas>
+      <div id="hud">加载中…</div>
+    </div>
+    <canvas id="sheet" width="384" height="512"></canvas>
+  </div>
+<script>
+(async () => {
+  const q = new URLSearchParams(location.search);
+  const charParam = q.get('char') || '/packages/town-view/assets/characters/lowpoly-gardener-01';
+  const base = new URL(charParam.replace(/\/$/, '') + '/', location.href).href;
+  const manifest = await (await fetch(base + 'character.json')).json();
+  const atlas = new Image();
+  atlas.src = base + manifest.atlas;
+  await atlas.decode();
+
+  const bg = (q.get('bg') || '154,181,86').split(',').map(Number);
+  const stage = document.getElementById('stage');
+  const ctx = stage.getContext('2d');
+  document.getElementById('stage').style.background = `rgb(${bg.join(',')})`;
+  const sheet = document.getElementById('sheet');
+  const sctx = sheet.getContext('2d');
+  sctx.imageSmoothingEnabled = false;
+  sctx.drawImage(atlas, 0, 0);
+
+  const { cell, grid, directions, frames, fps, speedPxPerSec, anchor } = manifest;
+  const SCALE = 3;                       // sprite pixels -> stage pixels
+  const dirVec = {                       // screen-space (y down) unit vectors
+    south: [0, 1], 'south-east': [1, 1], east: [1, 0], 'north-east': [1, -1],
+    north: [0, -1], 'north-west': [-1, -1], west: [-1, 0], 'south-west': [-1, 1],
+  };
+  const keys = new Set();
+  addEventListener('keydown', e => { if (e.key.startsWith('Arrow') || 'wasd'.includes(e.key.toLowerCase())) { keys.add(e.key.toLowerCase()); e.preventDefault(); } });
+  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+
+  let x = 240, y = 190, dir = 'south', animT = 0, last = performance.now();
+  function inputVec() {
+    const k = keys;
+    const dx = (k.has('d') || k.has('arrowright') ? 1 : 0) - (k.has('a') || k.has('arrowleft') ? 1 : 0);
+    const dy = (k.has('s') || k.has('arrowdown') ? 1 : 0) - (k.has('w') || k.has('arrowup') ? 1 : 0);
+    return [dx, dy];
+  }
+  function pickDir(dx, dy) {
+    for (const d of directions) {
+      const [vx, vy] = dirVec[d];
+      if (Math.sign(vx) === Math.sign(dx) && Math.sign(vy) === Math.sign(dy)) return d;
+    }
+    return dir;
+  }
+  function tick(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const [dx, dy] = inputVec();
+    const moving = dx !== 0 || dy !== 0;
+    if (moving) {
+      dir = pickDir(dx, dy);
+      const len = Math.hypot(dx, dy);
+      x += (dx / len) * speedPxPerSec * dt;
+      y += (dy / len) * speedPxPerSec * dt;
+      x = Math.max(40, Math.min(440, x));
+      y = Math.max(70, Math.min(240, y));
+      animT += dt;
+    } else {
+      animT = 0;
+    }
+    const frame = moving ? Math.floor(animT * fps) % frames : 0;
+    const row = directions.indexOf(dir);
+    ctx.imageSmoothingEnabled = false;
+    ctx.clearRect(0, 0, stage.width, stage.height);
+    // feet anchor in cell -> world
+    const w = cell.w * SCALE, h = cell.h * SCALE;
+    const ax = anchor.x * SCALE, ay = anchor.y * SCALE;
+    ctx.drawImage(atlas, frame * cell.w, row * cell.h, cell.w, cell.h, Math.round(x - ax), Math.round(y - ay), w, h);
+    // ground mark at the feet anchor
+    ctx.fillStyle = 'rgba(0,0,0,.18)';
+    ctx.beginPath(); ctx.ellipse(x, y, 14, 4, 0, 0, Math.PI * 2); ctx.fill();
+    document.getElementById('hud').textContent =
+      `${manifest.displayName} · ${dir} · 帧 ${frame + 1}/${frames} · ${moving ? '行走' : 'idle'} · fps ${fps} · 速度 ${speedPxPerSec}px/s · 锚点 (${anchor.x}, ${anchor.y})`;
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+})().catch(err => { document.getElementById('hud').textContent = '加载失败：' + err.message; });
+</script>
+</body>
+</html>
