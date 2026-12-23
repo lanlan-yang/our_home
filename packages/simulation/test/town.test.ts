@@ -49,6 +49,20 @@ test('地块按瓦片格对齐，尺寸固定为整格大小', () => {
   }
 });
 
+test('协议拒绝未对齐瓦片或超出地图范围的地块', () => {
+  const valid = DEFAULT_PLOTS[0]!;
+  assert.throws(() => PlotSchema.parse({ ...valid, x: valid.x + 1 }), '未对齐瓦片应被拒绝');
+  assert.throws(() => PlotSchema.parse({ ...valid, y: valid.y + 8 }), '未对齐瓦片应被拒绝');
+  assert.throws(
+    () => PlotSchema.parse({ ...valid, x: MAP_WIDTH - MAP_TILE_SIZE, width: MAP_TILE_SIZE * 2 }),
+    '横向超出地图应被拒绝',
+  );
+  assert.throws(
+    () => PlotSchema.parse({ ...valid, y: MAP_HEIGHT - MAP_TILE_SIZE, height: MAP_TILE_SIZE * 2 }),
+    '纵向超出地图应被拒绝',
+  );
+});
+
 test('地块全部落在 1024×576 地图范围内且互不重叠', () => {
   for (const plot of DEFAULT_PLOTS) {
     assert.ok(plot.x >= 0 && plot.y >= 0);

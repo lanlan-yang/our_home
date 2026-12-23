@@ -3,6 +3,13 @@
  * 地图比逻辑画布大，逻辑画布在这里是相机的取景框；瓦片 16 像素，地图 64×36 格 = 1024×576。
  */
 import { packRgba } from "ply2d";
+import {
+  MAP_HEIGHT as SHARED_MAP_HEIGHT,
+  MAP_TILE_SIZE,
+  MAP_TILES_X as SHARED_MAP_TILES_X,
+  MAP_TILES_Y as SHARED_MAP_TILES_Y,
+  MAP_WIDTH as SHARED_MAP_WIDTH,
+} from "@our-town/protocol";
 
 /** 逻辑画布宽度（内部像素），也是相机取景框的宽度。 */
 export const LOGICAL_WIDTH = 320;
@@ -10,20 +17,20 @@ export const LOGICAL_WIDTH = 320;
 /** 逻辑画布高度（内部像素），也是相机取景框的高度。 */
 export const LOGICAL_HEIGHT = 180;
 
-/** 单格瓦片的像素边长；地图坐标与排版格位都以它换算。 */
-export const TILE_SIZE = 16;
+/** 单格瓦片的像素边长；与协议、模拟包和地块坐标共用同一个来源。 */
+export const TILE_SIZE = MAP_TILE_SIZE;
 
 /** 地图横向格数（64 格 × 16 = 1024 像素）。 */
-export const MAP_TILES_X = 64;
+export const MAP_TILES_X = SHARED_MAP_TILES_X;
 
 /** 地图纵向格数（36 格 × 16 = 576 像素）。 */
-export const MAP_TILES_Y = 36;
+export const MAP_TILES_Y = SHARED_MAP_TILES_Y;
 
 /** 地图总宽度（世界像素），地面底图也是这个宽度。 */
-export const MAP_WIDTH = MAP_TILES_X * TILE_SIZE;
+export const MAP_WIDTH = SHARED_MAP_WIDTH;
 
 /** 地图总高度（世界像素），地面底图也是这个高度。 */
-export const MAP_HEIGHT = MAP_TILES_Y * TILE_SIZE;
+export const MAP_HEIGHT = SHARED_MAP_HEIGHT;
 
 /**
  * 星露谷式正俯视的 squash。不取 1.0：ply2d 的俯角由 asin(squash) 换算，

@@ -11,7 +11,12 @@ import {
   TOWN_NAME,
   plotIdForIndex,
 } from '@our-town/simulation';
-import { HealthResponseSchema, TownResponseSchema, type TownResponse } from '@our-town/protocol';
+import {
+  HealthResponseSchema,
+  TOWN_MAP,
+  TownResponseSchema,
+  type TownResponse,
+} from '@our-town/protocol';
 import { buildApp } from '../src/app.js';
 import { DbClient } from '../src/db/client.js';
 import {
@@ -57,6 +62,7 @@ test('干净数据目录：显式迁移幂等，进程可服务，小镇空壳�
         firstTown = TownResponseSchema.parse(await townResponse.json());
         assert.equal(firstTown.town.name, TOWN_NAME);
         // 协议暴露的地图规格就是俯视地图的 64×36 瓦片 / 1024×576 像素。
+        assert.deepEqual(firstTown.town.map, TOWN_MAP);
         assert.deepEqual(firstTown.town.map, {
           tileSize: 16,
           tilesX: 64,

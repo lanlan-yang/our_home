@@ -44,13 +44,22 @@ export const MAP_WIDTH = MAP_TILE_SIZE * MAP_TILES_X;
 /** 地图总高度（像素）。 */
 export const MAP_HEIGHT = MAP_TILE_SIZE * MAP_TILES_Y;
 
-/** 唯一小镇的地图规格：客户端、服务端与种子数据共用同一份尺寸。 */
+/** 唯一小镇的地图规格：协议、服务端、模拟包与渲染层共用同一份尺寸。 */
+export const TOWN_MAP = {
+  tileSize: MAP_TILE_SIZE,
+  tilesX: MAP_TILES_X,
+  tilesY: MAP_TILES_Y,
+  width: MAP_WIDTH,
+  height: MAP_HEIGHT,
+} as const;
+
+/** 地图规格的协议校验：五个字段固定为当前地图尺寸。 */
 export const TownMapSchema = z.object({
-  tileSize: z.literal(MAP_TILE_SIZE),
-  tilesX: z.literal(MAP_TILES_X),
-  tilesY: z.literal(MAP_TILES_Y),
-  width: z.literal(MAP_WIDTH),
-  height: z.literal(MAP_HEIGHT),
+  tileSize: z.literal(TOWN_MAP.tileSize),
+  tilesX: z.literal(TOWN_MAP.tilesX),
+  tilesY: z.literal(TOWN_MAP.tilesY),
+  width: z.literal(TOWN_MAP.width),
+  height: z.literal(TOWN_MAP.height),
 });
 export type TownMap = z.infer<typeof TownMapSchema>;
 

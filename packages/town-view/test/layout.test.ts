@@ -275,8 +275,6 @@ describe("house plots on the town map", () => {
 
   it("keeps plots off terrain and clear of the 46-tree / 100-flower layout baseline", () => {
     const streamClearance = STREAM.width / 2 + STREAM.bankWidth;
-    const footprinted = TOWN_PLACEMENTS.filter((placement) => placement.footprint);
-    const pointPlacements = TOWN_PLACEMENTS.filter((placement) => !placement.footprint);
     for (const plot of DEFAULT_PLOTS) {
       // 逐像素避开溪流与岸线、主街、广场、桥位和全部土路。
       for (let y = plot.y; y < plot.y + plot.height; y++) {
@@ -303,26 +301,18 @@ describe("house plots on the town map", () => {
         }
       }
 
-      // 不压现有 48 个整格占位（房屋与 46 棵树）。
-      for (const placement of footprinted) {
-        const footprint = placement.footprint!;
-        const left = footprint.col * TILE_SIZE;
-        const top = footprint.row * TILE_SIZE;
-        const right = (footprint.col + footprint.cols) * TILE_SIZE;
-        const bottom = (footprint.row + footprint.rows) * TILE_SIZE;
+      // 按精灵实际绘制范围（底边中心锚点 + 图像宽高）检查，不压任何现有素材，
+      // 包括 46 棵树、房屋、小道具与 100 簇花草，保证画面不叠穿。
+      for (const placement of TOWN_PLACEMENTS) {
+        const resolved = resolveTownPropSprite(sprites[placement.asset]);
+        const left = placement.x - resolved.anchorX;
+        const top = placement.y - resolved.anchorY;
         const overlaps =
-          plot.x < right && left < plot.x + plot.width && plot.y < bottom && top < plot.y + plot.height;
-        expect(overlaps, `${plot.label} 压到 ${placement.id} 的占位`).toBe(false);
-      }
-
-      // 不压小道具与 100 簇花草的站位点。
-      for (const placement of pointPlacements) {
-        const inside =
-          placement.x >= plot.x &&
-          placement.x < plot.x + plot.width &&
-          placement.y >= plot.y &&
-          placement.y < plot.y + plot.height;
-        expect(inside, `${plot.label} 压到 ${placement.id}`).toBe(false);
+          plot.x < left + resolved.image.width &&
+          left < plot.x + plot.width &&
+          plot.y < top + resolved.image.height &&
+          top < plot.y + plot.height;
+        expect(overlaps, `${plot.label} 压到 ${placement.id} 的精灵`).toBe(false);
       }
     }
   });

@@ -22,20 +22,21 @@ export const PLOT_HEIGHT = PLOT_TILE_HEIGHT * MAP_TILE_SIZE;
 /**
  * 10 个小屋地块在地图瓦片网格上的左上角（列、行，0 起）。
  * 这些位置避开了溪流与岸线、石板主街、石板广场、桥位、全部土路，
- * 也避开了 13 件素材排版表里的房屋/树木整格占位、小道具与 100 簇花草，
- * 因此无需调整现有高密度树/花排版（树 46 / 花 100）。
+ * 也避开了 13 件素材排版表里所有精灵的实际绘制包围盒（房屋、46 棵树、
+ * 小道具与 100 簇花草）；排版表中 4 簇花草与 1 丛灌木已为地块让位微调，
+ * 数量与分区保持不变（树 46 / 花 100）。
  */
 export const PLOT_TILE_ORIGINS: readonly { col: number; row: number }[] = [
-  { col: 8, row: 1 },
-  { col: 29, row: 6 },
-  { col: 16, row: 8 },
+  { col: 0, row: 1 },
+  { col: 54, row: 16 },
   { col: 1, row: 17 },
-  { col: 21, row: 20 },
-  { col: 10, row: 22 },
-  { col: 59, row: 22 },
-  { col: 18, row: 30 },
-  { col: 42, row: 31 },
-  { col: 56, row: 32 },
+  { col: 41, row: 19 },
+  { col: 11, row: 22 },
+  { col: 59, row: 23 },
+  { col: 41, row: 30 },
+  { col: 11, row: 32 },
+  { col: 19, row: 32 },
+  { col: 55, row: 32 },
 ];
 
 export const PLOT_COUNT = PLOT_TILE_ORIGINS.length;

@@ -21,6 +21,7 @@
     "bake:ground": "node scripts/bake-ground.ts"
   },
   "dependencies": {
+    "@our-town/protocol": "*",
     "ply2d": "0.1.1"
   },
   "devDependencies": {

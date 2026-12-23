@@ -203,7 +203,8 @@ const SCATTER_PLACEMENTS: TownPlacement[] = [
   onPixel("bush-02", "bush-02", "scatter", 968, 192),
   onPixel("bush-03", "bush-02", "scatter", APPROACH_BEND.x - 16, APPROACH_BEND.y - 18),
   onPixel("bush-04", "bush-02", "scatter", 640, 368),
-  onPixel("bush-05", "bush-02", "scatter", 888, 520),
+  // #42：上移 13 像素，给第 10 号小屋地块让出完整精灵范围。
+  onPixel("bush-05", "bush-02", "scatter", 887, 507),
   onPixel("bush-06", "bush-02", "scatter", 344, 64),
   onPixel("bush-07", "bush-02", "scatter", 240, 336),
   onPixel("bush-08", "bush-02", "scatter", 1000, 256),
@@ -284,7 +285,8 @@ const DENSE_FLOWERS: TownPlacement[] = [
   onPixel("flower-28", "flower-01", "scatter", 793, 343),
   onPixel("flower-29", "flower-01", "scatter", 253, 456),
   onPixel("flower-30", "flower-01", "scatter", 865, 453),
-  onPixel("flower-31", "flower-01", "scatter", 250, 364),
+  // #42：移出第 5 号小屋地块的精灵范围。
+  onPixel("flower-31", "flower-01", "scatter", 205, 347),
   onPixel("flower-32", "flower-01", "scatter", 32, 427),
   onPixel("flower-33", "flower-01", "scatter", 237, 431),
   onPixel("flower-34", "flower-01", "scatter", 870, 391),
@@ -296,13 +298,15 @@ const DENSE_FLOWERS: TownPlacement[] = [
   onPixel("flower-40", "flower-01", "scatter", 525, 471),
   onPixel("flower-41", "flower-01", "scatter", 369, 507),
   onPixel("flower-42", "flower-01", "scatter", 11, 451),
-  onPixel("flower-43", "flower-01", "scatter", 691, 332),
+  // #42：上移让开第 4 号小屋地块的精灵范围。
+  onPixel("flower-43", "flower-01", "scatter", 690, 299),
   onPixel("flower-44", "flower-01", "scatter", 69, 369),
   onPixel("flower-45", "flower-01", "scatter", 84, 364),
   onPixel("flower-46", "flower-01", "scatter", 573, 472),
   onPixel("flower-47", "flower-01", "scatter", 393, 405),
   onPixel("flower-48", "flower-01", "scatter", 896, 252),
-  onPixel("flower-49", "flower-01", "scatter", 913, 306),
+  // #42：移到第 2 号小屋地块右侧空地。
+  onPixel("flower-49", "flower-01", "scatter", 956, 261),
   onPixel("flower-50", "flower-01", "scatter", 311, 114),
   onPixel("flower-51", "flower-01", "scatter", 150, 195),
   onPixel("flower-52", "flower-01", "scatter", 1014, 455),
@@ -340,7 +344,8 @@ const DENSE_FLOWERS: TownPlacement[] = [
   onPixel("flower-84", "flower-01", "scatter", 236, 508),
   onPixel("flower-85", "flower-01", "scatter", 224, 334),
   onPixel("flower-86", "flower-01", "scatter", 237, 144),
-  onPixel("flower-87", "flower-01", "scatter", 67, 50),
+  // #42：移到第 1 号小屋地块右上方草地。
+  onPixel("flower-87", "flower-01", "scatter", 94, 21),
   onPixel("flower-88", "flower-01", "scatter", 132, 250),
   onPixel("flower-89", "flower-01", "scatter", 847, 167),
   onPixel("flower-90", "flower-01", "scatter", 492, 314),

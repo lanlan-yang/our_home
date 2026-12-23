@@ -3,11 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parentPort, workerData } from 'node:worker_threads';
 import {
-  MAP_HEIGHT,
-  MAP_TILE_SIZE,
-  MAP_TILES_X,
-  MAP_TILES_Y,
-  MAP_WIDTH,
+  TOWN_MAP,
   normalizeNickname,
   ResidentSchema,
   TownSchema,
@@ -191,18 +187,7 @@ function readTown(db: DatabaseSync): Town {
     )
     .all(town.id);
   // 协议校验放在持久化边界：坏数据不会以“看起来正常”的形状流到客户端。
-  return TownSchema.parse({
-    id: town.id,
-    name: town.name,
-    map: {
-      tileSize: MAP_TILE_SIZE,
-      tilesX: MAP_TILES_X,
-      tilesY: MAP_TILES_Y,
-      width: MAP_WIDTH,
-      height: MAP_HEIGHT,
-    },
-    plots,
-  });
+  return TownSchema.parse({ id: town.id, name: town.name, map: TOWN_MAP, plots });
 }
 
 function insertLoginCode(db: DatabaseSync, accountId: string, code: LoginCodeInput): void {
