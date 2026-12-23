@@ -15,10 +15,15 @@ import {
   BRIDGE,
   BRIDGE_APPROACH,
   MAIN_STREET,
+  MARKET_PLAZA,
+  MARKET_ROAD,
   MAPLE_TRAIL,
   PLAZA,
+  POND,
   STREAM,
   distanceToPolyline,
+  insidePond,
+  rectContains,
   streamCenterXAt,
 } from "../src/ground-layout";
 import { WATER_COLORS } from "../src/ground-paint";
@@ -76,7 +81,7 @@ describe("ground bake", () => {
     baked = bakeGroundFrames();
   }, 120000);
 
-  it("bakes four 1024x576 frames with no transparent pixel", () => {
+  it("bakes four 1536x864 frames with no transparent pixel", () => {
     expect(frames).toHaveLength(GROUND_FRAME_COUNT);
     for (const [index, frame] of frames.entries()) {
       expect(frame.width, `第 ${index} 帧宽`).toBe(MAP_WIDTH);
@@ -126,7 +131,9 @@ describe("ground bake", () => {
             data[index + 3] === first[index + 3]
           );
         });
-        if (distanceToStream(x, y) > waterWidth) {
+        const inWaterRegion =
+          distanceToStream(x, y) <= waterWidth || insidePond(x, y, POND.bankWidth + 2);
+        if (!inWaterRegion) {
           expect(same, `水面之外的像素 ${x},${y} 在帧之间变了`).toBe(true);
         } else if (!same) {
           changed++;
@@ -158,7 +165,10 @@ describe("ground bake", () => {
           frames[0]!.data[index + 2]!,
         );
         if (!waterKeys.has(key)) continue;
-        if (distanceToStream(x, y) > STREAM.width / 2 + 1.5) outside++;
+        // 溪水必须落在桥面覆盖余量内；独立池塘的水面允许留在池塘范围内。
+        if (distanceToStream(x, y) > STREAM.width / 2 + 1.5 && !insidePond(x, y, POND.bankWidth + 2)) {
+          outside++;
+        }
       }
     }
     expect(outside).toBe(0);
@@ -204,8 +214,8 @@ describe("ground layout", () => {
     expect(insideBridge(MAPLE_TRAIL.points[0]!)).toBe(true);
   });
 
-  it("keeps the stone street and plaza on dry land inside the map", () => {
-    for (const rect of [MAIN_STREET, PLAZA]) {
+  it("keeps the stone street, both plazas and the pond inside the map on dry land", () => {
+    for (const rect of [MAIN_STREET, PLAZA, MARKET_PLAZA]) {
       expect(rect.x).toBeGreaterThanOrEqual(0);
       expect(rect.y).toBeGreaterThanOrEqual(0);
       expect(rect.x + rect.width).toBeLessThanOrEqual(MAP_WIDTH);
@@ -223,5 +233,32 @@ describe("ground layout", () => {
         );
       }
     }
+  });
+
+  it("keeps the pond an independent still-water body away from the stream and connected by no extra crossing", () => {
+    // 池塘整块都在地图内，且中心确实按池塘判定命中。
+    expect(POND.cx - POND.rx - POND.bankWidth).toBeGreaterThan(0);
+    expect(POND.cy - POND.ry - POND.bankWidth).toBeGreaterThan(0);
+    expect(POND.cx + POND.rx + POND.bankWidth).toBeLessThan(MAP_WIDTH);
+    expect(POND.cy + POND.ry + POND.bankWidth).toBeLessThan(MAP_HEIGHT);
+    expect(insidePond(POND.cx, POND.cy)).toBe(true);
+
+    // 池塘与溪流之间必须留有草地间隔，不能相连；溪流中心线也不进入池塘。
+    const streamClearance = STREAM.width / 2 + STREAM.bankWidth;
+    for (let y = POND.cy - POND.ry - POND.bankWidth; y <= POND.cy + POND.ry + POND.bankWidth; y++) {
+      if (y < 0 || y >= MAP_HEIGHT) continue;
+      const vertical = (y - POND.cy) / (POND.ry + POND.bankWidth);
+      if (Math.abs(vertical) >= 1) continue;
+      const pondRight = POND.cx + (POND.rx + POND.bankWidth) * Math.sqrt(1 - vertical * vertical);
+      const streamLeft = streamCenterXAt(y) - streamClearance;
+      expect(streamLeft - pondRight, `第 ${y} 行池塘与溪流挨在一起`).toBeGreaterThan(24);
+    }
+
+    // 集市广场比原有石板广场更大，且两者的联络土路两端都伸进铺装范围。
+    expect(MARKET_PLAZA.width * MARKET_PLAZA.height).toBeGreaterThan(PLAZA.width * PLAZA.height * 2);
+    expect(rectContains(PLAZA, MARKET_ROAD.points[0]!.x, MARKET_ROAD.points[0]!.y)).toBe(true);
+    expect(
+      rectContains(MARKET_PLAZA, MARKET_ROAD.points[MARKET_ROAD.points.length - 1]!.x, MARKET_ROAD.points[MARKET_ROAD.points.length - 1]!.y),
+    ).toBe(true);
   });
 });

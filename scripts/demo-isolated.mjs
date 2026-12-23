@@ -210,8 +210,8 @@ async function main() {
     const townResponse = await fetchJsonWithRetry(`http://127.0.0.1:${String(port)}/api/v1/town`);
     assert(townResponse.status === 200, `town API should return 200, got ${String(townResponse.status)}`);
     assert(
-      townResponse.body.town && townResponse.body.town.plots.length === 10,
-      'town should expose 10 preset plots',
+      townResponse.body.town && townResponse.body.town.plots.length === 16,
+      'town should expose 16 preset plots',
     );
     return status;
   };

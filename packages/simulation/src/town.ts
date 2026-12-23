@@ -9,7 +9,7 @@ import {
 export const TOWN_ID = '6f1d3c1e-0b2a-4d55-9a41-1f0f2b8f7c11';
 export const TOWN_NAME = '溪畔花田';
 
-/** 小镇范围与俯视地图共用同一套像素尺寸（64×36 瓦片 × 16 像素 = 1024×576）。 */
+/** 小镇范围与俯视地图共用同一套像素尺寸（96×54 瓦片 × 16 像素 = 1536×864）。 */
 export const TOWN_WIDTH = MAP_WIDTH;
 export const TOWN_HEIGHT = MAP_HEIGHT;
 
@@ -20,23 +20,29 @@ export const PLOT_WIDTH = PLOT_TILE_WIDTH * MAP_TILE_SIZE;
 export const PLOT_HEIGHT = PLOT_TILE_HEIGHT * MAP_TILE_SIZE;
 
 /**
- * 10 个小屋地块在地图瓦片网格上的左上角（列、行，0 起）。
- * 这些位置避开了溪流与岸线、石板主街、石板广场、桥位、全部土路，
- * 也避开了 13 件素材排版表里所有精灵的实际绘制包围盒（房屋、46 棵树、
- * 小道具与 100 簇花草）；排版表中 4 簇花草与 1 丛灌木已为地块让位微调，
- * 数量与分区保持不变（树 46 / 花 100）。
+ * 16 个小屋地块在地图瓦片网格上的左上角（列、行，0 起）。
+ * 前 8 个组成主街/东侧组团，后 8 个组成西岸/南侧组团；
+ * 这些位置避开了溪流与岸线、石板主街、石板广场、集市广场、池塘、桥位、全部土路，
+ * 也避开了 13 件素材排版表里所有精灵的实际绘制包围盒（房屋、104 棵树、
+ * 小道具与 225 簇花草）。
  */
 export const PLOT_TILE_ORIGINS: readonly { col: number; row: number }[] = [
-  { col: 0, row: 1 },
-  { col: 54, row: 16 },
-  { col: 1, row: 17 },
-  { col: 41, row: 19 },
-  { col: 11, row: 22 },
-  { col: 59, row: 23 },
-  { col: 41, row: 30 },
-  { col: 11, row: 32 },
-  { col: 19, row: 32 },
-  { col: 55, row: 32 },
+  { col: 63, row: 0 },
+  { col: 70, row: 0 },
+  { col: 78, row: 0 },
+  { col: 86, row: 0 },
+  { col: 67, row: 9 },
+  { col: 66, row: 30 },
+  { col: 90, row: 16 },
+  { col: 90, row: 28 },
+  { col: 6, row: 2 },
+  { col: 20, row: 1 },
+  { col: 34, row: 2 },
+  { col: 6, row: 14 },
+  { col: 22, row: 14 },
+  { col: 34, row: 16 },
+  { col: 8, row: 48 },
+  { col: 76, row: 48 },
 ];
 
 export const PLOT_COUNT = PLOT_TILE_ORIGINS.length;
@@ -75,7 +81,7 @@ export function plotIdForIndex(index: number): string {
   ].join('-');
 }
 
-/** 10 个预设地块的完整布局；顺序即 plotIndex，客户端与小屋归属都以此为准。 */
+/** 16 个预设地块的完整布局；顺序即 plotIndex，客户端与小屋归属都以此为准。 */
 export const DEFAULT_PLOTS: readonly Plot[] = PLOT_TILE_ORIGINS.map((origin, index) => ({
   id: plotIdForIndex(index),
   plotIndex: index,

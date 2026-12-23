@@ -68,7 +68,7 @@ export function createSpriteCache(sprite: RgbaImage, anchor?: SpriteAnchor): Tur
 
 /**
  * 建一个俯视小镇骨架：默认 320×180，也可传入全屏自适应的逻辑分辨率。
- * squash 0.97、相机初始落在东岸北部主街西段、相机边界卡住地图四边；
+ * squash 0.97、相机初始落在石板广场旁的新主街西段、相机边界卡住地图四边；
  * 全屏自适应时取景范围随逻辑尺寸变化，边界保证整块画布落在地图内。
  */
 export function createTownScene(
@@ -133,7 +133,7 @@ export function renderTown(scene: Scene, ground?: RgbaImage, leaves?: FallingLea
 }
 
 /**
- * 把 1024×576 的地面底图按相机原点裁一块画到逻辑画布上（尺寸随自适应视图变化）。
+ * 把 1536×864 的地面底图按相机原点裁一块画到逻辑画布上（尺寸随自适应视图变化）。
  * 横向世界坐标 1:1 映射到屏幕，纵向按 squash 压缩，和精灵的世界坐标保持同一套换算；
  * 越界的行列留空，相机边界正确时不会发生。
  */

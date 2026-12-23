@@ -36,9 +36,9 @@ export function normalizeNickname(raw: string): string | null {
 /** 地图瓦片边长（像素）：小镇地图与地块坐标都以它为对齐单位。 */
 export const MAP_TILE_SIZE = 16 as const;
 /** 地图横向瓦片数。 */
-export const MAP_TILES_X = 64 as const;
+export const MAP_TILES_X = 96 as const;
 /** 地图纵向瓦片数。 */
-export const MAP_TILES_Y = 36 as const;
+export const MAP_TILES_Y = 54 as const;
 /** 地图总宽度（像素），与地面底图和场景世界坐标同一套单位。 */
 export const MAP_WIDTH = MAP_TILE_SIZE * MAP_TILES_X;
 /** 地图总高度（像素）。 */

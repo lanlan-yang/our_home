@@ -45,7 +45,7 @@ function countBrokenPixels(pixels: Uint32Array): { fallback: number; transparent
 }
 
 describe("town scene skeleton", () => {
-  it("creates a 320x180 canvas with squash 0.97 and the initial east-street camera", () => {
+  it("creates a 320x180 canvas with squash 0.97 and the initial main-street camera", () => {
     // 建出的场景骨架应是 320×180 逻辑画布，并带上固定的 squash 与初始相机。
     const scene = createTownScene();
 
@@ -95,8 +95,8 @@ describe("town scene skeleton", () => {
     expect(bounds.maxX).toBe(MAP_WIDTH - viewWidth / 2);
     expect(bounds.minY).toBeCloseTo(viewHeight / 2 / TOWN_SQUASH, 8);
     expect(bounds.maxY).toBeCloseTo(MAP_HEIGHT - viewHeight / 2 / TOWN_SQUASH, 8);
-    // 初始相机 785,96 超出 480×300 的边界，应被夹到地图右上合法位置。
-    expect(scene.camera.x).toBe(bounds.maxX);
+    // 初始相机 y 小于 480×300 视野的上边界，应被夹到合法位置；x 保持在初始主街位置。
+    expect(scene.camera.x).toBe(TOWN_INITIAL_CAMERA.x);
     expect(scene.camera.y).toBeCloseTo(bounds.minY, 8);
 
     // 视野变大后四角仍要完全被地面铺满，不能露背景色或透明像素。

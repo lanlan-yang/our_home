@@ -1,6 +1,6 @@
 /**
  * 俯视小镇的骨架常量：逻辑画布、地图格数与像素尺寸、投影 squash。
- * 地图比逻辑画布大，逻辑画布在这里是相机的取景框；瓦片 16 像素，地图 64×36 格 = 1024×576。
+ * 地图比逻辑画布大，逻辑画布在这里是相机的取景框；瓦片 16 像素，地图 96×54 格 = 1536×864。
  */
 import { packRgba } from "ply2d";
 import {
@@ -20,10 +20,10 @@ export const LOGICAL_HEIGHT = 180;
 /** 单格瓦片的像素边长；与协议、模拟包和地块坐标共用同一个来源。 */
 export const TILE_SIZE = MAP_TILE_SIZE;
 
-/** 地图横向格数（64 格 × 16 = 1024 像素）。 */
+/** 地图横向格数（96 格 × 16 = 1536 像素）。 */
 export const MAP_TILES_X = SHARED_MAP_TILES_X;
 
-/** 地图纵向格数（36 格 × 16 = 576 像素）。 */
+/** 地图纵向格数（54 格 × 16 = 864 像素）。 */
 export const MAP_TILES_Y = SHARED_MAP_TILES_Y;
 
 /** 地图总宽度（世界像素），地面底图也是这个宽度。 */
@@ -56,5 +56,5 @@ export const WATER_FRAME_INTERVAL_MS = 140;
 /** 单帧最大步进秒数：切回标签页时不会让相机一下跳出很远。 */
 export const MAX_FRAME_SECONDS = 0.1;
 
-/** 初始相机世界坐标：东岸北部主街西段（广场以东），一屏能看到两栋房屋、水井与主街。 */
-export const TOWN_INITIAL_CAMERA = { x: 785, y: 96 } as const;
+/** 初始相机世界坐标：石板广场东侧的新主街西段，一屏能看到石板广场、两栋房屋与主街。 */
+export const TOWN_INITIAL_CAMERA = { x: 960, y: 125 } as const;

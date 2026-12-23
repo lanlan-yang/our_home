@@ -101,8 +101,8 @@ describe("plant sway baking", () => {
 
     // 五类植物的全部站位都入场，且顺序与排版表一致；初始弯曲量都是 0（中立帧）。
     expect(sway.plants.map((plant) => plant.id)).toEqual(expectedIds);
-    // 高密度排版基线：樱花 14 + 枫树 24 + 绿树 8 + 灌木 8 + 花草 100 = 154 株植物。
-    expect(sway.plants).toHaveLength(154);
+    // 高密度排版基线：樱花 32 + 枫树 54 + 绿树 18 + 灌木 8 + 花草 225 = 337 株植物。
+    expect(sway.plants).toHaveLength(337);
     expect(sway.plants.every((plant) => plant.bend === 0)).toBe(true);
     // 五类植物都配置了微摆参数，其余素材没有配置。
     for (const asset of SWAY_ASSETS) expect(PLANT_SWAY_PROFILES[asset]).toBeDefined();

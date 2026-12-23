@@ -13,15 +13,19 @@ import {
   MAP_HEIGHT,
   MAP_WIDTH,
   TILE_SIZE,
+  TOWN_INITIAL_CAMERA,
 } from "../src/constants";
 import {
   BRIDGE,
   DIRT_PATHS,
   MAIN_STREET,
+  MARKET_PLAZA,
   PLAZA,
+  POND,
   SAKURA_PATH,
   STREAM,
   distanceToPolyline,
+  insidePond,
   rectContains,
 } from "../src/ground-layout";
 import {
@@ -41,30 +45,33 @@ import {
 /** 素材库根目录：排版测试直接读库里提交的 13 件精灵。 */
 const LIBRARY_DIR = fileURLToPath(new URL("../assets/library/", import.meta.url));
 
-/** 分区表里每个素材应出现的次数：13 件素材全部入场，树/花为高密度版。 */
+/** 分区表里每个素材应出现的次数：13 件素材全部入场，树/花为高密度版（树 104 / 花 225）。 */
 const EXPECTED_ASSET_COUNTS: Record<TownAssetId, number> = {
   "house-01": 1,
   "house-02": 1,
   "torii-01": 1,
-  "sakura-01": 14,
-  "maple-01": 24,
-  "tree-04": 8,
+  "sakura-01": 32,
+  "maple-01": 54,
+  "tree-04": 18,
   "bush-02": 8,
   "well-01": 1,
-  "lantern-01": 5,
+  "lantern-01": 7,
   "bridge-01": 1,
-  "fence-01": 6,
-  "stone-04": 8,
-  "flower-01": 100,
+  "fence-01": 8,
+  "stone-04": 10,
+  "flower-01": 225,
 };
 
-/** 分区表里每个分区的实体数：主街 8、木桥 3、樱花道 12、枫林 9、散点 146（含高密度附加树/花）。 */
+/** 分区表里每个分区的实体数：主街 6、石板广场 1、集市广场 5、木桥 3、樱花道 37、枫林 54、池塘 3、散点 258。 */
 const EXPECTED_ZONE_COUNTS = {
-  "east-street": 8,
+  "east-street": 6,
+  "stone-plaza": 1,
+  "market-plaza": 5,
   bridge: 3,
-  "east-sakura": 12,
-  "west-maple": 9,
-  scatter: 146,
+  "east-sakura": 37,
+  "west-maple": 54,
+  pond: 3,
+  scatter: 258,
 } as const;
 
 let sprites: Record<TownAssetId, TownPropImages>;
@@ -106,9 +113,12 @@ describe("town layout table", () => {
     ) as Record<TownAssetId, number>;
     const zoneCounts: Record<keyof typeof EXPECTED_ZONE_COUNTS, number> = {
       "east-street": 0,
+      "stone-plaza": 0,
+      "market-plaza": 0,
       bridge: 0,
       "east-sakura": 0,
       "west-maple": 0,
+      pond: 0,
       scatter: 0,
     };
     for (const placement of TOWN_PLACEMENTS) {
@@ -122,8 +132,8 @@ describe("town layout table", () => {
 
   it("keeps houses and trees on non-overlapping tile footprints inside the map and off the stream", () => {
     const footprinted = TOWN_PLACEMENTS.filter((placement) => placement.footprint);
-    // 48 个整格占位：2 栋房屋、14 棵樱花、24 棵枫树、8 棵绿树。
-    expect(footprinted).toHaveLength(48);
+    // 106 个整格占位：2 栋房屋、32 棵樱花、54 棵枫树、18 棵绿树。
+    expect(footprinted).toHaveLength(106);
     // 占位必须离溪流中心线超过「半宽 + 岸线」，不能压进水面或岸线。
     const streamClearance = STREAM.width / 2 + STREAM.bankWidth;
 
@@ -135,7 +145,7 @@ describe("town layout table", () => {
       // 整格占位的锚点必须正好落在占位底边中心，与脚下站位点一致。
       expect(placement.x, `${placement.id} 锚点应取占位底边中心`).toBe((left + right) / 2);
       expect(placement.y, `${placement.id} 锚点应取占位底边`).toBe(bottom);
-      // 占位四边都要在 1024×576 地图以内。
+      // 占位四边都要在 1536×864 地图以内。
       expect(footprint.col).toBeGreaterThanOrEqual(0);
       expect(footprint.row).toBeGreaterThanOrEqual(0);
       expect(right).toBeLessThanOrEqual(MAP_WIDTH);
@@ -179,9 +189,11 @@ describe("town layout table", () => {
     expect(torii.x).toBe(sakuraEnd.x);
     expect(torii.y).toBe(sakuraEnd.y + TILE_SIZE / 2);
 
-    // 水井落在广场范围内。
+    // 水井落在集市广场范围内，石板广场保留原来的路标石灯笼。
     const well = byId.get("well-01")!;
-    expect(rectContains(PLAZA, well.x, well.y)).toBe(true);
+    expect(rectContains(MARKET_PLAZA, well.x, well.y)).toBe(true);
+    const plazaLantern = byId.get("lantern-03")!;
+    expect(rectContains(PLAZA, plazaLantern.x, plazaLantern.y)).toBe(true);
 
     // 主屋在街北、木屋在街南，两栋房屋隔着石板主街相对。
     const house01 = byId.get("house-01")!;
@@ -202,7 +214,7 @@ describe("town layout table", () => {
 
   it("keeps every sprite inside the map bounds", () => {
     for (const placement of TOWN_PLACEMENTS) {
-      // 按锚点把整张精灵换算成世界像素矩形，四条边都不能出 1024×576 地图。
+      // 按锚点把整张精灵换算成世界像素矩形，四条边都不能出 1536×864 地图。
       const resolved = resolveTownPropSprite(sprites[placement.asset]);
       const left = placement.x - resolved.anchorX;
       const top = placement.y - resolved.anchorY;
@@ -213,17 +225,19 @@ describe("town layout table", () => {
     }
   });
 
-  it("keeps sprites off the water, street, plaza and dirt paths except where they belong", () => {
+  it("keeps sprites off the water, pond, street, plazas and dirt paths except where they belong", () => {
+    const marketMarkers = new Set(["well-01", "lantern-06", "lantern-07", "fence-07", "fence-08"]);
     for (const placement of TOWN_PLACEMENTS) {
       const resolved = resolveTownPropSprite(sprites[placement.asset]);
       const left = placement.x - resolved.anchorX;
       const top = placement.y - resolved.anchorY;
       const { width, height, data } = resolved.image;
-      // 归属例外：木桥跨溪、鸟居立路尽头、主屋屋檐压主街北缘、水井与广场灯笼落广场。
+      // 归属例外：木桥跨溪、鸟居立路尽头、主屋屋檐压主街北缘、石板广场灯笼与集市广场标记落在各自铺装上。
       const isBridge = placement.asset === "bridge-01";
       const isTorii = placement.asset === "torii-01";
       const isHouse = placement.id === "house-01";
-      const isOnPlaza = placement.id === "well-01" || placement.id === "lantern-03";
+      const isOnStonePlaza = placement.id === "lantern-03";
+      const isOnMarketPlaza = marketMarkers.has(placement.id);
 
       // 只检查不透明的精灵像素，透明底下的地面不受影响。
       for (let py = 0; py < height; py++) {
@@ -237,11 +251,17 @@ describe("town layout table", () => {
           if (!isBridge && distanceToPolyline(cx, cy, STREAM.points) <= STREAM.width / 2) {
             throw new Error(`${placement.id} 压到溪水 (${wx},${wy})`);
           }
+          if (insidePond(wx, wy, POND.bankWidth + 8)) {
+            throw new Error(`${placement.id} 压到池塘或岸线 (${wx},${wy})`);
+          }
           if (!isHouse && rectContains(MAIN_STREET, wx, wy)) {
             throw new Error(`${placement.id} 压到主街 (${wx},${wy})`);
           }
-          if (!isOnPlaza && rectContains(PLAZA, wx, wy)) {
-            throw new Error(`${placement.id} 压到广场 (${wx},${wy})`);
+          if (!isOnStonePlaza && rectContains(PLAZA, wx, wy)) {
+            throw new Error(`${placement.id} 压到石板广场 (${wx},${wy})`);
+          }
+          if (!isOnMarketPlaza && rectContains(MARKET_PLAZA, wx, wy)) {
+            throw new Error(`${placement.id} 压到集市广场 (${wx},${wy})`);
           }
           if (!isBridge && !isTorii) {
             for (const stroke of DIRT_PATHS) {
@@ -257,7 +277,7 @@ describe("town layout table", () => {
 });
 
 describe("house plots on the town map", () => {
-  it("uses the same 1024x576 tile coordinate system as the map", () => {
+  it("uses the same 1536x864 tile coordinate system as the map", () => {
     expect(DEFAULT_PLOTS).toHaveLength(PLOT_COUNT);
     expect(TOWN_WIDTH).toBe(MAP_WIDTH);
     expect(TOWN_HEIGHT).toBe(MAP_HEIGHT);
@@ -273,10 +293,10 @@ describe("house plots on the town map", () => {
     }
   });
 
-  it("keeps plots off terrain and clear of the 46-tree / 100-flower layout baseline", () => {
+  it("keeps plots off terrain and clear of the 104-tree / 225-flower layout baseline", () => {
     const streamClearance = STREAM.width / 2 + STREAM.bankWidth;
     for (const plot of DEFAULT_PLOTS) {
-      // 逐像素避开溪流与岸线、主街、广场、桥位和全部土路。
+      // 逐像素避开溪流与岸线、池塘、主街、石板/集市广场、桥位和全部土路。
       for (let y = plot.y; y < plot.y + plot.height; y++) {
         for (let x = plot.x; x < plot.x + plot.width; x++) {
           const cx = x + 0.5;
@@ -284,11 +304,17 @@ describe("house plots on the town map", () => {
           if (distanceToPolyline(cx, cy, STREAM.points) <= streamClearance) {
             throw new Error(`${plot.label} 压进溪流或岸线 (${x},${y})`);
           }
+          if (insidePond(x, y, POND.bankWidth + 8)) {
+            throw new Error(`${plot.label} 压到池塘或岸线 (${x},${y})`);
+          }
           if (rectContains(MAIN_STREET, x, y)) {
             throw new Error(`${plot.label} 压到主街 (${x},${y})`);
           }
           if (rectContains(PLAZA, x, y)) {
-            throw new Error(`${plot.label} 压到广场 (${x},${y})`);
+            throw new Error(`${plot.label} 压到石板广场 (${x},${y})`);
+          }
+          if (rectContains(MARKET_PLAZA, x, y)) {
+            throw new Error(`${plot.label} 压到集市广场 (${x},${y})`);
           }
           if (rectContains(BRIDGE, x, y)) {
             throw new Error(`${plot.label} 压到桥位 (${x},${y})`);
@@ -302,7 +328,7 @@ describe("house plots on the town map", () => {
       }
 
       // 按精灵实际绘制范围（底边中心锚点 + 图像宽高）检查，不压任何现有素材，
-      // 包括 46 棵树、房屋、小道具与 100 簇花草，保证画面不叠穿。
+      // 包括 104 棵树、房屋、小道具与 225 簇花草，保证画面不叠穿。
       for (const placement of TOWN_PLACEMENTS) {
         const resolved = resolveTownPropSprite(sprites[placement.asset]);
         const left = placement.x - resolved.anchorX;
@@ -421,15 +447,15 @@ describe("town layout in the scene", () => {
     }
   });
 
-  it("frames both houses, the well, the main street and the plaza on the initial screen", () => {
+  it("frames both houses, the main street and the stone plaza on the initial screen", () => {
     const scene = createTownScene();
     populateTownLayout(scene, sprites);
     renderTown(scene, ground);
     // 渲染时相机原点按整像素取整，精灵矩形也要用同一套原点换算。
     const origin = scene.camera.quantizedOrigin(LOGICAL_WIDTH, LOGICAL_HEIGHT, 1);
 
-    // 两栋房屋与水井必须整件落在初始 320×180 取景框里，并真实画到画面上。
-    for (const id of ["house-01", "house-02", "well-01"]) {
+    // 两栋房屋必须整件落在初始 320×180 取景框里，并真实画到画面上。
+    for (const id of ["house-01", "house-02"]) {
       const placement = TOWN_PLACEMENTS.find((candidate) => candidate.id === id);
       if (!placement) throw new Error(`排版表缺少 ${id}`);
       const resolved = resolveTownPropSprite(sprites[placement.asset]);
@@ -478,8 +504,8 @@ describe("town layout in the scene", () => {
     ).toBe(true);
   });
 
-  it("frames both houses, the well, the main street and the plaza in the 480x300 fullscreen view", () => {
-    // 全屏自适应在 1440×900 窗口下落到 480×300；初始相机被夹到地图右缘与北缘。
+  it("frames both houses, the main street and the stone plaza in the 480x300 fullscreen view", () => {
+    // 全屏自适应在 1440×900 窗口下落到 480×300；初始相机 y 被夹到地图北缘，x 保持在主街西段。
     const viewWidth = 480;
     const viewHeight = 300;
     const scene = createTownScene(viewWidth, viewHeight);
@@ -487,12 +513,12 @@ describe("town layout in the scene", () => {
     renderTown(scene, ground);
     const bounds = scene.camera.bounds;
     if (!bounds) throw new Error("小镇场景必须带相机边界");
-    expect(scene.camera.x).toBe(bounds.maxX);
+    expect(scene.camera.x).toBe(TOWN_INITIAL_CAMERA.x);
     expect(scene.camera.y).toBeCloseTo(bounds.minY, 8);
     const origin = scene.camera.quantizedOrigin(viewWidth, viewHeight, 1);
 
-    // 两栋房屋与水井都应整件落在 480×300 取景框里，并真实画到画面上。
-    for (const id of ["house-01", "house-02", "well-01"]) {
+    // 两栋房屋都应整件落在 480×300 取景框里，并真实画到画面上。
+    for (const id of ["house-01", "house-02"]) {
       const placement = TOWN_PLACEMENTS.find((candidate) => candidate.id === id);
       if (!placement) throw new Error(`排版表缺少 ${id}`);
       const resolved = resolveTownPropSprite(sprites[placement.asset]);
@@ -621,7 +647,7 @@ describe("town layout in the scene", () => {
     populateTownLayout(scene, sprites);
 
     // 东岸南部樱花道：暖粉像素应成片出现。
-    scene.camera.snap(820, 380);
+    scene.camera.snap(1240, 420);
     renderTown(scene, ground);
     const pink = countPixels(
       scene.stage.buf32,
@@ -631,7 +657,7 @@ describe("town layout in the scene", () => {
     expect(countExactColor(scene.stage.buf32, BACKGROUND_COLOR), "画面不应露出兜底底色").toBe(0);
 
     // 西岸枫林：橙红像素应成片出现。
-    scene.camera.snap(340, 380);
+    scene.camera.snap(350, 420);
     renderTown(scene, ground);
     const orange = countPixels(
       scene.stage.buf32,
@@ -641,7 +667,7 @@ describe("town layout in the scene", () => {
     expect(countExactColor(scene.stage.buf32, BACKGROUND_COLOR), "画面不应露出兜底底色").toBe(0);
 
     // 溪流中段：蓝绿色水面像素应成片出现，且画面不露兜底底色。
-    scene.camera.snap(512, 288);
+    scene.camera.snap(740, 432);
     renderTown(scene, ground);
     const blue = countPixels(
       scene.stage.buf32,

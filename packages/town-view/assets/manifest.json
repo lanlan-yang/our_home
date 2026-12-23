@@ -81,8 +81,8 @@
         "palette": "草地 7 + 小花 4 + 溪水 6 + 岸线 4 + 碎石 2 + 街面 6 + 土路 3",
         "toneSource": "key-art-03",
         "maxColors": 64,
-        "outputWidth": 1024,
-        "outputHeight": 576
+        "outputWidth": 1536,
+        "outputHeight": 864
       },
       "generatedAt": "2026-12-22"
     },

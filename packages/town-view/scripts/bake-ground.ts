@@ -1,5 +1,5 @@
 /**
- * 地面底图烘焙命令行工具：把 1024×576 的地面连同水面动画的每一帧写进素材库。
+ * 地面底图烘焙命令行工具：把 1536×864 的地面连同水面动画的每一帧写进素材库。
  * 同一份参数重跑逐像素一致，产物直接进版本库。
  */
 import { mkdir, writeFile } from "node:fs/promises";
@@ -20,7 +20,7 @@ function groundFrameFile(frame: number): string {
 const USAGE = `用法：npm run bake:ground -w @our-town/town-view -- [--dir <输出目录>]
 
   --dir   地面底图目录，默认 assets/library/ground-01/
-          产出四帧 ground-0.png 到 ground-3.png（1024×576）`;
+          产出四帧 ground-0.png 到 ground-3.png（1536×864）`;
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);

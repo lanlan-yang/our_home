@@ -11,19 +11,19 @@ import {
   plotIdForIndex,
 } from '../src/town.js';
 
-/** 地图规格：64×36 个 16 像素瓦片，共 1024×576 地图像素。 */
+/** 地图规格：96×54 个 16 像素瓦片，共 1536×864 地图像素。 */
 const MAP_TILE_SIZE = 16;
-const MAP_WIDTH = 1024;
-const MAP_HEIGHT = 576;
+const MAP_WIDTH = 1536;
+const MAP_HEIGHT = 864;
 
-test('小镇尺寸就是俯视地图的像素尺寸（64×36 瓦片）', () => {
+test('小镇尺寸就是俯视地图的像素尺寸（96×54 瓦片）', () => {
   assert.equal(TOWN_WIDTH, MAP_WIDTH);
   assert.equal(TOWN_HEIGHT, MAP_HEIGHT);
 });
 
-test('小镇有 10 个地块，序号与 id 都唯一', () => {
+test('小镇有 16 个地块，序号与 id 都唯一', () => {
   assert.equal(DEFAULT_PLOTS.length, PLOT_COUNT);
-  assert.equal(DEFAULT_PLOTS.length, 10);
+  assert.equal(DEFAULT_PLOTS.length, 16);
   assert.equal(new Set(DEFAULT_PLOTS.map((plot) => plot.id)).size, PLOT_COUNT);
   assert.equal(new Set(DEFAULT_PLOTS.map((plot) => plot.plotIndex)).size, PLOT_COUNT);
   DEFAULT_PLOTS.forEach((plot, index) => {
@@ -63,7 +63,7 @@ test('协议拒绝未对齐瓦片或超出地图范围的地块', () => {
   );
 });
 
-test('地块全部落在 1024×576 地图范围内且互不重叠', () => {
+test('地块全部落在 1536×864 地图范围内且互不重叠', () => {
   for (const plot of DEFAULT_PLOTS) {
     assert.ok(plot.x >= 0 && plot.y >= 0);
     assert.ok(plot.width > 0 && plot.height > 0);

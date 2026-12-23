@@ -97,7 +97,7 @@ function appliedVersions(db: DatabaseSync): number[] {
   return rows.map((row) => row.version);
 }
 
-/** 幂等初始化：唯一小镇与 10 个预设地块，重复执行不产生重复实体。 */
+/** 幂等初始化：唯一小镇与 16 个预设地块，重复执行不产生重复实体。 */
 function bootstrapTown(db: DatabaseSync): void {
   const now = new Date().toISOString();
   const insertTown = db.prepare(

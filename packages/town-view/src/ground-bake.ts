@@ -2,17 +2,19 @@
  * 地面底图的确定性烘焙：草地、石板铺装、土路、溪流与岸线全部由代码画出来，
  * 不依赖任何外部材质样张。同一份参数重跑逐像素一致，产物直接进版本库并被测试比对。
  *
- * 溪流是唯一的动画部分：`GROUND_FRAME_COUNT` 帧共用同一张草地与岸线，只有水面波纹每帧向下游移动，
- * 帧间隔循环播放就是活水。
+ * 溪流与池塘是动画部分：`GROUND_FRAME_COUNT` 帧共用同一张草地、铺装、溪流岸线与池塘岸线，
+ * 只有水面波纹每帧变化，帧间隔循环播放就是活水。
  */
 import type { RgbaImage } from "ply2d";
 import { rgbKey, type RgbColor } from "./color.ts";
 import { MAP_HEIGHT, MAP_WIDTH } from "./constants.ts";
-import { forEachPixel, paintGrass, paintStream } from "./ground-paint.ts";
+import { forEachPixel, paintGrass, paintPond, paintStream } from "./ground-paint.ts";
 import {
   DIRT_PATHS,
   MAIN_STREET,
+  MARKET_PLAZA,
   PLAZA,
+  POND,
   STREAM,
   distanceToPolyline,
   rectContains,
@@ -261,7 +263,7 @@ function drawStoneArea(image: RgbaImage, rects: GroundRect[]): void {
   });
 }
 
-/** 不含水的一层：草地、土路、石板主街与广场。四帧共用这一层，避免重复画四遍草地。 */
+/** 不含水的一层：草地、土路、石板主街、石板广场与集市广场。四帧共用这一层。 */
 function bakeGroundBase(): RgbaImage {
   const ground: RgbaImage = {
     width: MAP_WIDTH,
@@ -270,12 +272,12 @@ function bakeGroundBase(): RgbaImage {
   };
   paintGrass(ground);
   for (const path of DIRT_PATHS) drawDirtStroke(ground, path);
-  drawStoneArea(ground, [MAIN_STREET, PLAZA]);
+  drawStoneArea(ground, [MAIN_STREET, PLAZA, MARKET_PLAZA]);
   return ground;
 }
 
 /**
- * 烘全部水面动画帧。四帧的草地、石板与岸线逐像素一致，只有水面波纹不同，
+ * 烘全部水面动画帧。四帧的草地、石板、池塘岸线与溪流岸线逐像素一致，只有水面波纹不同，
  * 播放时岸不动、水在流。
  */
 export function bakeGroundFrames(): RgbaImage[] {
@@ -287,6 +289,7 @@ export function bakeGroundFrames(): RgbaImage[] {
       data: new Uint8ClampedArray(base.data),
     };
     paintStream(ground, STREAM, frame, GROUND_FRAME_COUNT);
+    paintPond(ground, POND, frame, GROUND_FRAME_COUNT);
     return ground;
   });
 }

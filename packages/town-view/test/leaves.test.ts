@@ -110,7 +110,7 @@ describe("falling leaves setup", () => {
 
   it("uses pink petals east of the stream and red maple leaves west", () => {
     // 整张地图都在视野内时，东西两岸同时出现两种颗粒，且各自落在溪流正确的一侧。
-    const mapView: LeafView = { width: 1024, height: 576, left: 0, right: 1024, top: 0, bottom: 576 };
+    const mapView: LeafView = { width: 1536, height: 864, left: 0, right: 1536, top: 0, bottom: 864 };
     const falling = createFallingLeaves(mapView);
     const kinds = new Set(falling.leaves.map((leaf) => leaf.kind));
     expect(kinds).toEqual(new Set(["petal", "maple"]));
@@ -120,7 +120,7 @@ describe("falling leaves setup", () => {
     }
 
     // 相机只看东岸时全部飘粉；只看西岸时全部飘红。
-    const east = createFallingLeaves(makeView(400, 300, 624, 100));
+    const east = createFallingLeaves(makeView(400, 300, 1000, 100));
     expect(east.leaves.every((leaf) => leaf.kind === "petal")).toBe(true);
     const west = createFallingLeaves(makeView(400, 300, 0, 100));
     expect(west.leaves.every((leaf) => leaf.kind === "maple")).toBe(true);

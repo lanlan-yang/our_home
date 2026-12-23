@@ -292,6 +292,68 @@ export function paintStream(
   });
 }
 
+/** 池塘的作画参数：几何沿用 ground-layout 里的椭圆。 */
+export interface PondPaint {
+  /** 椭圆中心横坐标（像素）。 */
+  cx: number;
+  /** 椭圆中心纵坐标（像素）。 */
+  cy: number;
+  /** 横向半轴（像素）。 */
+  rx: number;
+  /** 纵向半轴（像素）。 */
+  ry: number;
+  /** 单侧岸线宽度（像素）。 */
+  bankWidth: number;
+}
+
+/**
+ * 画一帧池塘：与溪流共用同一套水色、岸线色与波纹画法，边缘按噪声缓慢起伏形成自然岸线。
+ * `frame` 只影响内部波纹，水岸轮廓每帧完全一致。
+ */
+export function paintPond(
+  image: RgbaImage,
+  pond: PondPaint,
+  frame = 0,
+  frameCount = 1,
+): void {
+  const margin = pond.bankWidth + 6;
+  const drift = (frame / Math.max(1, frameCount)) * WAVE_SEGMENT;
+  // 归一化半径到像素距离的局部比例：椭圆四角的岸线宽度更接近名义像素宽度。
+  const minRadius = Math.min(pond.rx, pond.ry);
+  forEachPixel(
+    image,
+    pond.cx - pond.rx - margin,
+    pond.cy - pond.ry - margin,
+    pond.cx + pond.rx + margin,
+    pond.cy + pond.ry + margin,
+    (x, y) => {
+      const dx = x + 0.5 - pond.cx;
+      const dy = y + 0.5 - pond.cy;
+      const r = Math.hypot(dx / pond.rx, dy / pond.ry);
+      // 岸线内侧随位置缓慢摆动，过渡自然，不出现尺子画出的椭圆硬边。
+      const wobble =
+        (valueNoise(x, y, 34, 95) - 0.5) * 0.12 + (valueNoise(x, y, 13, 96) - 0.5) * 0.05;
+      const edge = 1 + wobble;
+      const gradient = Math.hypot(dx / (pond.rx * pond.rx), dy / (pond.ry * pond.ry));
+      // 沿椭圆法线方向把归一化半径换算成像素距离；中心附近退化时退回短半轴。
+      const localScale = gradient > 1e-9 ? Math.max(r, 1e-6) / gradient : minRadius;
+      const edgePx = edge * localScale;
+      const pixelRadius = r * localScale;
+      if (r <= edge) {
+        paintWaterPixel(image, x, y, pixelRadius, dx, dy + dx * 0.12, edgePx, drift);
+        return;
+      }
+      const fromWater = pixelRadius - edgePx;
+      if (fromWater > pond.bankWidth) return;
+      // 岸线外缘留出锯齿缺口，让底下的草地与草叶露出来。
+      if (fromWater > pond.bankWidth - 1.6 && hash2(Math.floor(x / 2), Math.floor(y / 2), 91) < 0.5) {
+        return;
+      }
+      paintBankPixel(image, x, y, edgePx + fromWater, edgePx, edgePx + pond.bankWidth);
+    },
+  );
+}
+
 /**
  * 水中的一个像素：底色只分「中间水色」与「深处的暗水」两档，深浅交界用二维噪声拖成不规则形状；
  * 岸脚压一圈暗水当作岸影，再叠一层沿流向排开的短波纹。
