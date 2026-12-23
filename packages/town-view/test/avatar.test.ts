@@ -57,6 +57,8 @@ interface AvatarProcessingEntry {
   anchorY?: number;
   /** 颜色上限。 */
   maxColors?: number;
+  /** 是否把层精灵左右镜像后输出。 */
+  mirrorX?: boolean;
   /** 换色记录。 */
   recolor?: {
     fabricOnly?: boolean;
@@ -535,6 +537,18 @@ describe("avatar layer sprites", () => {
     expect(pixelDifference(short, long), "短发与长发的差异").toBeGreaterThanOrEqual(30);
     expect(pixelDifference(short, bun), "短发与丸子头的差异").toBeGreaterThanOrEqual(30);
     expect(pixelDifference(long, bun), "长发与丸子头的差异").toBeGreaterThanOrEqual(30);
+  });
+
+  it("hangs the ponytail on the viewer's right after mirroring its raw sprite", async () => {
+    const ponytail = await readLibrarySprite("avatar-hair-ponytail", "sprite-brown.png");
+    const midX = AVATAR_CANVAS_WIDTH / 2;
+    const left = countOpaque(ponytail, (x) => x < midX);
+    const right = countOpaque(ponytail, (x) => x >= midX);
+    expect(right, "马尾辫子应垂在画面右侧").toBeGreaterThan(left);
+    // 肩线附近的尾梢必须整段落在右半侧，不再甩到左边。
+    expect(countOpaque(ponytail, (x, y) => y >= 18 && x < midX), "尾梢不该甩到左侧").toBe(0);
+    const entry = (await avatarEntries()).find((candidate) => candidate.id === "avatar-hair-ponytail");
+    expect(entry?.processing?.mirrorX, "马尾朝向应由处理参数记录").toBe(true);
   });
 
   it("keeps facial-hair states distinguishable and never covers the eyes", async () => {

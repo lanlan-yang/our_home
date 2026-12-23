@@ -69,6 +69,8 @@ interface AvatarProcessing {
   anchorY: number;
   /** 层精灵调色板颜色上限。 */
   maxColors: number;
+  /** 是否把提取出的层左右镜像后输出，用来纠正生成素材的朝向。 */
+  mirrorX?: boolean;
   /** 对齐搜索允许的最大位移像素数。 */
   alignSearch?: number;
   /** 从哪一行开始用身体像素判断对齐。 */
@@ -285,6 +287,23 @@ function shiftCanvas(image: RgbaImage, dx: number, dy: number): RgbaImage {
     }
   }
   return shifted;
+}
+
+/** 把画布水平镜像，用来纠正生成素材的左右朝向。 */
+function mirrorCanvasX(image: RgbaImage): RgbaImage {
+  const { width, height } = image;
+  const mirrored: RgbaImage = { width, height, data: new Uint8ClampedArray(width * height * 4) };
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const src = (y * width + (width - 1 - x)) * 4;
+      const dst = (y * width + x) * 4;
+      mirrored.data[dst] = image.data[src] ?? 0;
+      mirrored.data[dst + 1] = image.data[src + 1] ?? 0;
+      mirrored.data[dst + 2] = image.data[src + 2] ?? 0;
+      mirrored.data[dst + 3] = image.data[src + 3] ?? 0;
+    }
+  }
+  return mirrored;
 }
 
 /** 丢点点连通域：8 邻域里连成一片的掩码像素，小于 minComponent 的整块丢弃。 */
@@ -541,7 +560,8 @@ async function processAsset(manifest: Manifest, name: string, outDirOverride?: s
     const baseRawCanvas = sampleToCanvas(baseKeyed, transform, processing);
     const variantKeyed = await readKeyedRaw(rawPath, processing);
     const variantCanvas = sampleToCanvas(variantKeyed, transform, processing);
-    const layer = extractLayer(baseRawCanvas, variantCanvas, processing);
+    const extracted = extractLayer(baseRawCanvas, variantCanvas, processing);
+    const layer = processing.mirrorX ? mirrorCanvasX(extracted) : extracted;
     if (processing.recolor) {
       const variants = recolorLayer(layer, processing.recolor, processing.canvasWidth, processing.canvasHeight);
       for (const sprite of variants.values()) assertCanvas(sprite, processing);

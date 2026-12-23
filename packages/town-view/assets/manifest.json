@@ -1014,6 +1014,7 @@
         "outputWidth": 40,
         "outputHeight": 56,
         "maxColors": 24,
+        "mirrorX": true,
         "alignSearch": 1,
         "alignFromY": 26,
         "alignThreshold": 40,
