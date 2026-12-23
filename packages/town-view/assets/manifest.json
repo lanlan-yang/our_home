@@ -1015,6 +1015,7 @@
         "outputHeight": 56,
         "maxColors": 24,
         "mirrorX": true,
+        "capFrom": "avatar-hair-short",
         "alignSearch": 1,
         "alignFromY": 26,
         "alignThreshold": 40,

@@ -71,6 +71,8 @@ interface AvatarProcessing {
   maxColors: number;
   /** 是否把提取出的层左右镜像后输出，用来纠正生成素材的朝向。 */
   mirrorX?: boolean;
+  /** 用另一件发型素材的精灵补齐本层缺少的头顶与发际线覆盖。 */
+  capFrom?: string;
   /** 对齐搜索允许的最大位移像素数。 */
   alignSearch?: number;
   /** 从哪一行开始用身体像素判断对齐。 */
@@ -304,6 +306,22 @@ function mirrorCanvasX(image: RgbaImage): RgbaImage {
     }
   }
   return mirrored;
+}
+
+/** 用另一件发型精灵补齐本层透明的头顶与发际线像素，已有像素保持不变。 */
+function fillFromCap(layer: RgbaImage, cap: RgbaImage, processing: AvatarProcessing): RgbaImage {
+  if (cap.width !== processing.canvasWidth || cap.height !== processing.canvasHeight) {
+    throw new Error(`补齐发型的精灵尺寸 ${cap.width}x${cap.height} 与统一画布不一致`);
+  }
+  const merged: RgbaImage = { width: layer.width, height: layer.height, data: new Uint8ClampedArray(layer.data) };
+  for (let i = 0; i < layer.data.length; i += 4) {
+    if ((merged.data[i + 3] ?? 0) !== 0 || (cap.data[i + 3] ?? 0) === 0) continue;
+    merged.data[i] = cap.data[i] ?? 0;
+    merged.data[i + 1] = cap.data[i + 1] ?? 0;
+    merged.data[i + 2] = cap.data[i + 2] ?? 0;
+    merged.data[i + 3] = cap.data[i + 3] ?? 0;
+  }
+  return merged;
 }
 
 /** 丢点点连通域：8 邻域里连成一片的掩码像素，小于 minComponent 的整块丢弃。 */
@@ -561,7 +579,14 @@ async function processAsset(manifest: Manifest, name: string, outDirOverride?: s
     const variantKeyed = await readKeyedRaw(rawPath, processing);
     const variantCanvas = sampleToCanvas(variantKeyed, transform, processing);
     const extracted = extractLayer(baseRawCanvas, variantCanvas, processing);
-    const layer = processing.mirrorX ? mirrorCanvasX(extracted) : extracted;
+    const capped = processing.capFrom
+      ? fillFromCap(
+          extracted,
+          await decodePng(new Uint8Array(await readFile(join(LIBRARY_DIR, processing.capFrom, "sprite.png")))),
+          processing,
+        )
+      : extracted;
+    const layer = processing.mirrorX ? mirrorCanvasX(capped) : capped;
     if (processing.recolor) {
       const variants = recolorLayer(layer, processing.recolor, processing.canvasWidth, processing.canvasHeight);
       for (const sprite of variants.values()) assertCanvas(sprite, processing);

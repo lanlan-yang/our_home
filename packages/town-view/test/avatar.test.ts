@@ -59,6 +59,8 @@ interface AvatarProcessingEntry {
   maxColors?: number;
   /** 是否把层精灵左右镜像后输出。 */
   mirrorX?: boolean;
+  /** 用哪件发型素材补齐本层缺少的发际线。 */
+  capFrom?: string;
   /** 换色记录。 */
   recolor?: {
     fabricOnly?: boolean;
@@ -545,10 +547,14 @@ describe("avatar layer sprites", () => {
     const left = countOpaque(ponytail, (x) => x < midX);
     const right = countOpaque(ponytail, (x) => x >= midX);
     expect(right, "马尾辫子应垂在画面右侧").toBeGreaterThan(left);
-    // 肩线附近的尾梢必须整段落在右半侧，不再甩到左边。
-    expect(countOpaque(ponytail, (x, y) => y >= 18 && x < midX), "尾梢不该甩到左侧").toBe(0);
+    // 肩线附近的尾梢必须整段落在右半侧，不再甩到左边（第 18 行左侧是短发鬓角，不算尾梢）。
+    expect(countOpaque(ponytail, (x, y) => y >= 19 && x < midX), "尾梢不该甩到左侧").toBe(0);
     const entry = (await avatarEntries()).find((candidate) => candidate.id === "avatar-hair-ponytail");
     expect(entry?.processing?.mirrorX, "马尾朝向应由处理参数记录").toBe(true);
+    expect(entry?.processing?.capFrom, "马尾需要借用短发发际线补全前额").toBe("avatar-hair-short");
+    // 前额发际线不能被掏空露头皮：第 13、14 行的额头中段要几乎连成整片。
+    const hairline = countOpaque(ponytail, (x, y) => y >= 13 && y <= 14 && x >= 15 && x <= 24);
+    expect(hairline, "前额发际线覆盖不足").toBeGreaterThanOrEqual(18);
   });
 
   it("keeps facial-hair states distinguishable and never covers the eyes", async () => {
