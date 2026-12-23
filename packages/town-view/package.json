@@ -15,6 +15,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
     "check:views": "node scripts/check-views.ts",
+    "process:asset": "node scripts/process-asset.ts",
+    "process:stone-views": "node scripts/process-stone-views.ts",
+    "bake:voxel": "node scripts/bake-voxel.ts",
     "bake:ground": "node scripts/bake-ground.ts"
   },
   "dependencies": {
