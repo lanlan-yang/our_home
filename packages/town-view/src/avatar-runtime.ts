@@ -12,6 +12,7 @@ import {
 } from "./avatar";
 import { parseAvatarLook, type AvatarLook } from "./avatar-look";
 import {
+  assertWalkStepInput,
   createBakedCharacterAnimator,
   extractBakedCharacterFrame,
   type BakedCharacter,
@@ -25,7 +26,7 @@ export type AvatarLookImages =
   | { kind: "baked"; character: BakedCharacter }
   | { kind: "layered"; image: RgbaImage };
 
-/** 建化身视图时的场景选项：实体 id、站位点世界坐标与初始朝向。 */
+/** 建化身视图时的场景选项：实体 id 与站位点世界坐标。 */
 export interface AvatarViewOptions {
   /** 场景实体 id，默认 "avatar"；场景里同一 id 只应有一个化身。 */
   id?: string;
@@ -33,8 +34,6 @@ export interface AvatarViewOptions {
   x: number;
   /** 站位点世界纵坐标（脚下锚点对齐到这里，也参与 y 深度排序）。 */
   y: number;
-  /** 初始朝向，只有骨架化身使用，默认 "south"（第 1 行）。 */
-  direction?: BakedCharacterDirection;
 }
 
 /** 化身视图：一个场景实体 + 当前外观状态，支持每帧步进走路动画与原地换外观。 */
@@ -47,7 +46,10 @@ export interface AvatarView {
   readonly entity: SceneEntity;
   /** 当前动画状态；骨架化身随 step 更新，分层化身恒为朝南第 1 帧、不移动。 */
   readonly state: Readonly<BakedCharacterAnimatorState>;
-  /** 每帧步进：传这一帧的地面速度（世界像素/秒），只推进动画，位置由调用方改 entity.x/y。 */
+  /**
+   * 每帧步进：传这一帧的世界地面速度（世界像素/秒），只推进动画，位置由调用方改 entity.x/y。
+   * 运行时按场景纵向 squash 折算成逻辑画布上的位移速度，保证步频和脚底画布位移一致。
+   */
   step(dtSeconds: number, vx: number, vy: number): void;
   /** 切换外观：换成新外观的素材并重建精灵缓存，实体 id、站位点与场景顺序不变。 */
   switchLook(look: AvatarLook, images: AvatarLookImages): void;
@@ -104,12 +106,7 @@ function buildLayeredRuntime(image: RgbaImage): ActiveLookRuntime {
     state,
     step(dtSeconds, vx, vy) {
       // 分层化身没有走路帧，但仍校验输入，保证两种外观的调用约定一致。
-      if (!Number.isFinite(dtSeconds) || dtSeconds < 0) {
-        throw new RangeError(`步进时间必须是非负有限数字，收到 ${dtSeconds}`);
-      }
-      if (!Number.isFinite(vx) || !Number.isFinite(vy)) {
-        throw new RangeError("速度分量必须是有限数字");
-      }
+      assertWalkStepInput(dtSeconds, vx, vy);
       return false;
     },
   };
@@ -179,7 +176,7 @@ export function createAvatarView(
 ): AvatarView {
   const initialLook = resolveLookForImages(look, images);
   // 记住最近一次有效朝向；切到分层化身再切回骨架化身时仍能保持朝向。
-  let facing: BakedCharacterDirection = options.direction ?? "south";
+  let facing: BakedCharacterDirection = "south";
   let currentLook = initialLook;
   let runtime = buildLookRuntime(images, facing);
   const entity = scene.add({
@@ -202,7 +199,8 @@ export function createAvatarView(
       return runtime.state;
     },
     step(dtSeconds: number, vx: number, vy: number): void {
-      if (runtime.step(dtSeconds, vx, vy)) {
+      // 场景纵向按相机 squash 压缩：世界速度折成画布位移速度后再同步步频，避免纵向走路轻微滑步。
+      if (runtime.step(dtSeconds, vx, vy * scene.camera.squash)) {
         entity.cache = runtime.cache;
       }
       // 骨架化身移动时同步记住朝向；分层化身恒为朝南，不覆盖已记下的朝向。

@@ -6,16 +6,7 @@
 export * from "./avatar";
 export { AVATAR_SPRITE_URLS, resolveAvatarSpriteUrls } from "./avatar-assets";
 export * from "./avatar-look";
-export {
-  BAKED_CHARACTER_RESOURCES,
-  applyAvatarLook,
-  loadAvatarLookImages,
-  loadAvatarLookWithFallback,
-  loadBakedCharacter,
-  loadLayeredAvatarImage,
-  type BakedCharacterResource,
-  type LoadedAvatarLook,
-} from "./avatar-loader";
+export * from "./avatar-loader";
 export * from "./avatar-runtime";
 export * from "./baked-character";
 export * from "./camera";

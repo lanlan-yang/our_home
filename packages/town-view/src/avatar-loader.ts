@@ -30,7 +30,10 @@ export interface BakedCharacterResource {
   manifest: unknown;
 }
 
-/** 骨架化身 id 到资源的地址表；新增角色时在这里登记 atlas 与 character.json。 */
+/**
+ * 骨架化身 id 到资源的地址表；新增骨架化身时在这里登记 atlas 与 character.json。
+ * 图集由 Vite 静态打包，文件名须与 character.json 的 atlas 字段保持一致。
+ */
 export const BAKED_CHARACTER_RESOURCES: Readonly<
   Record<BakedCharacterId, BakedCharacterResource>
 > = {

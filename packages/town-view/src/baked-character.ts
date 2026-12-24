@@ -1,5 +1,5 @@
 /**
- * 骨架化身（低模烘焙角色）的清单解析、图集切帧、八向选择与走路动画步进。
+ * 骨架化身（低模烘焙）的清单解析、图集切帧、八向选择与走路动画步进。
  * 这里只做数据校验、像素切片与状态推进，不依赖浏览器，也不碰场景；渲染进逻辑画布见 avatar-runtime.ts。
  */
 import type { RgbaImage } from "ply2d";
@@ -19,7 +19,7 @@ export const BAKED_CHARACTER_DIRECTIONS = [
 /** 八向朝向的联合类型。 */
 export type BakedCharacterDirection = (typeof BAKED_CHARACTER_DIRECTIONS)[number];
 
-/** 按屏幕坐标角度从 0 开始逆时针排列的方向：用于把任意速度向量归到最近的八向之一。 */
+/** 按屏幕坐标角度从 0 开始顺时针排列的方向（y 向下）：用于把任意速度向量归到最近的八向之一。 */
 const DIRECTION_BY_OCTANT: readonly BakedCharacterDirection[] = [
   "east",
   "south-east",
@@ -58,13 +58,13 @@ export interface BakedCharacterGrid {
   rows: number;
 }
 
-/** character.json 解析后的角色清单。 */
+/** character.json 解析后的骨架化身清单。 */
 export interface BakedCharacterManifest {
-  /** 角色 id，与素材目录名一致。 */
+  /** 化身 id，与素材目录名一致。 */
   id: string;
   /** 展示名。 */
   displayName: string;
-  /** 图集文件名，相对角色素材目录。 */
+  /** 图集文件名，相对化身素材目录。 */
   atlas: string;
   /** 源规格脚本路径，可缺省。 */
   source?: string;
@@ -90,7 +90,7 @@ export interface BakedCharacterManifest {
   boneCount?: number;
 }
 
-/** 已解析清单与已解码图集组成的可渲染角色。 */
+/** 已解析清单与已解码图集组成的可渲染骨架化身。 */
 export interface BakedCharacter {
   /** 校验并解析后的清单。 */
   readonly manifest: BakedCharacterManifest;
@@ -262,7 +262,7 @@ export function parseBakedCharacterManifest(raw: unknown): BakedCharacterManifes
 }
 
 /**
- * 校验图集尺寸是否正好等于单帧尺寸乘网格行列，并和解析后的清单组成可渲染角色。
+ * 校验图集尺寸是否正好等于单帧尺寸乘网格行列，并和解析后的清单组成可渲染骨架化身。
  * 用来挡住 atlas 与 character.json 不配套的情况。
  */
 export function createBakedCharacter(manifestRaw: unknown, atlas: RgbaImage): BakedCharacter {
@@ -277,17 +277,30 @@ export function createBakedCharacter(manifestRaw: unknown, atlas: RgbaImage): Ba
   return { manifest, atlas };
 }
 
+/** 校验速度分量必须是有限数字；方向选择与步进共用这条约定。 */
+function assertFiniteVelocity(vx: number, vy: number): void {
+  if (!Number.isFinite(vx) || !Number.isFinite(vy)) {
+    throw new RangeError("速度分量必须是有限数字");
+  }
+}
+
+/** 校验步进入参：时间必须是非负有限数字、速度分量必须有限，骨架化身与分层化身共用。 */
+export function assertWalkStepInput(dtSeconds: number, vx: number, vy: number): void {
+  if (!Number.isFinite(dtSeconds) || dtSeconds < 0) {
+    throw new RangeError(`步进时间必须是非负有限数字，收到 ${dtSeconds}`);
+  }
+  assertFiniteVelocity(vx, vy);
+}
+
 /**
  * 把地面速度向量归到最近的八向之一：零向量返回 undefined，斜向会落到四个斜向朝向。
- * 象限按 45° 等分，正右/下/左/上落在四个正向中间。
+ * 八向按 45° 等分：正右/下/左/上分别落在东/南/西/北四个正向扇区的中央。
  */
 export function bakedCharacterDirectionFromVelocity(
   vx: number,
   vy: number,
 ): BakedCharacterDirection | undefined {
-  if (!Number.isFinite(vx) || !Number.isFinite(vy)) {
-    throw new RangeError("速度分量必须是有限数字");
-  }
+  assertFiniteVelocity(vx, vy);
   if (vx === 0 && vy === 0) return undefined;
   // 屏幕坐标 y 向下：atan2 得到的角度从右方开始顺时针增大，正好对应 DIRECTION_BY_OCTANT 的顺序。
   const octant = Math.round(Math.atan2(vy, vx) / (Math.PI / 4));
@@ -377,13 +390,8 @@ export function createBakedCharacterAnimator(
   return {
     state,
     step(dtSeconds: number, vx: number, vy: number): void {
-      if (!Number.isFinite(dtSeconds) || dtSeconds < 0) {
-        throw new RangeError(`步进时间必须是非负有限数字，收到 ${dtSeconds}`);
-      }
+      assertWalkStepInput(dtSeconds, vx, vy);
       const speed = Math.hypot(vx, vy);
-      if (!Number.isFinite(speed)) {
-        throw new RangeError("速度分量必须是有限数字");
-      }
       // 速度低于阈值视为停下：方向保留，帧列与相位回到起点。
       if (speed <= BAKED_CHARACTER_STOP_SPEED_PX_PER_SEC) {
         phase = 0;

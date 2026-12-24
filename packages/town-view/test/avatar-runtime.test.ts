@@ -5,8 +5,12 @@ import { packRgba, type RgbaImage } from "ply2d";
 import { decodePng } from "ply2d/importers/png";
 import { createScene, type Scene } from "ply2d/scene";
 import { beforeAll, describe, expect, it } from "vitest";
-import { AVATAR_DEFAULT_SELECTION } from "../src/avatar";
-import { DEFAULT_AVATAR_LOOK, FALLBACK_AVATAR_LOOK } from "../src/avatar-look";
+import {
+  AVATAR_CANVAS_HEIGHT,
+  AVATAR_CANVAS_WIDTH,
+  AVATAR_DEFAULT_SELECTION,
+} from "../src/avatar";
+import { DEFAULT_AVATAR_LOOK } from "../src/avatar-look";
 import { createAvatarView } from "../src/avatar-runtime";
 import { createBakedCharacter, type BakedCharacter } from "../src/baked-character";
 import { TOWN_SQUASH } from "../src/constants";
@@ -64,8 +68,8 @@ function spriteBounds(scene: Scene): { minX: number; maxX: number; minY: number;
 
 /** 造一张 40×56 的分层化身成品图：只有中间偏下一块 10×10 的品红方块，方便验证锚点。 */
 function magentaAvatarImage(): RgbaImage {
-  const width = 40;
-  const height = 56;
+  const width = AVATAR_CANVAS_WIDTH;
+  const height = AVATAR_CANVAS_HEIGHT;
   const data = new Uint8ClampedArray(width * height * 4);
   for (let y = 45; y <= 54; y++) {
     for (let x = 15; x <= 24; x++) {
@@ -161,11 +165,30 @@ describe("baked avatar view rendering", () => {
       count: 631,
     });
 
-    // 斜向走：落到 south-east 行，播放倍率按实际速度 30√2 / 43 缩放。
+    // 斜向走：落到 south-east 行，播放倍率按画布位移速度（纵向乘 squash）与 43 的比值缩放。
     view.step(0.05, 30, 30);
     expect(view.state.direction).toBe("south-east");
     expect(view.state.moving).toBe(true);
-    expect(view.state.playbackRate).toBeCloseTo(Math.hypot(30, 30) / 43, 10);
+    expect(view.state.playbackRate).toBeCloseTo(Math.hypot(30, 30 * TOWN_SQUASH) / 43, 10);
+  });
+
+  it("compensates camera squash so vertical walking keeps the 43px canvas stride", () => {
+    const scene = createTestScene();
+    const view = createAvatarView(
+      scene,
+      DEFAULT_AVATAR_LOOK,
+      { kind: "baked", character },
+      { id: "me", x: 960, y: 125 },
+    );
+
+    // 世界速度 43/squash 在画布上的纵向位移正好 43px/s，步频回到 11fps（倍率 1）。
+    view.step(1, 0, 43 / TOWN_SQUASH);
+    expect(view.state).toMatchObject({ direction: "south", moving: true });
+    expect(view.state.playbackRate).toBeCloseTo(1, 10);
+
+    // 世界速度 43 纵向走时画布上只走 43×0.97 px/s，步频按同一比例降到 0.97。
+    view.step(0.01, 0, 43);
+    expect(view.state.playbackRate).toBeCloseTo(TOWN_SQUASH, 10);
   });
 
   it("y-sorts the avatar with scene entities by standing point y", () => {
@@ -276,17 +299,17 @@ describe("avatar appearance switching", () => {
       { kind: "baked", character },
       { id: "me", x: 960, y: 125 },
     );
-    const layedLook = { kind: "layered" as const, selection: AVATAR_DEFAULT_SELECTION };
+    const layeredLook = { kind: "layered" as const, selection: AVATAR_DEFAULT_SELECTION };
 
     // 外观种类与素材种类不一致。
-    expect(() => view.switchLook(layedLook, { kind: "baked", character })).toThrow(RangeError);
+    expect(() => view.switchLook(layeredLook, { kind: "baked", character })).toThrow(RangeError);
     // 画布不是 40×56 的分层图。
     const wrongSize: RgbaImage = {
       width: 41,
       height: 56,
       data: new Uint8ClampedArray(41 * 56 * 4),
     };
-    expect(() => view.switchLook(layedLook, { kind: "layered", image: wrongSize })).toThrow(RangeError);
+    expect(() => view.switchLook(layeredLook, { kind: "layered", image: wrongSize })).toThrow(RangeError);
     // 失败的切换不能改掉原外观、原位置与原实体。
     expect(view.look).toEqual(DEFAULT_AVATAR_LOOK);
     expect(view.state).toEqual({ direction: "south", frame: 0, moving: false, playbackRate: 0 });
@@ -298,13 +321,12 @@ describe("avatar appearance switching", () => {
     expect(() =>
       createAvatarView(
         scene,
-        layedLook,
+        layeredLook,
         { kind: "baked", character },
         { id: "ghost", x: 10, y: 10 },
       ),
     ).toThrow(RangeError);
     expect(scene.get("ghost")).toBeUndefined();
-    expect(FALLBACK_AVATAR_LOOK.kind).toBe("layered");
 
     // 未入库的分层选择在入口处就被拦下，切换失败也不影响原外观。
     const invalidLayered = {

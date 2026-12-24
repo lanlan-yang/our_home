@@ -5,7 +5,11 @@ import { packRgba, type RgbaImage } from "ply2d";
 import { decodePng } from "ply2d/importers/png";
 import { createScene } from "ply2d/scene";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { AVATAR_DEFAULT_SELECTION } from "../src/avatar";
+import {
+  AVATAR_CANVAS_HEIGHT,
+  AVATAR_CANVAS_WIDTH,
+  AVATAR_DEFAULT_SELECTION,
+} from "../src/avatar";
 import {
   applyAvatarLook,
   BAKED_CHARACTER_RESOURCES,
@@ -40,8 +44,8 @@ beforeAll(async () => {
 
 /** 造一张 40×56 的纯色分层成品图，用来给回退/切换测试当素材。 */
 function solidAvatarImage(): RgbaImage {
-  const width = 40;
-  const height = 56;
+  const width = AVATAR_CANVAS_WIDTH;
+  const height = AVATAR_CANVAS_HEIGHT;
   const data = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < data.length; i += 4) {
     data[i] = 255;

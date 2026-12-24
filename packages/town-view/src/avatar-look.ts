@@ -65,14 +65,7 @@ function parseLayeredSelection(raw: unknown): AvatarSelection {
   const candidate = selection as unknown as AvatarSelection;
   // 复用化身目录的解析做选项 id 校验，未知 id 会抛 RangeError。
   resolveAvatarLayers(candidate);
-  return {
-    hairStyle: candidate.hairStyle,
-    hairColor: candidate.hairColor,
-    facialHair: candidate.facialHair,
-    headwear: candidate.headwear,
-    outfit: candidate.outfit,
-    outfitColor: candidate.outfitColor,
-  };
+  return { ...candidate };
 }
 
 /**
