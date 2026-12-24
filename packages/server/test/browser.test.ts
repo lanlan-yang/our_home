@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,11 +11,25 @@ import { ADMIN_ENTRY, MIGRATE_ENTRY, runNode, startServer } from './harness.js';
 
 /**
  * 真实浏览器端到端测试：使用系统已安装的 Chrome（playwright-core，不下载浏览器），
- * 从真实登录页完成“创建—激活—刷新页面后保持身份”，并检查 Cookie 对脚本不可见。
+ * 从真实登录页完成“创建—激活—刷新页面后保持身份”，并检查小镇画布、本地玩家化身的
+ * 显示尺寸、走路动画与屏幕像素稳定性，以及 Cookie 对脚本不可见。
  */
 
 const VITE_BIN = fileURLToPath(new URL('../../../node_modules/vite/bin/vite.js', import.meta.url));
 const WEB_ROOT = fileURLToPath(new URL('../../web', import.meta.url));
+const AVATAR_ATLAS_PATH = new URL(
+  '../../town-view/assets/characters/lowpoly-gardener-01/atlas.png',
+  import.meta.url,
+);
+
+interface AvatarMatch {
+  row: number;
+  column: number;
+  originX: number;
+  originY: number;
+  width: number;
+  height: number;
+}
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -307,6 +321,216 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
     assert.ok(woodPixels > 800, `初始画面应能看到木屋与木料，深棕像素只有 ${String(woodPixels)}`);
     assert.ok(initialWaterPixels > 400, `初始画面左缘应能看到溪水，蓝绿像素只有 ${String(initialWaterPixels)}`);
 
+    // 本地玩家化身应真实绘制在初始画面里：用图集朝南第 1 帧逐像素匹配精灵左上角，
+    // 同时检查 0.5 倍渲染后的尺寸（缩略后约 10×26，明显小于 72px 高的房屋；原尺寸 51px 会超出上限）。
+    const avatarAtlasBase64 = (await readFile(AVATAR_ATLAS_PATH)).toString('base64');
+    const initialAvatar = (await page.evaluate(`(async () => {
+      const atlas = new Image();
+      atlas.src = "data:image/png;base64,${avatarAtlasBase64}";
+      await atlas.decode();
+      const atlasCanvas = document.createElement("canvas");
+      atlasCanvas.width = atlas.width;
+      atlasCanvas.height = atlas.height;
+      const atlasCtx = atlasCanvas.getContext("2d");
+      if (atlasCtx === null) throw new Error("无法创建图集画布");
+      atlasCtx.drawImage(atlas, 0, 0);
+      const atlasPixels = atlasCtx.getImageData(0, 0, atlas.width, atlas.height).data;
+      const frames = [];
+      for (let row = 0; row < 8; row += 1) {
+        for (let column = 0; column < 8; column += 1) {
+          const pixels = [];
+          let minX = 24;
+          let minY = 32;
+          let maxX = -1;
+          let maxY = -1;
+          let hairMinX = 24;
+          let hairMinY = 32;
+          let hairMaxX = -1;
+          let hairMaxY = -1;
+          for (let y = 0; y < 32; y += 1) {
+            for (let x = 0; x < 24; x += 1) {
+              const sourceX = column * 48 + x * 2;
+              const sourceY = row * 64 + y * 2;
+              const index = (sourceY * atlas.width + sourceX) * 4;
+              if (atlasPixels[index + 3] !== 0) {
+                const r = atlasPixels[index];
+                const g = atlasPixels[index + 1];
+                const b = atlasPixels[index + 2];
+                pixels.push([x, y, r, g, b]);
+                minX = Math.min(minX, x);
+                maxX = Math.max(maxX, x);
+                minY = Math.min(minY, y);
+                maxY = Math.max(maxY, y);
+                // 发色描边 (58,32,20) 在小镇与地面素材中唯一，用来在任意朝向/位置先粗定位化身。
+                if (r === 58 && g === 32 && b === 20) {
+                  hairMinX = Math.min(hairMinX, x);
+                  hairMinY = Math.min(hairMinY, y);
+                  hairMaxX = Math.max(hairMaxX, x);
+                  hairMaxY = Math.max(hairMaxY, y);
+                }
+              }
+            }
+          }
+          frames.push({
+            row,
+            column,
+            pixels,
+            width: maxX - minX + 1,
+            height: maxY - minY + 1,
+            hairMinX,
+            hairMinY,
+            hairWidth: hairMaxX - hairMinX + 1,
+            hairHeight: hairMaxY - hairMinY + 1,
+          });
+        }
+      }
+      const readCanvas = () => {
+        const canvas = document.querySelector("#scene");
+        if (canvas === null) throw new Error("找不到小镇画布");
+        const ctx = canvas.getContext("2d");
+        if (ctx === null) throw new Error("画布没有 2D 上下文");
+        return {
+          width: canvas.width,
+          height: canvas.height,
+          data: ctx.getImageData(0, 0, canvas.width, canvas.height).data,
+        };
+      };
+      const matchAt = (canvas, originX, originY) => {
+        for (const frame of frames) {
+          let matched = true;
+          for (const pixel of frame.pixels) {
+            const index = ((originY + pixel[1]) * canvas.width + originX + pixel[0]) * 4;
+            if (
+              canvas.data[index] !== pixel[2] ||
+              canvas.data[index + 1] !== pixel[3] ||
+              canvas.data[index + 2] !== pixel[4]
+            ) {
+              matched = false;
+              break;
+            }
+          }
+          if (matched) {
+            return {
+              row: frame.row,
+              column: frame.column,
+              originX,
+              originY,
+              width: frame.width,
+              height: frame.height,
+            };
+          }
+        }
+        return null;
+      };
+      const locateAvatar = () => {
+        const canvas = readCanvas();
+        let hairMinX = canvas.width;
+        let hairMinY = canvas.height;
+        let hairMaxX = -1;
+        let hairMaxY = -1;
+        for (let y = 0; y < canvas.height; y += 1) {
+          for (let x = 0; x < canvas.width; x += 1) {
+            const index = (y * canvas.width + x) * 4;
+            if (
+              canvas.data[index] === 58 &&
+              canvas.data[index + 1] === 32 &&
+              canvas.data[index + 2] === 20
+            ) {
+              hairMinX = Math.min(hairMinX, x);
+              hairMinY = Math.min(hairMinY, y);
+              hairMaxX = Math.max(hairMaxX, x);
+              hairMaxY = Math.max(hairMaxY, y);
+            }
+          }
+        }
+        if (hairMaxX < 0) return null;
+        const hairWidth = hairMaxX - hairMinX + 1;
+        const hairHeight = hairMaxY - hairMinY + 1;
+        for (const frame of frames) {
+          if (frame.hairWidth !== hairWidth || frame.hairHeight !== hairHeight) continue;
+          const originX = hairMinX - frame.hairMinX;
+          const originY = hairMinY - frame.hairMinY;
+          const matched = matchAt(canvas, originX, originY);
+          if (matched !== null) return matched;
+        }
+        return null;
+      };
+      window.__locateAvatar = () => {
+        const matched = locateAvatar();
+        if (matched !== null) {
+          window.__avatarHomeOrigin = { x: matched.originX, y: matched.originY };
+        }
+        return matched;
+      };
+      window.__findAvatar = (searchAroundHome) => {
+        const canvas = readCanvas();
+        const home = window.__avatarHomeOrigin;
+        const foundHome = matchAt(canvas, home.x, home.y);
+        if (foundHome !== null) return foundHome;
+        if (!searchAroundHome) return null;
+        for (let dy = -2; dy <= 2; dy += 1) {
+          for (let dx = -2; dx <= 2; dx += 1) {
+            if (dx === 0 && dy === 0) continue;
+            const found = matchAt(canvas, home.x + dx, home.y + dy);
+            if (found !== null) return found;
+          }
+        }
+        return null;
+      };
+      return window.__locateAvatar();
+    })()`)) as AvatarMatch | null;
+    assert.ok(initialAvatar !== null, '初始画面应能看到本地玩家化身');
+    assert.equal(initialAvatar.row, 0);
+    assert.equal(initialAvatar.column, 0);
+    assert.ok(
+      initialAvatar.width >= 9 && initialAvatar.width <= 12,
+      `化身宽度应约为 10px，实际 ${String(initialAvatar.width)}`,
+    );
+    assert.ok(
+      initialAvatar.height >= 20 && initialAvatar.height <= 32,
+      `化身高度应约为 26px（约房屋三分之一），实际 ${String(initialAvatar.height)}`,
+    );
+
+    // 走路动画与防抖：在主街初始位置按住 D 连续采样约 0.7 秒，应看到朝东行的多个走路帧，
+    // 且化身精灵左上角始终固定在同一个屏幕像素（相机对齐像素网格，不能来回抖 1px）。
+    await page.keyboard.down('d');
+    const walkSamples = (await page.evaluate(`new Promise((resolve) => {
+      const samples = [];
+      const started = performance.now();
+      const tick = () => {
+        samples.push(window.__findAvatar(true));
+        if (performance.now() - started >= 700) {
+          resolve(samples);
+          return;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    })`)) as Array<AvatarMatch | null>;
+    await page.keyboard.up('d');
+    await page.waitForTimeout(120);
+    const missingAvatarFrames = walkSamples.filter((sample) => sample === null).length;
+    assert.equal(missingAvatarFrames, 0, `走路期间每一帧都应匹配到化身，缺失 ${String(missingAvatarFrames)} 帧`);
+    const walkingAvatars = walkSamples.filter((sample): sample is AvatarMatch => sample !== null);
+    const eastFrames = walkingAvatars.filter((sample) => sample.row === 2);
+    assert.ok(eastFrames.length >= 5, `按住 D 应切到朝东行走行，命中帧数只有 ${String(eastFrames.length)}`);
+    assert.ok(
+      new Set(eastFrames.map((sample) => sample.column)).size >= 2,
+      '走路期间应在不同帧列之间切换，不能停在单帧',
+    );
+    for (const sample of walkingAvatars) {
+      assert.equal(
+        sample.originX,
+        initialAvatar.originX,
+        '走路时化身屏幕横坐标应固定，不应左右抖动',
+      );
+      assert.equal(
+        sample.originY,
+        initialAvatar.originY,
+        '走路时化身屏幕纵坐标应固定，不应上下抖动',
+      );
+    }
+
     // 初始画面里溪水在画面偏左区域；连续采样约 2 秒，确认四帧水面在切帧流动。
     const readWaterWindow = (): Promise<number[]> => readCanvasRegion(44, 30, 44, 75);
     const waterBaseline = await readWaterWindow();
@@ -319,7 +543,7 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
     }
     assert.ok(maxWaterChanged > 15, '溪水应在四帧之间循环切帧，画面里的水面应发生变化');
 
-    // 初始相机贴在东岸右缘，按 A 往西平移：阻尼起速后按住约半秒，地面应大幅位移，画布像素明显变化。
+    // 初始相机贴在东岸右缘，按 A 往西走：镜头跟随化身，按住约半秒后地面应大幅位移，画布像素明显变化。
     const beforePan = await readCanvasPixels();
     await page.keyboard.down('a');
     await page.waitForTimeout(500);
@@ -349,9 +573,9 @@ test('真实浏览器：仅用登录码激活、首次设置昵称，刷新后�
     );
     assert.ok(sakuraPixels > 500, `东南角应能看到樱花道，粉色像素只有 ${String(sakuraPixels)}`);
 
-    // 再按住 A 往西走约 6 秒到西岸枫林：橙红枫叶应出现成片像素，且不露兜底底色。
+    // 再按住 A 往西走到西岸枫林（约 6.7 秒，补偿前面 0.7 秒东移）：橙红枫叶应出现成片像素，且不露兜底底色。
     await page.keyboard.down('a');
-    await page.waitForTimeout(6000);
+    await page.waitForTimeout(6700);
     await page.keyboard.up('a');
     await page.waitForTimeout(150);
     const westPixels = await readCanvasPixels();

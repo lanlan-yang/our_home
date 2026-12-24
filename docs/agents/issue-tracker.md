@@ -4,6 +4,7 @@ Issues and specs for this repo live as GitHub issues. Use the `gh` CLI for all o
 
 ## Conventions
 
+- **UI / 渲染票的验收口径**：页面可见行为（画布里的精灵、比例、动画、输入反馈）要在验收里写明“页面可见验收”，并在实现时用真实浏览器 e2e 断言或截图验证；只交付库层接口时写明“库层接口验收”。两者不要混写，否则容易出现“单测全绿但页面看不到”的完成假象。
 - **Create an issue**: `gh issue create --title "..." --body "..."`. Use a heredoc for multi-line bodies.
 - **Read an issue**: `gh issue view <number> --json number,title,body,labels,comments`.
 - **List issues**: `gh issue list --state open --json number,title,body,labels,comments --jq '[.[] | {number, title, body, labels: [.labels[].name], comments: [.comments[].body]}]'` with appropriate `--label` and `--state` filters.
