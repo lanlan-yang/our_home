@@ -234,6 +234,28 @@ function parseStoredAvatar(row: ResidentRow): AvatarSelection | null {
   return parsed.data;
 }
 
+/** 把六项化身选择整体写入镇民行，激活首次选择与“我的形象”更新共用同一份落库语句。 */
+function writeAvatarSelection(
+  db: DatabaseSync,
+  residentId: string,
+  avatar: AvatarSelection,
+): void {
+  db.prepare(
+    `UPDATE residents
+        SET avatar_hair_style = ?, avatar_hair_color = ?, avatar_facial_hair = ?,
+            avatar_headwear = ?, avatar_outfit = ?, avatar_outfit_color = ?
+      WHERE id = ?`,
+  ).run(
+    avatar.hairStyle,
+    avatar.hairColor,
+    avatar.facialHair,
+    avatar.headwear,
+    avatar.outfit,
+    avatar.outfitColor,
+    residentId,
+  );
+}
+
 function insertLoginCode(db: DatabaseSync, accountId: string, code: LoginCodeInput): void {
   db.prepare(
     `INSERT INTO login_codes (id, account_id, code_hash, created_at, expires_at, used_at)
@@ -371,20 +393,7 @@ function activateAccount(
       );
     }
     if (avatarToSave !== undefined) {
-      db.prepare(
-        `UPDATE residents
-            SET avatar_hair_style = ?, avatar_hair_color = ?, avatar_facial_hair = ?,
-                avatar_headwear = ?, avatar_outfit = ?, avatar_outfit_color = ?
-          WHERE id = ?`,
-      ).run(
-        avatarToSave.hairStyle,
-        avatarToSave.hairColor,
-        avatarToSave.facialHair,
-        avatarToSave.headwear,
-        avatarToSave.outfit,
-        avatarToSave.outfitColor,
-        residentRow.id,
-      );
+      writeAvatarSelection(db, residentRow.id, avatarToSave);
     }
 
     db.prepare('UPDATE login_codes SET used_at = ? WHERE id = ?').run(request.now, codeRow.id);
@@ -476,20 +485,7 @@ function updateAvatar(
       return;
     }
     const avatar = parsed.data;
-    db.prepare(
-      `UPDATE residents
-          SET avatar_hair_style = ?, avatar_hair_color = ?, avatar_facial_hair = ?,
-              avatar_headwear = ?, avatar_outfit = ?, avatar_outfit_color = ?
-        WHERE id = ?`,
-    ).run(
-      avatar.hairStyle,
-      avatar.hairColor,
-      avatar.facialHair,
-      avatar.headwear,
-      avatar.outfit,
-      avatar.outfitColor,
-      row.id,
-    );
+    writeAvatarSelection(db, row.id, avatar);
     result = {
       outcome: 'ok',
       resident: ResidentSchema.parse({ id: row.id, nickname: row.nickname, avatar }),
