@@ -75,6 +75,9 @@ describe("avatar look parsing", () => {
       { kind: "layered" },
       { kind: "layered", selection: { ...AVATAR_DEFAULT_SELECTION, outfit: "wizard" } },
       { kind: "layered", selection: { ...AVATAR_DEFAULT_SELECTION, hairStyle: undefined } },
+      // 外观不能夹带速度、碰撞半径或能力等额外字段。
+      { kind: "layered", selection: { ...AVATAR_DEFAULT_SELECTION, speed: 999 } },
+      { kind: "layered", selection: { ...AVATAR_DEFAULT_SELECTION, abilities: ["fly"] } },
     ];
     for (const bad of badLooks) {
       expect(() => parseAvatarLook(bad), JSON.stringify(bad)).toThrow(RangeError);

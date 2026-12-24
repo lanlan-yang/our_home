@@ -3,6 +3,14 @@ import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  AVATAR_FACIAL_HAIR_IDS,
+  AVATAR_HAIR_COLOR_IDS,
+  AVATAR_HAIR_STYLE_IDS,
+  AVATAR_HEADWEAR_IDS,
+  AVATAR_OUTFIT_COLOR_IDS,
+  AVATAR_OUTFIT_IDS,
+} from "@our-town/protocol";
 import type { RgbaImage } from "ply2d";
 import { decodePng } from "ply2d/importers/png";
 import { describe, expect, it } from "vitest";
@@ -12,6 +20,7 @@ import {
   AVATAR_ANCHOR_Y,
   AVATAR_ASSET_IDS,
   AVATAR_BASE,
+  AVATAR_BUBBLE_CLEARANCE,
   AVATAR_CANVAS_HEIGHT,
   AVATAR_CANVAS_WIDTH,
   AVATAR_DEFAULT_SELECTION,
@@ -20,9 +29,12 @@ import {
   AVATAR_HAIR_STYLES,
   AVATAR_HEADWEAR,
   AVATAR_LAYER_ORDER,
+  AVATAR_NAME_CLEARANCE,
   AVATAR_OUTFIT_COLORS,
   AVATAR_OUTFITS,
+  AVATAR_OVERHEAD_TOP_ROW,
   composeAvatarLayers,
+  computeAvatarOverheadLayout,
   resolveAvatarLayers,
   type AvatarLayerImage,
   type AvatarSelection,
@@ -253,6 +265,15 @@ function runProcessAvatar(args: string[]): Promise<RunResult> {
 }
 
 describe("avatar layer catalog", () => {
+  it("matches the protocol catalog ids so server validation and sprite layers stay in sync", () => {
+    expect(AVATAR_HAIR_STYLES.map((option) => option.id)).toEqual([...AVATAR_HAIR_STYLE_IDS]);
+    expect(AVATAR_HAIR_COLORS.map((option) => option.id)).toEqual([...AVATAR_HAIR_COLOR_IDS]);
+    expect(AVATAR_FACIAL_HAIRS.map((option) => option.id)).toEqual([...AVATAR_FACIAL_HAIR_IDS]);
+    expect(AVATAR_HEADWEAR.map((option) => option.id)).toEqual([...AVATAR_HEADWEAR_IDS]);
+    expect(AVATAR_OUTFITS.map((option) => option.id)).toEqual([...AVATAR_OUTFIT_IDS]);
+    expect(AVATAR_OUTFIT_COLORS.map((option) => option.id)).toEqual([...AVATAR_OUTFIT_COLOR_IDS]);
+  });
+
   it("covers the agreed hairstyles, natural colours, facial hair, headwear, outfits and outfit colours", () => {
     expect(AVATAR_HAIR_STYLES).toHaveLength(6);
     expect(AVATAR_HAIR_COLORS).toHaveLength(4);
@@ -785,6 +806,50 @@ describe("avatar layer sprites", () => {
         { spec: baseLayer.spec, image: { width: 10, height: 10, data: new Uint8ClampedArray(400) } },
       ]),
     ).toThrow(RangeError);
+  });
+});
+
+describe("avatar overhead layout", () => {
+  it("keeps name and chat bubble anchors above the tallest hair and headwear", async () => {
+    // 收集所有发型与头饰素材的最高点，确认没有超出统一画布顶行约定。
+    let tallestTopRow = AVATAR_CANVAS_HEIGHT;
+    for (const style of AVATAR_HAIR_STYLES) {
+      for (const color of AVATAR_HAIR_COLORS) {
+        const image = await readLibrarySprite(style.assetId, `sprite-${color.id}.png`);
+        tallestTopRow = Math.min(tallestTopRow, opaqueBounds(image)?.y0 ?? AVATAR_CANVAS_HEIGHT);
+      }
+    }
+    for (const option of AVATAR_HEADWEAR) {
+      if (option.assetId === null) continue;
+      const image = await readLibrarySprite(option.assetId, "sprite.png");
+      tallestTopRow = Math.min(tallestTopRow, opaqueBounds(image)?.y0 ?? AVATAR_CANVAS_HEIGHT);
+    }
+    // 最高发型或头饰至少不低于画布顶行；布局规则用统一顶行保证覆盖所有组合。
+    expect(tallestTopRow).toBeGreaterThanOrEqual(AVATAR_OVERHEAD_TOP_ROW);
+
+    const standingY = 150;
+    const nameHeightPx = 10;
+    const layout = computeAvatarOverheadLayout(standingY, nameHeightPx);
+    // 画布顶行在屏幕上的坐标：发型/头饰最高只能到这里。
+    const avatarTopY = standingY - (AVATAR_ANCHOR_Y - AVATAR_OVERHEAD_TOP_ROW);
+    expect(layout.nameBottomY).toBeLessThan(avatarTopY);
+    expect(avatarTopY - layout.nameBottomY - 1).toBeGreaterThanOrEqual(AVATAR_NAME_CLEARANCE);
+
+    const nameTopY = layout.nameBottomY - nameHeightPx + 1;
+    expect(layout.bubbleBottomY).toBeLessThan(nameTopY);
+    expect(nameTopY - layout.bubbleBottomY - 1).toBeGreaterThanOrEqual(AVATAR_BUBBLE_CLEARANCE);
+    // 每个组合叠出来的实际顶边也不得压到名字锚点。
+    const combined = await composeSelection({
+      hairStyle: "bun",
+      hairColor: "brown",
+      facialHair: "beard",
+      headwear: "bunny-ears",
+      outfit: "gardener",
+      outfitColor: "moss",
+    });
+    const topRow = opaqueBounds(combined)?.y0 ?? AVATAR_CANVAS_HEIGHT;
+    const actualTopY = standingY - (AVATAR_ANCHOR_Y - topRow);
+    expect(layout.nameBottomY).toBeLessThan(actualTopY);
   });
 });
 

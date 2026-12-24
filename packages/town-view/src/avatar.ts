@@ -2,7 +2,10 @@
  * 分层化身素材目录：固定身体与脸部基础，再按固定顺序叠放服装、头发、胡须与头饰。
  * 所有层共用同一张 40×56 画布与底边中心锚点（脚下站位点），叠放时不需要逐层偏移。
  */
+import type { AvatarSelection } from "@our-town/protocol";
 import type { RgbaImage } from "ply2d";
+
+export type { AvatarSelection };
 
 /** 化身层精灵的统一画布宽度（逻辑像素）。 */
 export const AVATAR_CANVAS_WIDTH = 40;
@@ -15,6 +18,39 @@ export const AVATAR_ANCHOR_X = AVATAR_CANVAS_WIDTH >> 1;
 
 /** 统一锚点纵坐标：画布最底行。 */
 export const AVATAR_ANCHOR_Y = AVATAR_CANVAS_HEIGHT - 1;
+
+/** 最高发型与头饰可能到达的层精灵顶行（0 为统一画布最顶行）。 */
+export const AVATAR_OVERHEAD_TOP_ROW = 0;
+
+/** 名字底边与最高发型/头饰之间至少留出的像素行数。 */
+export const AVATAR_NAME_CLEARANCE = 2;
+
+/** 聊天气泡底边与名字顶边之间至少留出的像素行数。 */
+export const AVATAR_BUBBLE_CLEARANCE = 2;
+
+/** 化身头顶的布局锚点：名字与聊天气泡的底边屏幕行，均排在最高发型与头饰之上。 */
+export interface AvatarOverheadLayout {
+  /** 名字底边的屏幕 y 坐标（含端点像素行）。 */
+  nameBottomY: number;
+  /** 聊天气泡底边的屏幕 y 坐标（含端点像素行），在名字上方。 */
+  bubbleBottomY: number;
+}
+
+/**
+ * 计算名字与聊天气泡的头顶布局锚点，后续地图渲染直接复用同一规则：
+ * 先按站位点与统一画布算出最高发型/头饰的顶边，再把名字与气泡依次往上排。
+ */
+export function computeAvatarOverheadLayout(
+  standingY: number,
+  nameHeightPx: number,
+): AvatarOverheadLayout {
+  // 画布顶行相对脚下站位点的屏幕上边：最高发型与头饰不会超过这一行。
+  const overheadTopY = standingY - (AVATAR_ANCHOR_Y - AVATAR_OVERHEAD_TOP_ROW);
+  // 名字底边与气泡底边都按含端点像素行计算，留白行数不含两端像素本身。
+  const nameBottomY = overheadTopY - AVATAR_NAME_CLEARANCE - 1;
+  const bubbleBottomY = nameBottomY - nameHeightPx - AVATAR_BUBBLE_CLEARANCE;
+  return { nameBottomY, bubbleBottomY };
+}
 
 /** 从下到上的固定叠放顺序：基础身体与脸 → 服装 → 头发 → 胡须 → 头饰。 */
 export const AVATAR_LAYER_ORDER = ["base", "outfit", "hair", "facial-hair", "headwear"] as const;
@@ -113,20 +149,8 @@ export const AVATAR_OUTFIT_COLORS = [
 export type AvatarOutfitColorId = (typeof AVATAR_OUTFIT_COLORS)[number]["id"];
 
 /** 一套完整的化身选择；#21 持久化与协议校验直接使用这些 id。 */
-export interface AvatarSelection {
-  /** 发型 id。 */
-  hairStyle: AvatarHairStyleId;
-  /** 自然发色 id。 */
-  hairColor: AvatarHairColorId;
-  /** 胡须状态 id。 */
-  facialHair: AvatarFacialHairId;
-  /** 头饰 id。 */
-  headwear: AvatarHeadwearId;
-  /** 小镇服装 id。 */
-  outfit: AvatarOutfitId;
-  /** 衣服主色 id。 */
-  outfitColor: AvatarOutfitColorId;
-}
+// AvatarSelection 类型由协议统一导出，这里重新导出以保持 town-view 公共入口一致。
+// （具体字段与可选项以 @our-town/protocol 的 AvatarSelectionSchema 为准。）
 
 /** 默认选择：用于预览初始状态与外层测试构造，不代替首次激活时的必填选择。 */
 export const AVATAR_DEFAULT_SELECTION: AvatarSelection = {

@@ -67,7 +67,18 @@ test('真实服务访问日志只记录最小事实，不记录登录码、令�
     try {
       const jar = new CookieJar();
       const activate = await requestJson(`${server.url}/api/v1/auth/activate`, {
-        body: { code, nickname },
+        body: {
+          code,
+          nickname,
+          avatar: {
+            hairStyle: 'short',
+            hairColor: 'brown',
+            facialHair: 'clean',
+            headwear: 'none',
+            outfit: 'gardener',
+            outfitColor: 'moss',
+          },
+        },
         jar,
       });
       assert.equal(activate.status, 200);

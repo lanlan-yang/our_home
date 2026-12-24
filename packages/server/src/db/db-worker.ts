@@ -3,10 +3,12 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parentPort, workerData } from 'node:worker_threads';
 import {
+  AvatarSelectionSchema,
   TOWN_MAP,
   normalizeNickname,
   ResidentSchema,
   TownSchema,
+  type AvatarSelection,
   type Resident,
   type Town,
 } from '@our-town/protocol';
@@ -19,6 +21,7 @@ import type {
   LoginCodeInput,
   MigrationReport,
   RegenerateLoginCodeOutcome,
+  UpdateAvatarOutcome,
 } from './messages.js';
 
 /**
@@ -190,6 +193,47 @@ function readTown(db: DatabaseSync): Town {
   return TownSchema.parse({ id: town.id, name: town.name, map: TOWN_MAP, plots });
 }
 
+/** 镇民行里与身份、化身选择相关的列，别名与协议字段保持一致。 */
+interface ResidentRow {
+  id: string;
+  nickname: string | null;
+  avatarHairStyle: string | null;
+  avatarHairColor: string | null;
+  avatarFacialHair: string | null;
+  avatarHeadwear: string | null;
+  avatarOutfit: string | null;
+  avatarOutfitColor: string | null;
+}
+
+/** 查询镇民身份时统一选出的列，激活、身份解析与更新化身共用同一份投影。 */
+const RESIDENT_SELECT = `r.id AS id, r.nickname AS nickname,
+       r.avatar_hair_style AS avatarHairStyle, r.avatar_hair_color AS avatarHairColor,
+       r.avatar_facial_hair AS avatarFacialHair, r.avatar_headwear AS avatarHeadwear,
+       r.avatar_outfit AS avatarOutfit, r.avatar_outfit_color AS avatarOutfitColor`;
+
+/**
+ * 从镇民行恢复已保存的化身选择：六列全 NULL 表示尚未选择，返回 null；
+ * 只写了一半或存了目录外选项属于损坏数据，直接抛错而不是悄悄放行。
+ */
+function parseStoredAvatar(row: ResidentRow): AvatarSelection | null {
+  const raw = {
+    hairStyle: row.avatarHairStyle,
+    hairColor: row.avatarHairColor,
+    facialHair: row.avatarFacialHair,
+    headwear: row.avatarHeadwear,
+    outfit: row.avatarOutfit,
+    outfitColor: row.avatarOutfitColor,
+  };
+  if (Object.values(raw).every((value) => value === null)) {
+    return null;
+  }
+  const parsed = AvatarSelectionSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error('stored resident avatar selection is invalid');
+  }
+  return parsed.data;
+}
+
 function insertLoginCode(db: DatabaseSync, accountId: string, code: LoginCodeInput): void {
   db.prepare(
     `INSERT INTO login_codes (id, account_id, code_hash, created_at, expires_at, used_at)
@@ -271,14 +315,18 @@ function activateAccount(
     }
 
     const residentRow = db
-      .prepare('SELECT id, nickname FROM residents WHERE account_id = ?')
-      .get(codeRow.accountId) as { id: string; nickname: string | null } | undefined;
+      .prepare(
+        `SELECT ${RESIDENT_SELECT} FROM residents r WHERE r.account_id = ?`,
+      )
+      .get(codeRow.accountId) as ResidentRow | undefined;
     if (residentRow === undefined) {
       result = { outcome: 'invalid_code' };
       return;
     }
 
+    // 先把昵称与化身选择全部校验完，再统一落库；任何一步失败都不提前写库或消耗登录码。
     let nickname = residentRow.nickname;
+    let nicknameToSave: string | undefined;
     if (nickname === null) {
       if (request.nickname === undefined) {
         result = { outcome: 'nickname_required' };
@@ -296,8 +344,47 @@ function activateAccount(
         result = { outcome: 'nickname_taken' };
         return;
       }
-      db.prepare('UPDATE residents SET nickname = ? WHERE id = ?').run(normalized, residentRow.id);
       nickname = normalized;
+      nicknameToSave = normalized;
+    }
+
+    let avatar = parseStoredAvatar(residentRow);
+    let avatarToSave: AvatarSelection | undefined;
+    if (avatar === null) {
+      if (request.avatar === undefined) {
+        result = { outcome: 'avatar_required' };
+        return;
+      }
+      const parsedAvatar = AvatarSelectionSchema.safeParse(request.avatar);
+      if (!parsedAvatar.success) {
+        result = { outcome: 'avatar_invalid' };
+        return;
+      }
+      avatar = parsedAvatar.data;
+      avatarToSave = parsedAvatar.data;
+    }
+
+    if (nicknameToSave !== undefined) {
+      db.prepare('UPDATE residents SET nickname = ? WHERE id = ?').run(
+        nicknameToSave,
+        residentRow.id,
+      );
+    }
+    if (avatarToSave !== undefined) {
+      db.prepare(
+        `UPDATE residents
+            SET avatar_hair_style = ?, avatar_hair_color = ?, avatar_facial_hair = ?,
+                avatar_headwear = ?, avatar_outfit = ?, avatar_outfit_color = ?
+          WHERE id = ?`,
+      ).run(
+        avatarToSave.hairStyle,
+        avatarToSave.hairColor,
+        avatarToSave.facialHair,
+        avatarToSave.headwear,
+        avatarToSave.outfit,
+        avatarToSave.outfitColor,
+        residentRow.id,
+      );
     }
 
     db.prepare('UPDATE login_codes SET used_at = ? WHERE id = ?').run(request.now, codeRow.id);
@@ -328,17 +415,21 @@ function activateAccount(
 
     result = {
       outcome: 'ok',
-      resident: { id: residentRow.id, nickname },
+      resident: { id: residentRow.id, nickname, avatar },
     };
   });
   return result;
 }
 
-/** 解析访问令牌摘要：令牌未撤销、未过期、所属会话有效时才返回当前镇民。 */
-function resolveAccessToken(db: DatabaseSync, tokenHash: string, now: string): Resident | null {
+/** 按访问令牌摘要查当前镇民行；令牌未撤销、未过期、所属会话有效且已设昵称时返回。 */
+function findResidentByToken(
+  db: DatabaseSync,
+  tokenHash: string,
+  now: string,
+): ResidentRow | undefined {
   const row = db
     .prepare(
-      `SELECT r.id AS id, r.nickname AS nickname
+      `SELECT ${RESIDENT_SELECT}
          FROM session_tokens t
          JOIN sessions s ON s.id = t.session_id
          JOIN residents r ON r.account_id = s.account_id
@@ -349,11 +440,62 @@ function resolveAccessToken(db: DatabaseSync, tokenHash: string, now: string): R
           AND s.revoked_at IS NULL
           AND s.refresh_expires_at > ?`,
     )
-    .get(tokenHash, now, now) as { id: string; nickname: string | null } | undefined;
+    .get(tokenHash, now, now) as ResidentRow | undefined;
   if (row === undefined || row.nickname === null) {
+    return undefined;
+  }
+  return row;
+}
+
+/** 解析访问令牌摘要：令牌未撤销、未过期、所属会话有效时才返回当前镇民。 */
+function resolveAccessToken(db: DatabaseSync, tokenHash: string, now: string): Resident | null {
+  const row = findResidentByToken(db, tokenHash, now);
+  if (row === undefined) {
     return null;
   }
-  return ResidentSchema.parse({ id: row.id, nickname: row.nickname });
+  return ResidentSchema.parse({
+    id: row.id,
+    nickname: row.nickname,
+    avatar: parseStoredAvatar(row),
+  });
+}
+
+/** 更新当前登录镇民的化身选择：六项整体替换，校验失败或令牌失效都不改库。 */
+function updateAvatar(
+  db: DatabaseSync,
+  request: Extract<DbRequestMessage['request'], { type: 'me:update-avatar' }>,
+): UpdateAvatarOutcome {
+  const parsed = AvatarSelectionSchema.safeParse(request.avatar);
+  if (!parsed.success) {
+    return { outcome: 'avatar_invalid' };
+  }
+  let result: UpdateAvatarOutcome = { outcome: 'unauthorized' };
+  inTransaction(db, () => {
+    const row = findResidentByToken(db, request.tokenHash, request.now);
+    if (row === undefined) {
+      return;
+    }
+    const avatar = parsed.data;
+    db.prepare(
+      `UPDATE residents
+          SET avatar_hair_style = ?, avatar_hair_color = ?, avatar_facial_hair = ?,
+              avatar_headwear = ?, avatar_outfit = ?, avatar_outfit_color = ?
+        WHERE id = ?`,
+    ).run(
+      avatar.hairStyle,
+      avatar.hairColor,
+      avatar.facialHair,
+      avatar.headwear,
+      avatar.outfit,
+      avatar.outfitColor,
+      row.id,
+    );
+    result = {
+      outcome: 'ok',
+      resident: ResidentSchema.parse({ id: row.id, nickname: row.nickname, avatar }),
+    };
+  });
+  return result;
 }
 
 function handle(db: DatabaseSync, message: DbRequestMessage): unknown {
@@ -375,6 +517,8 @@ function handle(db: DatabaseSync, message: DbRequestMessage): unknown {
       return activateAccount(db, message.request);
     case 'auth:resolve-access':
       return resolveAccessToken(db, message.request.tokenHash, message.request.now);
+    case 'me:update-avatar':
+      return updateAvatar(db, message.request);
     default: {
       const exhaustive: never = message.request;
       throw new Error(`unknown database command: ${JSON.stringify(exhaustive)}`);

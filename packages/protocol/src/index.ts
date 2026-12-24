@@ -11,6 +11,8 @@ export const HEALTH_PATH = '/healthz' as const;
 export const AUTH_ACTIVATE_PATH = `${API_BASE_PATH}/auth/activate` as const;
 /** 当前登录镇民的身份查询。 */
 export const ME_PATH = `${API_BASE_PATH}/me` as const;
+/** 当前登录镇民更新“我的形象”选择。 */
+export const ME_AVATAR_PATH = `${API_BASE_PATH}/me/avatar` as const;
 
 /** 昵称长度上限（按 Unicode 码点计）；客户端提示与服务端校验共用同一个值。 */
 export const NICKNAME_MAX_LENGTH = 20 as const;
@@ -107,19 +109,59 @@ export const HealthResponseSchema = z.object({
 });
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
-/** 当前镇民的身份：只包含对外可见的镇民 id 与昵称。 */
+/**
+ * 分层化身可选目录的服务端权威 id 列表：#43 素材目录与协议校验共用同一套选项，
+ * 未知目录项和夹带速度、能力等额外字段的组合都会被拒绝。
+ */
+export const AVATAR_HAIR_STYLE_IDS = ['short', 'long', 'bun', 'curly', 'ponytail', 'buzz'] as const;
+export const AVATAR_HAIR_COLOR_IDS = ['ink', 'brown', 'chestnut', 'flax'] as const;
+export const AVATAR_FACIAL_HAIR_IDS = ['clean', 'stubble', 'mustache', 'goatee', 'beard'] as const;
+export const AVATAR_HEADWEAR_IDS = [
+  'none',
+  'straw-hat',
+  'cap',
+  'beanie',
+  'flower-crown',
+  'headphones',
+  'bunny-ears',
+] as const;
+export const AVATAR_OUTFIT_IDS = ['gardener', 'fisher', 'painter', 'hiker', 'tea', 'chef'] as const;
+export const AVATAR_OUTFIT_COLOR_IDS = ['moss', 'navy', 'brick', 'ochre', 'denim', 'plum'] as const;
+
+/** 一套分层化身选择的协议校验：六项必须齐全、都属于目录且在，禁止夹带额外字段。 */
+export const AvatarSelectionSchema = z
+  .object({
+    hairStyle: z.enum(AVATAR_HAIR_STYLE_IDS),
+    hairColor: z.enum(AVATAR_HAIR_COLOR_IDS),
+    facialHair: z.enum(AVATAR_FACIAL_HAIR_IDS),
+    headwear: z.enum(AVATAR_HEADWEAR_IDS),
+    outfit: z.enum(AVATAR_OUTFIT_IDS),
+    outfitColor: z.enum(AVATAR_OUTFIT_COLOR_IDS),
+  })
+  .strict();
+export type AvatarSelection = z.infer<typeof AvatarSelectionSchema>;
+
+/** 当前镇民的身份：对外可见的镇民 id、昵称与已保存的分层化身选择（未选择前为 null）。 */
 export const ResidentSchema = z.object({
   id: z.string().uuid(),
   nickname: z.string().min(1),
+  avatar: AvatarSelectionSchema.nullable(),
 });
 export type Resident = z.infer<typeof ResidentSchema>;
 
-/** 激活请求只提交登录码；昵称仅在首次激活时必填。 */
+/** 激活请求提交登录码，首次激活时同时提交昵称与化身选择；avatar 由处理器单独校验以返回稳定错误码。 */
 export const ActivateRequestSchema = z.object({
   code: z.string().min(1),
   nickname: z.string().optional(),
+  avatar: z.unknown().optional(),
 });
 export type ActivateRequest = z.infer<typeof ActivateRequestSchema>;
+
+/** “我的形象”更新请求：提交完整六项化身选择，不允许局部补丁或额外属性。 */
+export const UpdateAvatarRequestSchema = z.object({
+  avatar: z.unknown(),
+});
+export type UpdateAvatarRequest = z.infer<typeof UpdateAvatarRequestSchema>;
 
 /** 激活成功与身份查询返回相同的身份形状。 */
 export const IdentityResponseSchema = z.object({
@@ -138,6 +180,8 @@ export const ApiErrorCodeSchema = z.enum([
   'nickname_required',
   'nickname_invalid',
   'nickname_taken',
+  'avatar_required',
+  'avatar_invalid',
   'rate_limited',
   'unauthorized',
   'forbidden',

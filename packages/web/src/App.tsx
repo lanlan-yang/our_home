@@ -1,7 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { TOWN_NAME } from '@our-town/simulation';
-import { NICKNAME_MAX_LENGTH, normalizeNickname, type Resident, type Town } from '@our-town/protocol';
+import {
+  NICKNAME_MAX_LENGTH,
+  normalizeNickname,
+  type AvatarSelection,
+  type Resident,
+  type Town,
+} from '@our-town/protocol';
+import { AVATAR_DEFAULT_SELECTION } from '@our-town/town-view';
 import { ApiRequestError, activateWithCode, fetchHealth, fetchIdentity, fetchTown } from './api.js';
+import { AvatarPanel } from './AvatarPanel.js';
+import { AvatarPicker } from './AvatarPicker.js';
 import { TownCanvas } from './TownCanvas.js';
 
 type LoadState =
@@ -13,6 +22,7 @@ type LoadState =
 export function App(): React.JSX.Element {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [reloadToken, setReloadToken] = useState(0);
+  const [profileOpen, setProfileOpen] = useState(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -28,6 +38,8 @@ export function App(): React.JSX.Element {
           fetchTown(controller.signal),
           fetchHealth(controller.signal),
         ]);
+        // 迁移前已登录但还没选过化身的镇民，进入小镇后直接打开“我的形象”补选。
+        setProfileOpen(resident.avatar === null);
         setState({ kind: 'ready', resident, town, ready: health.persistence === 'ready' });
       } catch (error) {
         if (controller.signal.aborted) {
@@ -43,6 +55,7 @@ export function App(): React.JSX.Element {
 
   const handleActivated = (): void => {
     // 激活成功后重新走一遍身份查询，确认 Cookie 会话已生效。
+    setProfileOpen(false);
     setState({ kind: 'loading' });
     setReloadToken((token) => token + 1);
   };
@@ -52,7 +65,7 @@ export function App(): React.JSX.Element {
     return (
       <main className="town-screen" aria-label="小镇">
         <div className="town-screen__stage">
-          <TownCanvas />
+          <TownCanvas avatar={state.resident.avatar} />
         </div>
         <div className="town-hud">
           <p className="page__eyebrow">唯一小镇 · 持久存在</p>
@@ -63,8 +76,30 @@ export function App(): React.JSX.Element {
             </p>
             <HealthBadge ready={state.ready} />
           </div>
+          <button
+            type="button"
+            className="town-hud__profile"
+            onClick={() => {
+              setProfileOpen(true);
+            }}
+          >
+            我的形象
+          </button>
         </div>
         <p className="town-hud__hint">WASD / 方向键走动</p>
+        {profileOpen ? (
+          <AvatarPanel
+            initialSelection={state.resident.avatar ?? AVATAR_DEFAULT_SELECTION}
+            canClose={state.resident.avatar !== null}
+            onClose={() => {
+              setProfileOpen(false);
+            }}
+            onSaved={(resident) => {
+              setState({ ...state, resident });
+              setProfileOpen(false);
+            }}
+          />
+        ) : null}
       </main>
     );
   }
@@ -86,11 +121,13 @@ export function App(): React.JSX.Element {
   );
 }
 
-/** 登录页：只提交一次性登录码；首次激活时再要求设置当前唯一的昵称。 */
+/** 登录页：只提交一次性登录码；首次激活时再要求设置唯一昵称并完成化身选择。 */
 function ActivateForm({ onActivated }: { onActivated: () => void }): React.JSX.Element {
   const [code, setCode] = useState('');
   const [nickname, setNickname] = useState('');
   const [needsNickname, setNeedsNickname] = useState(false);
+  const [needsAvatar, setNeedsAvatar] = useState(false);
+  const [avatar, setAvatar] = useState<AvatarSelection>(AVATAR_DEFAULT_SELECTION);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -115,16 +152,25 @@ function ActivateForm({ onActivated }: { onActivated: () => void }): React.JSX.E
     setSubmitting(true);
     setError(null);
     try {
-      const input: { code: string; nickname?: string } = { code: trimmedCode };
+      const input: { code: string; nickname?: string; avatar?: AvatarSelection } = {
+        code: trimmedCode,
+      };
       if (needsNickname) {
         input.nickname = nickname;
+      }
+      if (needsAvatar) {
+        input.avatar = avatar;
       }
       await activateWithCode(input);
       onActivated();
     } catch (caught) {
       if (caught instanceof ApiRequestError && caught.code === 'nickname_required') {
-        // 登录码有效但尚未设置昵称：显示昵称输入，不消耗登录码。
+        // 登录码有效但尚未设置昵称：首次激活要同时填写昵称并完成化身选择，不消耗登录码。
         setNeedsNickname(true);
+        setNeedsAvatar(true);
+      } else if (caught instanceof ApiRequestError && caught.code === 'avatar_required') {
+        // 已有昵称但还没有化身选择的镇民，补选形象后才能进入。
+        setNeedsAvatar(true);
       } else if (caught instanceof ApiRequestError) {
         setError(caught.message);
       } else {
@@ -137,7 +183,11 @@ function ActivateForm({ onActivated }: { onActivated: () => void }): React.JSX.E
 
   return (
     <section className="login" aria-label="登录">
-      <form className="login__form" onSubmit={(event) => void handleSubmit(event)} noValidate>
+      <form
+        className={`login__form${needsAvatar ? ' login__form--avatar' : ''}`}
+        onSubmit={(event) => void handleSubmit(event)}
+        noValidate
+      >
         <label className="login__label" htmlFor="login-code">
           一次性登录码
         </label>
@@ -149,6 +199,7 @@ function ActivateForm({ onActivated }: { onActivated: () => void }): React.JSX.E
           onChange={(event) => {
             setCode(event.target.value);
             setNeedsNickname(false);
+            setNeedsAvatar(false);
             setError(null);
           }}
           autoComplete="one-time-code"
@@ -182,6 +233,13 @@ function ActivateForm({ onActivated }: { onActivated: () => void }): React.JSX.E
           </>
         ) : null}
 
+        {needsAvatar ? (
+          <section className="login__avatar" aria-label="选择化身">
+            <p className="login__avatar-title">选择你的化身</p>
+            <AvatarPicker value={avatar} onChange={setAvatar} disabled={submitting} />
+          </section>
+        ) : null}
+
         {error !== null ? (
           <p className="notice notice--error login__error" role="alert">
             {error}
@@ -189,7 +247,13 @@ function ActivateForm({ onActivated }: { onActivated: () => void }): React.JSX.E
         ) : null}
 
         <button type="submit" className="login__submit" disabled={submitting}>
-          {submitting ? '正在验证…' : needsNickname ? '完成激活' : '使用登录码进入'}
+          {submitting
+            ? '正在验证…'
+            : needsNickname
+              ? '完成激活'
+              : needsAvatar
+                ? '保存形象并进入'
+                : '使用登录码进入'}
         </button>
         <p className="login__hint">登录码由管理员发放，7 天内有效且只能成功使用一次。</p>
       </form>

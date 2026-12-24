@@ -2,11 +2,8 @@
  * 化身外观：同一套运行时里并存两种外观——带八向走路的骨架化身与 #43 的 40×56 分层化身。
  * 页面和协议只需要保存可序列化的 AvatarLook（kind + id 或选择），运行时再按外观取素材、切视图。
  */
-import {
-  AVATAR_DEFAULT_SELECTION,
-  resolveAvatarLayers,
-  type AvatarSelection,
-} from "./avatar";
+import { AvatarSelectionSchema, type AvatarSelection } from "@our-town/protocol";
+import { AVATAR_DEFAULT_SELECTION } from "./avatar";
 
 /** 已入库的骨架化身 id 列表，与 assets/characters/<id>/character.json 一一对应。 */
 export const BAKED_CHARACTER_IDS = ["lowpoly-gardener-01"] as const;
@@ -40,32 +37,13 @@ export function isBakedCharacterId(value: unknown): value is BakedCharacterId {
   return typeof value === "string" && (BAKED_CHARACTER_IDS as readonly string[]).includes(value);
 }
 
-/** 校验并收窄分层化身选择：字段必须齐全，选项 id 必须都在化身目录里。 */
+/** 校验并收窄分层化身选择：六项必须齐全、属于目录，且不允许夹带速度或能力等额外字段。 */
 function parseLayeredSelection(raw: unknown): AvatarSelection {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
-    throw new RangeError("分层化身选择必须是对象");
+  const parsed = AvatarSelectionSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new RangeError("分层化身选择不在可选目录内或格式不正确");
   }
-  const record = raw as Record<string, unknown>;
-  const keys = [
-    "hairStyle",
-    "hairColor",
-    "facialHair",
-    "headwear",
-    "outfit",
-    "outfitColor",
-  ] as const;
-  const selection = {} as Record<(typeof keys)[number], string>;
-  for (const key of keys) {
-    const value = record[key];
-    if (typeof value !== "string") {
-      throw new RangeError(`分层化身选择缺少字段 ${key}`);
-    }
-    selection[key] = value;
-  }
-  const candidate = selection as unknown as AvatarSelection;
-  // 复用化身目录的解析做选项 id 校验，未知 id 会抛 RangeError。
-  resolveAvatarLayers(candidate);
-  return { ...candidate };
+  return parsed.data;
 }
 
 /**

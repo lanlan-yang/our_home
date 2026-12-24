@@ -48,7 +48,7 @@ test('不可变发布包：只含构建产物与生产依赖，隔离环境完�
     assert.match(digest, /^[0-9a-f]{64}$/);
     const manifest = readArtifactManifest(artifact);
     assert.equal(manifest.releaseId, 'ci-test-a');
-    assert.equal(manifest.schemaVersion, 4);
+    assert.equal(manifest.schemaVersion, 5);
     assert.equal(manifest.format, 1);
 
     // 制品内容：包含 dist、migrations 与生产依赖，不包含源码和开发依赖。
@@ -65,6 +65,7 @@ test('不可变发布包：只含构建产物与生产依赖，隔离环境完�
     assert.ok(entries.includes('packages/server/migrations/0002_accounts_and_sessions.sql'));
     assert.ok(entries.includes('packages/server/migrations/0003_plots_on_map.sql'));
     assert.ok(entries.includes('packages/server/migrations/0004_expand_map_plots.sql'));
+    assert.ok(entries.includes('packages/server/migrations/0005_avatar_selection.sql'));
     assert.ok(entries.includes('packages/web/dist/index.html'));
     assert.ok(entries.includes('node_modules/fastify/package.json'));
     assert.ok(entries.includes('node_modules/@our-town/protocol/dist/index.js'));

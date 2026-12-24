@@ -9,6 +9,7 @@ import {
   ApiErrorSchema,
   MeResponseSchema,
   type ApiError,
+  type AvatarSelection,
 } from '@our-town/protocol';
 import {
   ADMIN_ENTRY,
@@ -26,6 +27,16 @@ import {
  */
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** 首次激活必须同时提交的默认分层化身选择。 */
+const SAMPLE_AVATAR: AvatarSelection = {
+  hairStyle: 'short',
+  hairColor: 'brown',
+  facialHair: 'clean',
+  headwear: 'none',
+  outfit: 'gardener',
+  outfitColor: 'moss',
+};
 
 interface CreatedResident {
   accountId: string;
@@ -142,9 +153,40 @@ test('管理员创建镇民与登录码：朋友激活设昵称后，刷新与�
         assert.equal(parseSetCookies(blank.headers).length, 0);
       });
 
+      await t.test('首次激活必须同时完成化身选择，缺选择或未知目录项都不消耗登录码', async () => {
+        const missingAvatar = await requestJson(activateUrl, {
+          body: { code: created.code, nickname: '小溪' },
+        });
+        assert.equal(missingAvatar.status, 400);
+        assert.equal(ApiErrorSchema.parse(missingAvatar.body).error, 'avatar_required');
+        assert.equal(parseSetCookies(missingAvatar.headers).length, 0);
+
+        const unknownOption = await requestJson(activateUrl, {
+          body: {
+            code: created.code,
+            nickname: '小溪',
+            avatar: { ...SAMPLE_AVATAR, hairStyle: 'mohawk' },
+          },
+        });
+        assert.equal(unknownOption.status, 400);
+        assert.equal(ApiErrorSchema.parse(unknownOption.body).error, 'avatar_invalid');
+        assert.equal(parseSetCookies(unknownOption.headers).length, 0);
+
+        const extraField = await requestJson(activateUrl, {
+          body: {
+            code: created.code,
+            nickname: '小溪',
+            avatar: { ...SAMPLE_AVATAR, speed: 999 },
+          },
+        });
+        assert.equal(extraField.status, 400);
+        assert.equal(ApiErrorSchema.parse(extraField.body).error, 'avatar_invalid');
+        assert.equal(parseSetCookies(extraField.headers).length, 0);
+      });
+
       await t.test('首次激活设置昵称并经同源安全 Cookie 发放双令牌', async () => {
         const activated = await requestJson(activateUrl, {
-          body: { code: created.code, nickname: '  小溪  ' },
+          body: { code: created.code, nickname: '  小溪  ', avatar: SAMPLE_AVATAR },
           jar,
           // 浏览器同源请求会带 Origin，其 Host 与请求 Host 一致。
           headers: { origin: server.url },
@@ -153,6 +195,7 @@ test('管理员创建镇民与登录码：朋友激活设昵称后，刷新与�
         const body = ActivateResponseSchema.parse(activated.body);
         assert.equal(body.resident.id, created.residentId);
         assert.equal(body.resident.nickname, '小溪');
+        assert.deepEqual(body.resident.avatar, SAMPLE_AVATAR);
         assert.equal(activated.headers.get('cache-control'), 'no-store');
 
         const cookies = jar.store(activated.headers);
@@ -190,11 +233,12 @@ test('管理员创建镇民与登录码：朋友激活设昵称后，刷新与�
         const meBody = MeResponseSchema.parse(me.body);
         assert.equal(meBody.resident.id, created.residentId);
         assert.equal(meBody.resident.nickname, '小溪');
+        assert.deepEqual(meBody.resident.avatar, SAMPLE_AVATAR);
       });
 
       await t.test('已使用与非法登录码得到同一个错误，且不泄露账号是否存在', async () => {
         const reused = await requestJson(activateUrl, {
-          body: { code: created.code, nickname: '小溪' },
+          body: { code: created.code, nickname: '小溪', avatar: SAMPLE_AVATAR },
         });
         const bogus = await requestJson(activateUrl, {
           body: { code: 'AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH' },
@@ -285,7 +329,7 @@ test('首次激活要求当前唯一昵称：空白、过长与重复都被拒�
       const activateUrl = `${server.url}/api/v1/auth/activate`;
 
       const firstActivated = await requestJson(activateUrl, {
-        body: { code: first.code, nickname: '小溪' },
+        body: { code: first.code, nickname: '小溪', avatar: SAMPLE_AVATAR },
       });
       assert.equal(firstActivated.status, 200);
       assert.equal(ActivateResponseSchema.parse(firstActivated.body).resident.nickname, '小溪');
@@ -316,12 +360,13 @@ test('首次激活要求当前唯一昵称：空白、过长与重复都被拒�
 
       const secondJar = new CookieJar();
       const secondActivated = await requestJson(activateUrl, {
-        body: { code: second.code, nickname: '小树' },
+        body: { code: second.code, nickname: '小树', avatar: SAMPLE_AVATAR },
         jar: secondJar,
       });
       assert.equal(secondActivated.status, 200);
       assert.equal(ActivateResponseSchema.parse(secondActivated.body).resident.id, second.residentId);
       assert.equal(ActivateResponseSchema.parse(secondActivated.body).resident.nickname, '小树');
+      assert.deepEqual(ActivateResponseSchema.parse(secondActivated.body).resident.avatar, SAMPLE_AVATAR);
 
       const me = await requestJson(`${server.url}/api/v1/me`, { jar: secondJar });
       assert.equal(MeResponseSchema.parse(me.body).resident.nickname, '小树');
@@ -353,7 +398,7 @@ test('管理员可重新生成登录码：旧码立即失效，新码只能激�
       assert.equal(ApiErrorSchema.parse(withOldCode.body).error, 'invalid_code');
 
       const withNewCode = await requestJson(activateUrl, {
-        body: { code: regenerated.code, nickname: '小溪' },
+        body: { code: regenerated.code, nickname: '小溪', avatar: SAMPLE_AVATAR },
       });
       assert.equal(withNewCode.status, 200);
       assert.equal(ActivateResponseSchema.parse(withNewCode.body).resident.id, created.residentId);
@@ -398,7 +443,7 @@ test('过期登录码与非法登录码统一报错，连续失败会触发限�
     try {
       const activateUrl = `${server.url}/api/v1/auth/activate`;
       const expired = await requestJson(activateUrl, {
-        body: { code: created.code, nickname: '小溪' },
+        body: { code: created.code, nickname: '小溪', avatar: SAMPLE_AVATAR },
       });
       const bogus = await requestJson(activateUrl, {
         body: { code: 'AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH' },
@@ -417,7 +462,7 @@ test('过期登录码与非法登录码统一报错，连续失败会触发限�
       }
 
       const blocked = await requestJson(activateUrl, {
-        body: { code: created.code, nickname: '小溪' },
+        body: { code: created.code, nickname: '小溪', avatar: SAMPLE_AVATAR },
       });
       assert.equal(blocked.status, 429);
       const blockedError = ApiErrorSchema.parse(blocked.body);

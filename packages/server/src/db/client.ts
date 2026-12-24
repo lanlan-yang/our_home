@@ -9,6 +9,7 @@ import type {
   DbStatus,
   MigrationReport,
   RegenerateLoginCodeOutcome,
+  UpdateAvatarOutcome,
 } from './messages.js';
 
 type CommandInput<K extends keyof DbCommands> = Omit<DbCommands[K]['request'], 'type'>;
@@ -113,6 +114,11 @@ export class DbClient {
   /** 按访问令牌摘要解析当前镇民；无效时返回 null。 */
   authResolveAccess(tokenHash: string, now: string): Promise<Resident | null> {
     return this.#call({ type: 'auth:resolve-access', tokenHash, now });
+  }
+
+  /** “我的形象”：按访问令牌摘要定位镇民并整体更新六项化身选择。 */
+  updateAvatar(input: CommandInput<'me:update-avatar'>): Promise<UpdateAvatarOutcome> {
+    return this.#call({ type: 'me:update-avatar', ...input });
   }
 
   async close(): Promise<void> {

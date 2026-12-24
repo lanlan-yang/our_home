@@ -173,6 +173,196 @@ body {
   font-size: 13px;
 }
 
+/* 首次激活需要选择化身时，登录表单放宽给预览与选项并排；窄屏下叠成单列。 */
+.login__form--avatar {
+  max-width: 920px;
+}
+
+.login__avatar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.login__avatar-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--leaf-deep);
+}
+
+.avatar-picker {
+  display: grid;
+  grid-template-columns: 188px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.avatar-picker__preview {
+  display: flex;
+  justify-content: center;
+}
+
+.avatar-preview {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  width: 100%;
+  padding: 12px 10px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--meadow-deep);
+  background:
+    linear-gradient(180deg, #eef3e2 0%, #dbe7cf 100%);
+}
+
+.avatar-preview__canvas {
+  width: 160px;
+  height: 224px;
+  image-rendering: pixelated;
+  flex: none;
+}
+
+.avatar-picker__groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.avatar-group {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.avatar-group__legend {
+  margin-bottom: 6px;
+  padding: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--leaf-deep);
+}
+
+.avatar-group__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.avatar-option {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--meadow-deep);
+  background: #fffdf7;
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.avatar-option:hover:not(:disabled) {
+  border-color: var(--leaf);
+}
+
+.avatar-option--selected {
+  border-color: var(--leaf-deep);
+  background: var(--leaf-deep);
+  color: #f9f7ef;
+}
+
+.avatar-option:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
+.avatar-panel {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(920px, calc(100vw - 24px));
+  max-height: calc(100vh - 24px);
+  padding: 20px;
+  border-radius: 18px;
+  border: 1px solid var(--meadow-deep);
+  background: var(--paper);
+  box-shadow:
+    0 0 0 100vmax rgba(20, 28, 20, 0.55),
+    0 24px 60px rgba(0, 0, 0, 0.35);
+  color: var(--ink);
+  overflow: auto;
+}
+
+.avatar-panel__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.avatar-panel__title {
+  margin: 2px 0 0;
+  font-size: 22px;
+  letter-spacing: 0.04em;
+  color: var(--leaf-deep);
+}
+
+.avatar-panel__close {
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--meadow-deep);
+  background: #fffdf7;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.avatar-panel__body {
+  min-width: 0;
+}
+
+.avatar-panel__error {
+  margin: 0;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+.avatar-panel__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.avatar-panel__save {
+  padding: 10px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--leaf-deep);
+  background: var(--leaf-deep);
+  color: #f9f7ef;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.avatar-panel__save:hover:not(:disabled) {
+  background: #35593b;
+}
+
+.avatar-panel__save:disabled,
+.avatar-panel__close:disabled {
+  opacity: 0.65;
+  cursor: progress;
+}
+
 /* 进入小镇后沉浸式全屏：画布铺满视口，页头信息收进左上悬浮卡片。 */
 .town-screen {
   position: fixed;
@@ -262,8 +452,54 @@ body {
   backdrop-filter: blur(4px);
 }
 
+.town-hud__profile {
+  margin-top: 10px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--leaf-deep);
+  background: #fffdf7;
+  color: var(--leaf-deep);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.town-hud__profile:hover {
+  background: var(--meadow);
+}
+
+@media (max-width: 720px) {
+  .avatar-picker {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .avatar-preview {
+    padding: 8px;
+  }
+
+  .avatar-panel {
+    width: calc(100vw - 16px);
+    max-height: calc(100vh - 16px);
+    padding: 14px;
+    border-radius: 14px;
+  }
+
+  .avatar-option {
+    padding: 5px 8px;
+    font-size: 11px;
+  }
+}
+
 @media (max-width: 560px) {
   .page {
     padding: 32px 16px 56px;
+  }
+
+  .login__form--avatar {
+    max-width: 100%;
+    padding: 16px;
   }
 }

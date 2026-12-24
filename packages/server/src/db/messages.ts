@@ -1,4 +1,4 @@
-import type { Resident, Town } from '@our-town/protocol';
+import type { AvatarSelection, Resident, Town } from '@our-town/protocol';
 
 /** 数据库 Worker 对外暴露的命令集合，每条命令都有明确的返回类型。 */
 export interface DbCommands {
@@ -30,6 +30,7 @@ export interface DbCommands {
       codeHash: string;
       now: string;
       nickname?: string;
+      avatar?: AvatarSelection;
       session: NewSessionInput;
     };
     result: ActivateOutcome;
@@ -37,6 +38,10 @@ export interface DbCommands {
   'auth:resolve-access': {
     request: { type: 'auth:resolve-access'; tokenHash: string; now: string };
     result: Resident | null;
+  };
+  'me:update-avatar': {
+    request: { type: 'me:update-avatar'; tokenHash: string; now: string; avatar: AvatarSelection };
+    result: UpdateAvatarOutcome;
   };
 }
 
@@ -72,7 +77,15 @@ export type ActivateOutcome =
   | { outcome: 'invalid_code' }
   | { outcome: 'nickname_required' }
   | { outcome: 'nickname_invalid' }
-  | { outcome: 'nickname_taken' };
+  | { outcome: 'nickname_taken' }
+  | { outcome: 'avatar_required' }
+  | { outcome: 'avatar_invalid' };
+
+/** “我的形象”更新结果：令牌失效、目录项非法或全部字段校验失败时返回稳定码。 */
+export type UpdateAvatarOutcome =
+  | { outcome: 'ok'; resident: Resident }
+  | { outcome: 'unauthorized' }
+  | { outcome: 'avatar_invalid' };
 
 export type RegenerateLoginCodeOutcome =
   | { outcome: 'ok' }

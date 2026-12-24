@@ -20,8 +20,9 @@ import toriiSpriteUrl from "../assets/library/torii-01/sprite.png";
 import treeSpriteUrl from "../assets/library/tree-04/sprite.png";
 import wellSpriteUrl from "../assets/library/well-01/sprite.png";
 import { loadAvatarLookWithFallback, type LoadedAvatarLook } from "./avatar-loader";
-import { DEFAULT_AVATAR_LOOK } from "./avatar-look";
+import { DEFAULT_AVATAR_LOOK, type AvatarLook } from "./avatar-look";
 import { createAvatarView, type AvatarView } from "./avatar-runtime";
+import type { AvatarSelection } from "./avatar";
 import { snapCameraToTarget } from "./camera";
 import { createStagePresenter, loadRgbaImage } from "./canvas";
 import {
@@ -124,10 +125,18 @@ function buildTownScene(
   return { scene, sway };
 }
 
+/** 挂载小镇画布时的本地玩家外观选项：传了化身选择就用所选分层化身，否则用默认骨架化身。 */
+export interface MountTownViewOptions {
+  /** 镇民已保存的分层化身选择；缺省时沿用默认低模骨架化身。 */
+  avatar?: AvatarSelection;
+}
+
 /** 挂载句柄：`ready` 在首帧画完并打上就绪标记后完成，卸载时调 `dispose` 清理全部监听与动画。 */
 export interface TownViewHandle {
   /** 首帧绘制完成（`data-scene-ready="true"` 已写入）时兑现；致命错误时拒绝。 */
   ready: Promise<void>;
+  /** 把本地玩家切换为新的分层化身选择；素材未就绪时留到挂载完成后生效。 */
+  setAvatarSelection(selection: AvatarSelection): Promise<void>;
   /** 停止动画循环、移除窗口监听、清掉就绪标记，供 React 卸载时调用。 */
   dispose(): void;
 }
@@ -137,7 +146,10 @@ export interface TownViewHandle {
  * 整数像素缩放、逻辑分辨率随窗口变化）、加载四帧地面底图与素材以及本地玩家化身、
  * 接上 WASD/方向键走动、跟随相机与每帧合成展示，并返回可卸载的句柄。
  */
-export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
+export function mountTownView(
+  canvas: HTMLCanvasElement,
+  options: MountTownViewOptions = {},
+): TownViewHandle {
   // 卸载标记：异步加载期间组件被卸载时，后续步骤据此提前退出。
   let disposed = false;
   // 当前动画帧 id，卸载时用 cancelAnimationFrame 停掉循环。
@@ -155,8 +167,15 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
   let sway: PlantSway | undefined;
   // 花瓣与枫叶飘落控制器：不依赖场景，窗口缩放后由每帧步进自动跟随新视野。
   let leaves: FallingLeaves | undefined;
-  // 已加载的本地玩家外观（骨架化身；失败时已回退为分层化身）。
+  // 已加载的本地玩家外观（传了镇民选择时是分层化身，否则是默认骨架化身，失败时回退分层）。
   let loadedAvatar: LoadedAvatarLook | undefined;
+  // 当前期望的本地玩家外观：页面换形象时更新，挂载收尾按它加载。
+  let requestedAvatarLook: AvatarLook =
+    options.avatar === undefined
+      ? DEFAULT_AVATAR_LOOK
+      : { kind: "layered", selection: options.avatar };
+  // 外观加载序号：连续换形象时只让最后一次加载结果落地。
+  let avatarLoadSeq = 0;
   // 当前场景里的本地玩家化身视图；没有可用素材时为空，小镇照常显示。
   let avatarView: AvatarView | undefined;
   // 本地玩家站位点世界坐标：resize 重建场景时保留，镜头始终跟随它。
@@ -232,10 +251,12 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     // 加载精灵期间也可能已经卸载，同样提前退出。
     if (disposed) return;
 
-    // 加载本地玩家化身：默认低模骨架化身，失败时由加载函数回退到 #43 分层化身；
-    // 连分层也失败时只跳过化身，不影响小镇场景本身可看。
+    // 加载本地玩家化身：镇民已保存分层化身选择时加载该选择，否则用默认低模骨架化身；
+    // 骨架化身失败时由加载函数回退到 #43 分层化身，连分层也失败时只跳过化身，不影响小镇可看。
+    const initialAvatarSeq = ++avatarLoadSeq;
     try {
-      loadedAvatar = await loadAvatarLookWithFallback(DEFAULT_AVATAR_LOOK);
+      const loaded = await loadAvatarLookWithFallback(requestedAvatarLook);
+      if (initialAvatarSeq === avatarLoadSeq) loadedAvatar = loaded;
     } catch (error) {
       console.warn("化身素材加载失败，跳过本地玩家化身", error);
     }
@@ -342,6 +363,26 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
 
   return {
     ready,
+    async setAvatarSelection(selection: AvatarSelection): Promise<void> {
+      const look: AvatarLook = { kind: "layered", selection };
+      requestedAvatarLook = look;
+      const seq = ++avatarLoadSeq;
+      let loaded: LoadedAvatarLook;
+      try {
+        loaded = await loadAvatarLookWithFallback(look);
+      } catch (error) {
+        console.warn("分层化身素材加载失败，保留原外观", error);
+        return;
+      }
+      if (disposed || seq !== avatarLoadSeq) return;
+      loadedAvatar = loaded;
+      if (avatarView) {
+        avatarView.switchLook(loaded.look, loaded.images);
+      } else if (scene) {
+        avatarView = attachAvatar(scene);
+        if (avatarView) snapCameraToTarget(scene.camera, avatarPosition.x, avatarPosition.y);
+      }
+    },
     dispose() {
       // 重复卸载直接忽略，保证清理逻辑只执行一次。
       if (disposed) return;

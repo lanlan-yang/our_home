@@ -7,12 +7,16 @@ import {
   AUTH_ACTIVATE_PATH,
   ActivateRequestSchema,
   ActivateResponseSchema,
+  AvatarSelectionSchema,
   HEALTH_PATH,
   HealthResponseSchema,
+  ME_AVATAR_PATH,
   ME_PATH,
   MeResponseSchema,
   NICKNAME_MAX_LENGTH,
   TownResponseSchema,
+  UpdateAvatarRequestSchema,
+  type AvatarSelection,
   type ApiErrorCode,
 } from '@our-town/protocol';
 import {
@@ -213,11 +217,23 @@ export function buildApp(db: DbClient): FastifyInstance {
       return sendError(reply, 429, 'rate_limited', '尝试次数过多，请稍后再试');
     }
 
+    // 化身选择按目录严格校验：未知选项、缺字段或夹带速度/能力字段都返回稳定错误码。
+    let avatar: AvatarSelection | undefined;
+    if (parsed.data.avatar !== undefined) {
+      const parsedAvatar = AvatarSelectionSchema.safeParse(parsed.data.avatar);
+      if (!parsedAvatar.success) {
+        rateLimiter.refund(sourceKey);
+        return sendError(reply, 400, 'avatar_invalid', '化身选择不在可选目录内或格式不正确');
+      }
+      avatar = parsedAvatar.data;
+    }
+
     const newSession = buildSession(now);
     const result = await db.authActivate({
       codeHash: hashLoginCode(normalizeLoginCode(parsed.data.code)),
       now: now.toISOString(),
       ...(parsed.data.nickname === undefined ? {} : { nickname: parsed.data.nickname }),
+      ...(avatar === undefined ? {} : { avatar }),
       session: newSession.session,
     });
 
@@ -254,6 +270,12 @@ export function buildApp(db: DbClient): FastifyInstance {
       case 'nickname_taken':
         rateLimiter.refund(sourceKey);
         return sendError(reply, 409, 'nickname_taken', '这个昵称已经被使用了，请换一个');
+      case 'avatar_required':
+        rateLimiter.refund(sourceKey);
+        return sendError(reply, 400, 'avatar_required', '进入小镇前，请先选择你的化身形象');
+      case 'avatar_invalid':
+        rateLimiter.refund(sourceKey);
+        return sendError(reply, 400, 'avatar_invalid', '化身选择不在可选目录内或格式不正确');
       case 'invalid_code':
         // 过期、非法、已使用统一错误与同一提示，不枚举账号是否存在；名额保留为失败计数。
         return sendError(reply, 401, 'invalid_code', '登录码无效或已过期');
@@ -275,6 +297,35 @@ export function buildApp(db: DbClient): FastifyInstance {
     return reply
       .status(200)
       .send(MeResponseSchema.parse({ apiVersion: API_VERSION, resident }));
+  });
+
+  app.put(ME_AVATAR_PATH, async (request, reply) => {
+    const token = request.cookies[ACCESS_COOKIE];
+    if (token === undefined || token === '') {
+      return sendError(reply, 401, 'unauthorized', '尚未登录或登录已失效');
+    }
+    const parsedBody = UpdateAvatarRequestSchema.safeParse(request.body);
+    const parsedAvatar = parsedBody.success
+      ? AvatarSelectionSchema.safeParse(parsedBody.data.avatar)
+      : undefined;
+    if (parsedAvatar === undefined || !parsedAvatar.success) {
+      return sendError(reply, 400, 'avatar_invalid', '化身选择不在可选目录内或格式不正确');
+    }
+    const outcome = await db.updateAvatar({
+      tokenHash: hashSessionToken('access', token),
+      now: new Date().toISOString(),
+      avatar: parsedAvatar.data,
+    });
+    switch (outcome.outcome) {
+      case 'ok':
+        return reply
+          .status(200)
+          .send(MeResponseSchema.parse({ apiVersion: API_VERSION, resident: outcome.resident }));
+      case 'unauthorized':
+        return sendError(reply, 401, 'unauthorized', '尚未登录或登录已失效');
+      case 'avatar_invalid':
+        return sendError(reply, 400, 'avatar_invalid', '化身选择不在可选目录内或格式不正确');
+    }
   });
 
   app.setNotFoundHandler((_request, reply) =>
