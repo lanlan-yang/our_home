@@ -26,7 +26,7 @@ export type AvatarLookImages =
   | { kind: "baked"; character: BakedCharacter }
   | { kind: "layered"; image: RgbaImage };
 
-/** 建化身视图时的场景选项：实体 id 与站位点世界坐标。 */
+/** 建化身视图时的场景选项：实体 id、站位点世界坐标与渲染缩放。 */
 export interface AvatarViewOptions {
   /** 场景实体 id，默认 "avatar"；场景里同一 id 只应有一个化身。 */
   id?: string;
@@ -34,6 +34,8 @@ export interface AvatarViewOptions {
   x: number;
   /** 站位点世界纵坐标（脚下锚点对齐到这里，也参与 y 深度排序）。 */
   y: number;
+  /** 渲染缩放，默认 1（素材原始像素）；<1 时按最近邻缩小帧与锚点，适配小镇比例。 */
+  scale?: number;
 }
 
 /** 化身视图：一个场景实体 + 当前外观状态，支持每帧步进走路动画与原地换外观。 */
@@ -87,14 +89,52 @@ function resolveLookForImages(look: AvatarLook, images: AvatarLookImages): Avata
   return parsed;
 }
 
+/** 校验并返回渲染缩放；缺省为 1，非法值直接拒绝。 */
+function resolveAvatarScale(scale: number | undefined): number {
+  const resolved = scale ?? 1;
+  if (!Number.isFinite(resolved) || resolved <= 0) {
+    throw new RangeError(`化身渲染缩放必须是正数，收到 ${String(scale)}`);
+  }
+  return resolved;
+}
+
+/** 按最近邻缩放像素图：保持像素边缘清晰，透明像素原样保留。 */
+function scaleRgbaImage(image: RgbaImage, scale: number): RgbaImage {
+  if (scale === 1) return image;
+  const width = Math.max(1, Math.round(image.width * scale));
+  const height = Math.max(1, Math.round(image.height * scale));
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const sourceY = Math.min(image.height - 1, Math.floor(y / scale));
+    for (let x = 0; x < width; x++) {
+      const sourceX = Math.min(image.width - 1, Math.floor(x / scale));
+      const source = (sourceY * image.width + sourceX) * 4;
+      const target = (y * width + x) * 4;
+      data[target] = image.data[source] ?? 0;
+      data[target + 1] = image.data[source + 1] ?? 0;
+      data[target + 2] = image.data[source + 2] ?? 0;
+      data[target + 3] = image.data[source + 3] ?? 0;
+    }
+  }
+  return { width, height, data };
+}
+
+/** 缩放锚点：与像素采样同向向下取整，保证缩放后脚底仍对齐站位点像素。 */
+function scaleAnchor(value: number, scale: number): number {
+  return Math.floor(value * scale);
+}
+
 /** 建分层化身的静态运行时：校验 40×56 画布，按底边中心锚点烘焙唯一一张缓存。 */
-function buildLayeredRuntime(image: RgbaImage): ActiveLookRuntime {
+function buildLayeredRuntime(image: RgbaImage, scale: number): ActiveLookRuntime {
   if (image.width !== AVATAR_CANVAS_WIDTH || image.height !== AVATAR_CANVAS_HEIGHT) {
     throw new RangeError(
       `分层化身画布必须是 ${AVATAR_CANVAS_WIDTH}x${AVATAR_CANVAS_HEIGHT}，收到 ${image.width}x${image.height}`,
     );
   }
-  const cache = createSpriteCache(image, { anchorX: AVATAR_ANCHOR_X, anchorY: AVATAR_ANCHOR_Y });
+  const cache = createSpriteCache(scaleRgbaImage(image, scale), {
+    anchorX: scaleAnchor(AVATAR_ANCHOR_X, scale),
+    anchorY: scaleAnchor(AVATAR_ANCHOR_Y, scale),
+  });
   const state: BakedCharacterAnimatorState = {
     direction: "south",
     frame: 0,
@@ -119,6 +159,7 @@ function buildLayeredRuntime(image: RgbaImage): ActiveLookRuntime {
 function buildBakedRuntime(
   character: BakedCharacter,
   initialDirection: BakedCharacterDirection,
+  scale: number,
 ): ActiveLookRuntime {
   const { manifest, atlas } = character;
   const animator = createBakedCharacterAnimator(manifest, initialDirection);
@@ -130,10 +171,13 @@ function buildBakedRuntime(
     const key = keyOf(direction, frame);
     const cached = caches.get(key);
     if (cached) return cached;
-    const frameImage = extractBakedCharacterFrame(atlas, manifest, direction, frame);
+    const frameImage = scaleRgbaImage(
+      extractBakedCharacterFrame(atlas, manifest, direction, frame),
+      scale,
+    );
     const cache = createSpriteCache(frameImage, {
-      anchorX: manifest.anchor.x,
-      anchorY: manifest.anchor.y,
+      anchorX: scaleAnchor(manifest.anchor.x, scale),
+      anchorY: scaleAnchor(manifest.anchor.y, scale),
     });
     caches.set(key, cache);
     return cache;
@@ -159,9 +203,10 @@ function buildBakedRuntime(
 function buildLookRuntime(
   images: AvatarLookImages,
   direction: BakedCharacterDirection,
+  scale: number,
 ): ActiveLookRuntime {
-  if (images.kind === "layered") return buildLayeredRuntime(images.image);
-  return buildBakedRuntime(images.character, direction);
+  if (images.kind === "layered") return buildLayeredRuntime(images.image, scale);
+  return buildBakedRuntime(images.character, direction, scale);
 }
 
 /**
@@ -175,10 +220,12 @@ export function createAvatarView(
   options: AvatarViewOptions,
 ): AvatarView {
   const initialLook = resolveLookForImages(look, images);
+  // 渲染缩放对整个化身视图固定，切换外观后保持同样大小。
+  const scale = resolveAvatarScale(options.scale);
   // 记住最近一次有效朝向；切到分层化身再切回骨架化身时仍能保持朝向。
   let facing: BakedCharacterDirection = "south";
   let currentLook = initialLook;
-  let runtime = buildLookRuntime(images, facing);
+  let runtime = buildLookRuntime(images, facing, scale);
   const entity = scene.add({
     id: options.id ?? "avatar",
     cache: runtime.cache,
@@ -209,7 +256,7 @@ export function createAvatarView(
     switchLook(nextLook: AvatarLook, nextImages: AvatarLookImages): void {
       const resolvedLook = resolveLookForImages(nextLook, nextImages);
       // 先建好新运行时再替换，素材不合法时旧外观原样保留。
-      const nextRuntime = buildLookRuntime(nextImages, facing);
+      const nextRuntime = buildLookRuntime(nextImages, facing, scale);
       runtime = nextRuntime;
       currentLook = resolvedLook;
       entity.cache = runtime.cache;

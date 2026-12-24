@@ -19,9 +19,18 @@ import stoneVoxelUrl from "../assets/library/stone-04/voxel.png";
 import toriiSpriteUrl from "../assets/library/torii-01/sprite.png";
 import treeSpriteUrl from "../assets/library/tree-04/sprite.png";
 import wellSpriteUrl from "../assets/library/well-01/sprite.png";
-import { stepCameraPan } from "./camera";
+import { loadAvatarLookWithFallback, type LoadedAvatarLook } from "./avatar-loader";
+import { DEFAULT_AVATAR_LOOK } from "./avatar-look";
+import { createAvatarView, type AvatarView } from "./avatar-runtime";
+import { snapCameraToTarget } from "./camera";
 import { createStagePresenter, loadRgbaImage } from "./canvas";
-import { MAX_FRAME_SECONDS, WATER_FRAME_INTERVAL_MS } from "./constants";
+import {
+  MAP_HEIGHT,
+  MAP_WIDTH,
+  MAX_FRAME_SECONDS,
+  TOWN_INITIAL_CAMERA,
+  WATER_FRAME_INTERVAL_MS,
+} from "./constants";
 import { computeAdaptiveView } from "./display";
 import { attachKeyboardPanInput, type KeyboardPanInput } from "./input";
 import { TOWN_ASSET_IDS, type TownAssetId } from "./layout";
@@ -29,6 +38,23 @@ import { createFallingLeaves, leafViewFromCamera, type FallingLeaves } from "./l
 import type { TownPropImages } from "./props";
 import { createTownScene, populateTownLayout, renderTown } from "./scene";
 import { createPlantSway, type PlantSway } from "./sway";
+
+/** 本地预览化身的画布移动速度，与 lowpoly-gardener-01 的 speedPxPerSec=43 一致，走路帧率保持 1 倍。 */
+const AVATAR_MOVE_SPEED_PX_PER_SEC = 43;
+
+/**
+ * 本地预览化身的渲染缩放：帧表原始人物约 51px 高，与 72px 高的房屋接近；
+ * 缩到 0.5 后约 26px 高（约 1.6 格），和房屋、树木与路面比例协调。
+ */
+const AVATAR_RENDER_SCALE = 0.5;
+
+/** 化身离地图边缘的最小间距，避免贴边时身体被画布裁掉。 */
+const AVATAR_MAP_MARGIN = 16;
+
+/** 把值夹在 [min, max] 内；化身到地图边缘时用来停住位置。 */
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
 
 /** 地面底图的四帧：草地、石板与岸线逐像素相同，只有水面波纹相位不同。 */
 const GROUND_FRAME_URLS = [
@@ -108,8 +134,8 @@ export interface TownViewHandle {
 
 /**
  * 把俯视小镇挂到页面画布上：按窗口大小算全屏自适应视图（基准视野 480×270、
- * 整数像素缩放、逻辑分辨率随窗口变化）、加载四帧地面底图与素材、
- * 接上 WASD/方向键平移与每帧合成展示，并返回可卸载的句柄。
+ * 整数像素缩放、逻辑分辨率随窗口变化）、加载四帧地面底图与素材以及本地玩家化身、
+ * 接上 WASD/方向键走动、跟随相机与每帧合成展示，并返回可卸载的句柄。
  */
 export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
   // 卸载标记：异步加载期间组件被卸载时，后续步骤据此提前退出。
@@ -129,8 +155,28 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
   let sway: PlantSway | undefined;
   // 花瓣与枫叶飘落控制器：不依赖场景，窗口缩放后由每帧步进自动跟随新视野。
   let leaves: FallingLeaves | undefined;
+  // 已加载的本地玩家外观（骨架化身；失败时已回退为分层化身）。
+  let loadedAvatar: LoadedAvatarLook | undefined;
+  // 当前场景里的本地玩家化身视图；没有可用素材时为空，小镇照常显示。
+  let avatarView: AvatarView | undefined;
+  // 本地玩家站位点世界坐标：resize 重建场景时保留，镜头始终跟随它。
+  const avatarPosition: { x: number; y: number } = {
+    x: TOWN_INITIAL_CAMERA.x,
+    y: TOWN_INITIAL_CAMERA.y,
+  };
 
-  /** 按当前窗口更新画布 CSS/内部尺寸；逻辑分辨率变化且素材就绪时重建场景并保留相机位置。 */
+  /** 在指定场景里按当前站位点挂上本地玩家化身；素材未就绪时返回 undefined。 */
+  const attachAvatar = (targetScene: Scene): AvatarView | undefined => {
+    if (!loadedAvatar) return undefined;
+    return createAvatarView(targetScene, loadedAvatar.look, loadedAvatar.images, {
+      id: "local-player",
+      x: avatarPosition.x,
+      y: avatarPosition.y,
+      scale: AVATAR_RENDER_SCALE,
+    });
+  };
+
+  /** 按当前窗口更新画布 CSS/内部尺寸；逻辑分辨率变化且素材就绪时重建场景并保留化身位置。 */
   const applyView = (): void => {
     const next = computeAdaptiveView(window.innerWidth, window.innerHeight);
     view = next;
@@ -148,17 +194,18 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
       const built = buildTownScene(next.logicalWidth, next.logicalHeight, sprites);
       scene = built.scene;
       sway = built.sway;
+      avatarView = attachAvatar(scene);
+      if (avatarView) snapCameraToTarget(scene.camera, avatarPosition.x, avatarPosition.y);
       return;
     }
     // 逻辑分辨率没变（只是 CSS 倍率变化）时不需要重建场景。
     if (scene.stage.aw === next.logicalWidth && scene.stage.ah === next.logicalHeight) return;
-    // 重建前记住相机中心，重建后按新边界夹紧到合法位置，避免 resize 时视角跳回初始点。
-    const centerX = scene.camera.x;
-    const centerY = scene.camera.y;
+    // 重建后在新的场景里按原站位点重建化身，镜头重新对准化身。
     const built = buildTownScene(next.logicalWidth, next.logicalHeight, sprites);
-    built.scene.camera.snap(centerX, centerY);
     scene = built.scene;
     sway = built.sway;
+    avatarView = attachAvatar(scene);
+    if (avatarView) snapCameraToTarget(scene.camera, avatarPosition.x, avatarPosition.y);
   };
   applyView();
   // 窗口尺寸变化时重新算自适应视图，保证始终全屏清晰显示。
@@ -185,10 +232,23 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
     // 加载精灵期间也可能已经卸载，同样提前退出。
     if (disposed) return;
 
+    // 加载本地玩家化身：默认低模骨架化身，失败时由加载函数回退到 #43 分层化身；
+    // 连分层也失败时只跳过化身，不影响小镇场景本身可看。
+    try {
+      loadedAvatar = await loadAvatarLookWithFallback(DEFAULT_AVATAR_LOOK);
+    } catch (error) {
+      console.warn("化身素材加载失败，跳过本地玩家化身", error);
+    }
+    // 加载化身期间也可能已经卸载，同样提前退出。
+    if (disposed) return;
+
     // 建场景骨架、排版实体与植物微摆控制器；逻辑分辨率取当前自适应视图，取景范围随窗口大小变化。
     const built = buildTownScene(view.logicalWidth, view.logicalHeight, sprites);
     scene = built.scene;
     sway = built.sway;
+    // 化身以站位点加入场景参与 y 深度排序，镜头对准化身所在位置。
+    avatarView = attachAvatar(scene);
+    if (avatarView) snapCameraToTarget(scene.camera, avatarPosition.x, avatarPosition.y);
     // 首帧按当前视野铺开花瓣与枫叶颗粒；之后每帧按当前相机可见区域步进。
     leaves = createFallingLeaves(leafViewFromCamera(scene));
     // 先创建把 stage 像素写回页面画布的函数；没有 2D 上下文会在这里拒绝 ready。
@@ -209,6 +269,42 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
       present(frameScene.stage);
     };
 
+    /**
+     * 按 WASD/方向键步进本地玩家：屏幕空间按 43px/s 归一化移动，纵向除以 squash 折回世界坐标，
+     * 把实际位移速度交给化身动画（保证脚不滑步），镜头随后瞬移跟随并按地图边界夹紧。
+     */
+    const stepAvatar = (frameScene: Scene, dt: number): void => {
+      const dirX = Number(keyboard.input.right) - Number(keyboard.input.left);
+      const dirY = Number(keyboard.input.down) - Number(keyboard.input.up);
+      const length = Math.hypot(dirX, dirY);
+      let vx = 0;
+      let vy = 0;
+      if (length > 0 && avatarView) {
+        // 斜向先归一化，保持 43px/s；纵向换算成世界速度后画布上的纵向位移与横向一致。
+        const screenVx = (dirX / length) * AVATAR_MOVE_SPEED_PX_PER_SEC;
+        const screenVy = (dirY / length) * AVATAR_MOVE_SPEED_PX_PER_SEC;
+        const nextX = clamp(
+          avatarPosition.x + screenVx * dt,
+          AVATAR_MAP_MARGIN,
+          MAP_WIDTH - AVATAR_MAP_MARGIN,
+        );
+        const nextY = clamp(
+          avatarPosition.y + (screenVy / frameScene.camera.squash) * dt,
+          AVATAR_MAP_MARGIN,
+          MAP_HEIGHT - AVATAR_MAP_MARGIN,
+        );
+        // 贴边被夹住时按实际位移算速度，交给动画归零避免原地踏步。
+        vx = dt > 0 ? (nextX - avatarPosition.x) / dt : 0;
+        vy = dt > 0 ? (nextY - avatarPosition.y) / dt : 0;
+        avatarPosition.x = nextX;
+        avatarPosition.y = nextY;
+        avatarView.entity.x = nextX;
+        avatarView.entity.y = nextY;
+      }
+      avatarView?.step(dt, vx, vy);
+      if (avatarView) snapCameraToTarget(frameScene.camera, avatarPosition.x, avatarPosition.y);
+    };
+
     // 先画首帧并标记就绪，端到端测试以此等待画布可用。
     drawFrame(scene);
     canvas.dataset.sceneReady = "true";
@@ -227,8 +323,8 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
         lastTimeMs === 0 ? 0 : Math.min((nowMs - lastTimeMs) / 1000, MAX_FRAME_SECONDS);
       lastTimeMs = nowMs;
       elapsedSeconds += dt;
-      // 场景合成内部按 camera.quantizedOrigin 取整，亚像素的相机位置不会落到画布上。
-      stepCameraPan(scene.camera, keyboard.input, dt);
+      // 本地玩家走动与镜头跟随：场景合成内部按 camera.quantizedOrigin 取整。
+      stepAvatar(scene, dt);
       // 植物微摆：推进 ply2d 灵活道具并切到对应预烘焙弯曲帧。
       sway?.step(elapsedSeconds, dt);
       // 花瓣与枫叶飘落：按当前相机可见区域步进，窗口缩放后自动跟随新视野。
@@ -255,6 +351,9 @@ export function mountTownView(canvas: HTMLCanvasElement): TownViewHandle {
       window.removeEventListener("resize", onResize);
       // 移除键盘、失焦、指针离开与可见性监听。
       panInput?.dispose();
+      // 把本地玩家化身从当前场景移除。
+      avatarView?.dispose();
+      avatarView = undefined;
       // 清掉就绪标记，避免卸载后的画布仍被当作可用。
       delete canvas.dataset.sceneReady;
     },

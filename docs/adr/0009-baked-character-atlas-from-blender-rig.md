@@ -15,6 +15,6 @@
 - 新增项目 skill `.trae/skills/blender-baked-character/`：通用脚本（pipeline/bake/outline_atlas/viewer）不写死角色数值；角色数值（色板、部件网格、骨骼、绑定、半周期步态、元数据）在 `packages/town-view/assets/characters/<id>/source/spec.py`，是唯一权威源。
 - 烘焙依赖 Blender 5.3 + BlenderMCP addon 的实时 GUI 实例；仅跑描边与打包只需要系统 Python + PIL。换电脑时无需携带 `.blend`/`.glb`，重跑 skill 工作流即可重烘出同一张图集。
 - 绑定为刚性绑定（整个部件 100% 权重到一根骨，不做权重混合），关节靠体块重叠与脚踝桥接体块掩盖，避免描边把缝隙画成断线；裙摆保持及膝，避免走路穿模。
-- 运行时接入（#45）与 #43 分层化身并存：`avatar-look.ts` 用 `AvatarLook` 描述外观（`baked` 带 `characterId`，`layered` 带 `AvatarSelection`），`avatar-runtime.ts` 的 `createAvatarView` 按外观建场景实体并支持原地 `switchLook`，`avatar-loader.ts` 按 `character.json` 加载 atlas 与参数，骨架化身加载失败时回退到分层化身默认选择；两种外观共用站位点，切换不挪位置。`mount.ts` 尚未摆放本地玩家化身，留给本地漫游 issue。
+- 运行时接入（#45）与 #43 分层化身并存：`avatar-look.ts` 用 `AvatarLook` 描述外观（`baked` 带 `characterId`，`layered` 带 `AvatarSelection`），`avatar-runtime.ts` 的 `createAvatarView` 按外观建场景实体并支持原地 `switchLook`，`avatar-loader.ts` 按 `character.json` 加载 atlas 与参数，骨架化身加载失败时回退到分层化身默认选择；两种外观共用站位点，切换不挪位置。`mount.ts` 已接入最小本地预览：WASD/方向键以 43px/s 地面速度走动、八向切帧、镜头跟随；碰撞、寻路与手机操控仍留给 #22 本地漫游。
 - 帧表固定 48×64 cell、锚点 (24, 54.35)、8 向 8 帧、fps 11 与地面速度 43px/s 成对出现；改相机或步幅时必须同步更新 `character.json`。
 - 该工作流的约束与踩坑记录在 skill 的 `SKILL.md`；术语「骨架化身」「烘焙帧表」进入 `GLOSSARY.md`。

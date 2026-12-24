@@ -64,7 +64,7 @@ export function App(): React.JSX.Element {
             <HealthBadge ready={state.ready} />
           </div>
         </div>
-        <p className="town-hud__hint">WASD / 方向键平移</p>
+        <p className="town-hud__hint">WASD / 方向键走动</p>
       </main>
     );
   }

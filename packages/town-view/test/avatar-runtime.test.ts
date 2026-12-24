@@ -12,6 +12,7 @@ import {
 } from "../src/avatar";
 import { DEFAULT_AVATAR_LOOK } from "../src/avatar-look";
 import { createAvatarView } from "../src/avatar-runtime";
+import { snapCameraToTarget } from "../src/camera";
 import { createBakedCharacter, type BakedCharacter } from "../src/baked-character";
 import { TOWN_SQUASH } from "../src/constants";
 import { createSpriteCache } from "../src/scene";
@@ -123,6 +124,66 @@ describe("baked avatar view rendering", () => {
     });
     // 站位点正对的像素正好落在第 1 帧的锚点像素 (24, 54) 上：描边色 [58, 32, 20]。
     expect(scene.stage.buf32[90 * 320 + 160]).toBe(packRgba(58, 32, 20));
+  });
+
+  it("scales the rendered frame and anchor together when scale is given", () => {
+    const scene = createTestScene();
+    const view = createAvatarView(
+      scene,
+      DEFAULT_AVATAR_LOOK,
+      { kind: "baked", character },
+      { id: "me", x: 960, y: 125, scale: 0.5 },
+    );
+
+    scene.render();
+    // 0.5 倍最近邻：48×64 帧缩为 24×32，锚点 (24, 54.35) 缩为 (12, 27)，
+    // 朝南第 1 帧不透明范围应缩为约 10×26，脚底仍对齐站位点像素。
+    expect(spriteBounds(scene)).toEqual({
+      minX: 155,
+      maxX: 164,
+      minY: 67,
+      maxY: 92,
+      count: 175,
+    });
+    expect(scene.stage.buf32[90 * 320 + 160]).toBe(packRgba(58, 32, 20));
+    expect(view.entity.x).toBe(960);
+    expect(view.entity.y).toBe(125);
+  });
+
+  it("keeps the avatar on a fixed screen pixel when the camera follows fractional movement", () => {
+    const scene = createTestScene();
+    const view = createAvatarView(
+      scene,
+      DEFAULT_AVATAR_LOOK,
+      { kind: "baked", character },
+      { id: "me", x: 960, y: 125 },
+    );
+
+    // 模拟走路时每帧的亚像素位移：相机跟随并做像素对齐后，化身包围盒应始终落在同一屏幕像素。
+    const bounds = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      view.entity.x = 960 + i * 0.37;
+      view.entity.y = 125 + i * 0.23;
+      snapCameraToTarget(scene.camera, view.entity.x, view.entity.y);
+      scene.render();
+      const b = spriteBounds(scene);
+      bounds.add(`${b.minX},${b.minY},${b.maxX},${b.maxY}`);
+    }
+    expect(bounds.size).toBe(1);
+  });
+
+  it("rejects non-positive or non-finite scales", () => {
+    const scene = createTestScene();
+    for (const scale of [0, -0.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() =>
+        createAvatarView(
+          scene,
+          DEFAULT_AVATAR_LOOK,
+          { kind: "baked", character },
+          { id: "me", x: 960, y: 125, scale },
+        ),
+      ).toThrow(RangeError);
+    }
   });
 
   it("advances columns while walking, picks rows by movement direction and returns to frame 1 on stop", () => {

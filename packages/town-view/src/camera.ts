@@ -118,6 +118,24 @@ export function stepCameraPan(
   clampCameraToBounds(camera);
 }
 
+/**
+ * 把相机对准目标站位点并对齐到逻辑像素网格。ply2d 按 `floor(camera.x)` 与
+ * `floor(camera.y * squash)` 取整数原点，再对精灵屏幕坐标四舍五入；如果相机直接取
+ * 目标的浮点坐标，目标自身的亚像素小数会在 0.5 处两侧来回取整，走路时整帧上下左右抖 1 像素。
+ * 这里先把目标投影后的 x 与 y*squash 取成整数，再反推相机坐标（y 加半像素避开浮点误差），
+ * 让目标稳定落在同一个屏幕像素上，地面按整数像素滚动。
+ */
+export function snapCameraToTarget(
+  camera: Camera2D,
+  targetX: number,
+  targetY: number,
+  squash = camera.squash,
+): void {
+  const pixelX = Math.round(targetX);
+  const pixelY = Math.round(targetY * squash);
+  camera.snap(pixelX, (pixelY + 0.5) / squash);
+}
+
 /** 把相机位置卡回边界内；贴边时清掉继续往外推的速度，避免松开反向键后要等速度先泄掉。 */
 export function clampCameraToBounds(camera: Camera2D): void {
   const bounds = camera.bounds;
