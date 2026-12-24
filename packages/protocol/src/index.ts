@@ -128,7 +128,7 @@ export const AVATAR_HEADWEAR_IDS = [
 export const AVATAR_OUTFIT_IDS = ['gardener', 'fisher', 'painter', 'hiker', 'tea', 'chef'] as const;
 export const AVATAR_OUTFIT_COLOR_IDS = ['moss', 'navy', 'brick', 'ochre', 'denim', 'plum'] as const;
 
-/** 一套分层化身选择的协议校验：六项必须齐全、都属于目录且在，禁止夹带额外字段。 */
+/** 一套分层化身选择的协议校验：六项必须齐全且都属于目录，禁止夹带额外字段。 */
 export const AvatarSelectionSchema = z
   .object({
     hairStyle: z.enum(AVATAR_HAIR_STYLE_IDS),
@@ -150,17 +150,21 @@ export const ResidentSchema = z.object({
 export type Resident = z.infer<typeof ResidentSchema>;
 
 /** 激活请求提交登录码，首次激活时同时提交昵称与化身选择；avatar 由处理器单独校验以返回稳定错误码。 */
-export const ActivateRequestSchema = z.object({
-  code: z.string().min(1),
-  nickname: z.string().optional(),
-  avatar: z.unknown().optional(),
-});
+export const ActivateRequestSchema = z
+  .object({
+    code: z.string().min(1),
+    nickname: z.string().optional(),
+    avatar: z.unknown().optional(),
+  })
+  .strict();
 export type ActivateRequest = z.infer<typeof ActivateRequestSchema>;
 
 /** “我的形象”更新请求：提交完整六项化身选择，不允许局部补丁或额外属性。 */
-export const UpdateAvatarRequestSchema = z.object({
-  avatar: z.unknown(),
-});
+export const UpdateAvatarRequestSchema = z
+  .object({
+    avatar: z.unknown(),
+  })
+  .strict();
 export type UpdateAvatarRequest = z.infer<typeof UpdateAvatarRequestSchema>;
 
 /** 激活成功与身份查询返回相同的身份形状。 */

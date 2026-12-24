@@ -19,39 +19,6 @@ export const AVATAR_ANCHOR_X = AVATAR_CANVAS_WIDTH >> 1;
 /** 统一锚点纵坐标：画布最底行。 */
 export const AVATAR_ANCHOR_Y = AVATAR_CANVAS_HEIGHT - 1;
 
-/** 最高发型与头饰可能到达的层精灵顶行（0 为统一画布最顶行）。 */
-export const AVATAR_OVERHEAD_TOP_ROW = 0;
-
-/** 名字底边与最高发型/头饰之间至少留出的像素行数。 */
-export const AVATAR_NAME_CLEARANCE = 2;
-
-/** 聊天气泡底边与名字顶边之间至少留出的像素行数。 */
-export const AVATAR_BUBBLE_CLEARANCE = 2;
-
-/** 化身头顶的布局锚点：名字与聊天气泡的底边屏幕行，均排在最高发型与头饰之上。 */
-export interface AvatarOverheadLayout {
-  /** 名字底边的屏幕 y 坐标（含端点像素行）。 */
-  nameBottomY: number;
-  /** 聊天气泡底边的屏幕 y 坐标（含端点像素行），在名字上方。 */
-  bubbleBottomY: number;
-}
-
-/**
- * 计算名字与聊天气泡的头顶布局锚点，后续地图渲染直接复用同一规则：
- * 先按站位点与统一画布算出最高发型/头饰的顶边，再把名字与气泡依次往上排。
- */
-export function computeAvatarOverheadLayout(
-  standingY: number,
-  nameHeightPx: number,
-): AvatarOverheadLayout {
-  // 画布顶行相对脚下站位点的屏幕上边：最高发型与头饰不会超过这一行。
-  const overheadTopY = standingY - (AVATAR_ANCHOR_Y - AVATAR_OVERHEAD_TOP_ROW);
-  // 名字底边与气泡底边都按含端点像素行计算，留白行数不含两端像素本身。
-  const nameBottomY = overheadTopY - AVATAR_NAME_CLEARANCE - 1;
-  const bubbleBottomY = nameBottomY - nameHeightPx - AVATAR_BUBBLE_CLEARANCE;
-  return { nameBottomY, bubbleBottomY };
-}
-
 /** 从下到上的固定叠放顺序：基础身体与脸 → 服装 → 头发 → 胡须 → 头饰。 */
 export const AVATAR_LAYER_ORDER = ["base", "outfit", "hair", "facial-hair", "headwear"] as const;
 

@@ -7,6 +7,7 @@ export * from "./avatar";
 export { AVATAR_SPRITE_URLS, resolveAvatarSpriteUrls } from "./avatar-assets";
 export * from "./avatar-look";
 export * from "./avatar-loader";
+export * from "./avatar-overhead";
 export * from "./avatar-preview";
 export * from "./avatar-runtime";
 export * from "./baked-character";

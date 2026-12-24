@@ -11,8 +11,8 @@ import {
 export function TownCanvas({ avatar }: { avatar?: AvatarSelection | null }): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const handleRef = useRef<TownViewHandle | null>(null);
-  // 首次挂载已经用当前化身选择初始化，后续变化才通过句柄热切换，避免重复加载。
-  const initialAvatarRef = useRef<AvatarSelection | null | undefined>(avatar);
+  // 记住最近一次已应用到画布的化身选择：首次挂载由 mount 直接使用，后续变化才走句柄热切换。
+  const appliedAvatarRef = useRef<AvatarSelection | null | undefined>(avatar);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -36,10 +36,10 @@ export function TownCanvas({ avatar }: { avatar?: AvatarSelection | null }): Rea
   }, []);
 
   useEffect(() => {
-    if (avatar == null || avatar === initialAvatarRef.current) {
+    if (avatar == null || avatar === appliedAvatarRef.current) {
       return;
     }
-    initialAvatarRef.current = avatar;
+    appliedAvatarRef.current = avatar;
     void handleRef.current?.setAvatarSelection(avatar);
   }, [avatar]);
 

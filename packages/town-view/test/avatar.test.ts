@@ -20,7 +20,6 @@ import {
   AVATAR_ANCHOR_Y,
   AVATAR_ASSET_IDS,
   AVATAR_BASE,
-  AVATAR_BUBBLE_CLEARANCE,
   AVATAR_CANVAS_HEIGHT,
   AVATAR_CANVAS_WIDTH,
   AVATAR_DEFAULT_SELECTION,
@@ -29,16 +28,20 @@ import {
   AVATAR_HAIR_STYLES,
   AVATAR_HEADWEAR,
   AVATAR_LAYER_ORDER,
-  AVATAR_NAME_CLEARANCE,
   AVATAR_OUTFIT_COLORS,
   AVATAR_OUTFITS,
-  AVATAR_OVERHEAD_TOP_ROW,
   composeAvatarLayers,
-  computeAvatarOverheadLayout,
   resolveAvatarLayers,
   type AvatarLayerImage,
   type AvatarSelection,
 } from "../src/avatar";
+import {
+  AVATAR_BUBBLE_CLEARANCE,
+  AVATAR_NAME_CLEARANCE,
+  AVATAR_OVERHEAD_TOP_ROW,
+  AVATAR_RENDER_SCALE,
+  computeAvatarOverheadLayout,
+} from "../src/avatar-overhead";
 import { AVATAR_SPRITE_URLS, resolveAvatarSpriteUrls } from "../src/avatar-assets";
 
 /** packages/town-view 目录，脚本、素材库和 manifest 都相对它解析。 */
@@ -824,16 +827,17 @@ describe("avatar overhead layout", () => {
       const image = await readLibrarySprite(option.assetId, "sprite.png");
       tallestTopRow = Math.min(tallestTopRow, opaqueBounds(image)?.y0 ?? AVATAR_CANVAS_HEIGHT);
     }
-    // 最高发型或头饰至少不低于画布顶行；布局规则用统一顶行保证覆盖所有组合。
-    expect(tallestTopRow).toBeGreaterThanOrEqual(AVATAR_OVERHEAD_TOP_ROW);
+    // 声明的最顶行不能低于实际最高发型/头饰；否则名字与气泡会压到头饰上。
+    expect(AVATAR_OVERHEAD_TOP_ROW).toBeLessThanOrEqual(tallestTopRow);
 
     const standingY = 150;
     const nameHeightPx = 10;
     const layout = computeAvatarOverheadLayout(standingY, nameHeightPx);
-    // 画布顶行在屏幕上的坐标：发型/头饰最高只能到这里。
-    const avatarTopY = standingY - (AVATAR_ANCHOR_Y - AVATAR_OVERHEAD_TOP_ROW);
-    expect(layout.nameBottomY).toBeLessThan(avatarTopY);
-    expect(avatarTopY - layout.nameBottomY - 1).toBeGreaterThanOrEqual(AVATAR_NAME_CLEARANCE);
+    // 运行时按 AVATAR_RENDER_SCALE 缩放，锚点向下取整；名字底边必须落在最高层精灵顶边之上并保住留白。
+    const scaledAnchorY = Math.floor(AVATAR_ANCHOR_Y * AVATAR_RENDER_SCALE);
+    const tallestTopY = standingY - scaledAnchorY + Math.floor(tallestTopRow * AVATAR_RENDER_SCALE);
+    expect(layout.nameBottomY).toBeLessThan(tallestTopY);
+    expect(tallestTopY - layout.nameBottomY - 1).toBeGreaterThanOrEqual(AVATAR_NAME_CLEARANCE);
 
     const nameTopY = layout.nameBottomY - nameHeightPx + 1;
     expect(layout.bubbleBottomY).toBeLessThan(nameTopY);
@@ -848,8 +852,14 @@ describe("avatar overhead layout", () => {
       outfitColor: "moss",
     });
     const topRow = opaqueBounds(combined)?.y0 ?? AVATAR_CANVAS_HEIGHT;
-    const actualTopY = standingY - (AVATAR_ANCHOR_Y - topRow);
+    const actualTopY = standingY - scaledAnchorY + Math.floor(topRow * AVATAR_RENDER_SCALE);
     expect(layout.nameBottomY).toBeLessThan(actualTopY);
+    expect(actualTopY - layout.nameBottomY - 1).toBeGreaterThanOrEqual(AVATAR_NAME_CLEARANCE);
+    // 自定义缩放（如地图换成 1:1 原尺寸）同样按缩放后的顶边留白。
+    const unscaledLayout = computeAvatarOverheadLayout(standingY, nameHeightPx, 1);
+    const unscaledTopY = standingY - (AVATAR_ANCHOR_Y - tallestTopRow);
+    expect(unscaledLayout.nameBottomY).toBeLessThan(unscaledTopY);
+    expect(unscaledTopY - unscaledLayout.nameBottomY - 1).toBeGreaterThanOrEqual(AVATAR_NAME_CLEARANCE);
   });
 });
 

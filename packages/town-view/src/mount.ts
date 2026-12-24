@@ -21,6 +21,7 @@ import treeSpriteUrl from "../assets/library/tree-04/sprite.png";
 import wellSpriteUrl from "../assets/library/well-01/sprite.png";
 import { loadAvatarLookWithFallback, type LoadedAvatarLook } from "./avatar-loader";
 import { DEFAULT_AVATAR_LOOK, type AvatarLook } from "./avatar-look";
+import { AVATAR_RENDER_SCALE } from "./avatar-overhead";
 import { createAvatarView, type AvatarView } from "./avatar-runtime";
 import type { AvatarSelection } from "./avatar";
 import { snapCameraToTarget } from "./camera";
@@ -40,14 +41,8 @@ import type { TownPropImages } from "./props";
 import { createTownScene, populateTownLayout, renderTown } from "./scene";
 import { createPlantSway, type PlantSway } from "./sway";
 
-/** 本地预览化身的画布移动速度，与 lowpoly-gardener-01 的 speedPxPerSec=43 一致，走路帧率保持 1 倍。 */
+/** 本地玩家化身的画布移动速度，与 lowpoly-gardener-01 的 speedPxPerSec=43 一致，走路帧率保持 1 倍。 */
 const AVATAR_MOVE_SPEED_PX_PER_SEC = 43;
-
-/**
- * 本地预览化身的渲染缩放：帧表原始人物约 51px 高，与 72px 高的房屋接近；
- * 缩到 0.5 后约 26px 高（约 1.6 格），和房屋、树木与路面比例协调。
- */
-const AVATAR_RENDER_SCALE = 0.5;
 
 /** 化身离地图边缘的最小间距，避免贴边时身体被画布裁掉。 */
 const AVATAR_MAP_MARGIN = 16;

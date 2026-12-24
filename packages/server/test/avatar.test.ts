@@ -195,6 +195,14 @@ test('服务端：首次激活必须选化身，“我的形象”持久保存�
         assert.equal(missingBody.status, 400);
         assert.equal(ApiErrorSchema.parse(missingBody.body).error, 'avatar_invalid');
 
+        const extraTopLevel = await requestJson(avatarUrl, {
+          method: 'PUT',
+          body: { avatar: UPDATED_AVATAR, speed: 999 },
+          jar,
+        });
+        assert.equal(extraTopLevel.status, 400);
+        assert.equal(ApiErrorSchema.parse(extraTopLevel.body).error, 'avatar_invalid');
+
         const anonymous = await requestJson(avatarUrl, {
           method: 'PUT',
           body: { avatar: DEFAULT_AVATAR },
