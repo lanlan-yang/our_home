@@ -38,8 +38,8 @@ export function App(): React.JSX.Element {
           fetchTown(controller.signal),
           fetchHealth(controller.signal),
         ]);
-        // 迁移前已登录但还没选过化身的镇民，进入小镇后直接打开“我的形象”补选。
-        setProfileOpen(resident.avatar === null);
+        // 每次加载身份后重置面板开关；未选化身的镇民由下方 avatar === null 分支直接拦在镇外。
+        setProfileOpen(false);
         setState({ kind: 'ready', resident, town, ready: health.persistence === 'ready' });
       } catch (error) {
         if (controller.signal.aborted) {
@@ -68,9 +68,6 @@ export function App(): React.JSX.Element {
           <AvatarPanel
             initialCharacterId={DEFAULT_BAKED_CHARACTER_ID}
             canClose={false}
-            onClose={() => {
-              // 未选化身前禁止关闭。
-            }}
             onSaved={(resident) => {
               setState({ ...state, resident });
               setProfileOpen(false);

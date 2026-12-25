@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { BAKED_CHARACTER_IDS } from '@our-town/protocol';
 import { chromium, type Page } from 'playwright-core';
 import { ADMIN_ENTRY, MIGRATE_ENTRY, runNode, startServer } from './harness.js';
 
@@ -249,7 +250,7 @@ function startVite(port: number, serverOrigin: string): Promise<RunningVite> {
   });
 }
 
-/** 等待预览画布加载并显示指定角色、朝向与帧号（默认第 0 帧）。 */
+/** 等待预览画布加载并显示指定骨架化身、朝向与帧号（默认第 0 帧）。 */
 async function waitAndCapturePreviewFrame(
   page: Page,
   characterId: string,
@@ -283,7 +284,7 @@ async function collectPreviewHashes(page: Page, durationMs = 700): Promise<Set<s
   return hashes;
 }
 
-/** 采集指定角色在指定朝向下的全部 8 帧，供与小镇画布中的走路帧逐像素比对。 */
+/** 采集指定骨架化身在指定朝向下的全部 8 帧，供与小镇画布中的走路帧逐像素比对。 */
 async function collectWalkFrames(
   page: Page,
   characterId: string,
@@ -372,7 +373,7 @@ test('真实浏览器：首次激活选骨架化身、“我的形象”持久�
     await page.locator('[data-preview-direction="east"]').click();
     await waitAndCapturePreviewFrame(page, 'lowpoly-gardener-01', 'east', '0');
 
-    // 选择烘焙师（非默认角色），切回朝南并记录第 0 帧用于与小镇画布逐像素比对。
+    // 选择烘焙师（非默认骨架化身），切回朝南并记录第 0 帧用于与小镇画布逐像素比对。
     await page.locator('[data-preview-direction="south"]').click();
     await page.locator('[data-avatar-id="lowpoly-baker-01"]').click();
     const bakerSouth0 = await waitAndCapturePreviewFrame(page, 'lowpoly-baker-01', 'south', '0');
@@ -756,15 +757,8 @@ test('真实浏览器：首次激活选骨架化身、“我的形象”持久�
       `手机尺寸预览应播放走路循环，只采样到 ${String(mobileWalkHashes.size)} 个不同帧`,
     );
 
-    const catalogIds = [
-      'lowpoly-gardener-01',
-      'lowpoly-hiker-01',
-      'lowpoly-fisher-01',
-      'lowpoly-painter-01',
-      'lowpoly-baker-01',
-    ];
     const characterHashes = new Set<string>();
-    for (const id of catalogIds) {
+    for (const id of BAKED_CHARACTER_IDS) {
       await page.locator(`[data-avatar-id="${id}"]`).click();
       await waitAndCapturePreviewFrame(page, id, 'south', '0');
       const hash = (await page.evaluate('window.__avatarTest.previewHash()')) as string;

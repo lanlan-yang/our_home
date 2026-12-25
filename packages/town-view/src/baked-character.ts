@@ -322,7 +322,7 @@ function assertFiniteVelocity(vx: number, vy: number): void {
   }
 }
 
-/** 校验步进入参：时间必须是非负有限数字、速度分量必须有限，骨架化身与分层化身共用。 */
+/** 校验步进入参：时间必须是非负有限数字、速度分量必须有限，供走路动画步进与预览校验入参。 */
 export function assertWalkStepInput(dtSeconds: number, vx: number, vy: number): void {
   if (!Number.isFinite(dtSeconds) || dtSeconds < 0) {
     throw new RangeError(`步进时间必须是非负有限数字，收到 ${dtSeconds}`);

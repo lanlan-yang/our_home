@@ -14,6 +14,7 @@ import {
   findAvatarFrameTopRow,
 } from "../src/avatar-overhead";
 import { avatarLookForId } from "../src/avatar-look";
+import { velocityForDirection } from "../src/avatar-preview";
 import { createAvatarView } from "../src/avatar-runtime";
 import {
   createBakedCharacter,
@@ -59,17 +60,7 @@ function renderedMinY(
     { id: "probe", x: 960, y: standingY, scale },
   );
   // 推到目标朝向与目标帧：先步进 0 秒设方向，再按精确帧号推进相位。
-  const velocities: Record<BakedCharacterDirection, [number, number]> = {
-    south: [0, 43],
-    "south-east": [43 / Math.SQRT2, 43 / Math.SQRT2],
-    east: [43, 0],
-    "north-east": [43 / Math.SQRT2, -43 / Math.SQRT2],
-    north: [0, -43],
-    "north-west": [-43 / Math.SQRT2, -43 / Math.SQRT2],
-    west: [-43, 0],
-    "south-west": [-43 / Math.SQRT2, 43 / Math.SQRT2],
-  };
-  const [vx, vy] = velocities[direction];
+  const { vx, vy } = velocityForDirection(direction, character.manifest.speedPxPerSec);
   const worldVy = vy / TOWN_SQUASH;
   const dt = frame === 0 ? 0 : (frame + 0.5) / character.manifest.fps;
   view.step(dt, vx, worldVy);
@@ -140,12 +131,9 @@ describe("baked avatar overhead layout", () => {
       scale: 1,
     });
 
-    // 烘焙师高帽顶行比园丁草帽更高（屏幕 y 更小）或至少不低于实际最高像素。
-    expect(bakerLayout.headTopY).not.toBe(gardenerLayout.headTopY);
-    const higherTop = Math.min(bakerLayout.headTopY, gardenerLayout.headTopY);
-    expect(Math.min(bakerLayout.nameBottomY, gardenerLayout.nameBottomY)).toBe(
-      higherTop - AVATAR_NAME_CLEARANCE - 1,
-    );
+    // 烘焙师高帽（topRow 6）比园丁草帽（topRow 8）更高，屏幕 y 必须更小。
+    expect(bakerLayout.headTopY).toBeLessThan(gardenerLayout.headTopY);
+    expect(bakerLayout.nameBottomY).toBeLessThan(gardenerLayout.nameBottomY);
   });
 
   it("rejects empty frames and invalid scale or name height inputs", () => {

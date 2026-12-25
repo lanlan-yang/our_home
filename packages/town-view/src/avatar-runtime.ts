@@ -32,7 +32,7 @@ export interface AvatarViewOptions {
   scale?: number;
 }
 
-/** 化身视图：一个场景实体 + 当前骨架化身状态，支持每帧步进走路动画与原地切换角色。 */
+/** 化身视图：一个场景实体 + 当前骨架化身状态，支持每帧步进走路动画与原地切换骨架化身。 */
 export interface AvatarView {
   /** 场景实体 id。 */
   readonly id: string;
@@ -47,7 +47,7 @@ export interface AvatarView {
    * 运行时按场景纵向 squash 折算成逻辑画布上的位移速度，保证步频和脚底画布位移一致。
    */
   step(dtSeconds: number, vx: number, vy: number): void;
-  /** 切换骨架化身：换成新角色的素材并重建精灵缓存，实体 id、站位点、朝向与场景顺序不变。 */
+  /** 切换骨架化身：换成新骨架化身的素材并重建精灵缓存，实体 id、站位点、朝向与场景顺序不变。 */
   switchLook(look: AvatarLook, images: AvatarLookImages): void;
   /** 把实体从场景移除并释放缓存引用。 */
   dispose(): void;
@@ -126,7 +126,7 @@ function buildBakedRuntime(
 
 /**
  * 在场景里建一个骨架化身视图：按站位点 (x, y) 加入场景并关掉投影，
- * 遮挡交给场景 y 深度排序。返回的视图可以每帧 step 推进走路动画、原地 switchLook 切换角色。
+ * 遮挡交给场景 y 深度排序。返回的视图可以每帧 step 推进走路动画、原地 switchLook 切换骨架化身。
  */
 export function createAvatarView(
   scene: Scene,

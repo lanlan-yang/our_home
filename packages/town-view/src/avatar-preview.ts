@@ -85,7 +85,7 @@ export interface BakedCharacterPreviewOptions {
   direction?: BakedCharacterDirection;
 }
 
-/** 骨架化身预览循环句柄：支持热切换角色与朝向，卸载时停掉动画帧。 */
+/** 骨架化身预览循环句柄：支持热切换骨架化身与朝向，卸载时停掉动画帧。 */
 export interface BakedCharacterPreviewHandle {
   /** 切换要预览的骨架化身，保持当前朝向。 */
   setCharacter(character: BakedCharacter): void;

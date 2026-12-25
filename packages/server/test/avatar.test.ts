@@ -52,7 +52,7 @@ function residentColumnNames(db: DatabaseSync): string[] {
   return columns.map((column) => column.name);
 }
 
-test('协议：骨架化身选择只接受目录内 5 个角色 id，拒绝未知 id 与旧分层对象', () => {
+test('协议：骨架化身选择只接受目录内 5 个骨架化身 id，拒绝未知 id 与旧分层对象', () => {
   assert.deepEqual([...BAKED_CHARACTER_IDS], [
     'lowpoly-gardener-01',
     'lowpoly-hiker-01',
@@ -382,12 +382,6 @@ test('迁移 0006：schema 5 老镇民升级后旧六列删除、avatar_id 为 N
     }
 
     // 也验证已有会话（未重新激活）读取 /api/v1/me 时返回 avatar: null，供前端强制补选后 PUT。
-    const db2 = new DatabaseSync(join(dataDir, 'town.sqlite3'));
-    try {
-      db2.prepare('UPDATE residents SET avatar_id = NULL WHERE id = ?').run(residentId);
-    } finally {
-      db2.close();
-    }
     const server2 = await startServer(dataDir);
     try {
       const regen2 = await runNode(ADMIN_ENTRY, ['regenerate-code', residentId], env);

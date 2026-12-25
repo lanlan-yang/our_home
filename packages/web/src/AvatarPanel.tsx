@@ -7,7 +7,7 @@ import { AvatarPicker } from './AvatarPicker.js';
 interface AvatarPanelProps {
   initialCharacterId: BakedCharacterId;
   canClose: boolean;
-  onClose: () => void;
+  onClose?: () => void;
   onSaved: (resident: Resident) => void;
 }
 
@@ -48,7 +48,7 @@ export function AvatarPanel({
             <p className="avatar-panel__hint">进入小镇前，请先选择你的骨架化身。</p>
           )}
         </div>
-        {canClose ? (
+        {canClose && onClose !== undefined ? (
           <button type="button" className="avatar-panel__close" onClick={onClose} disabled={saving}>
             关闭
           </button>
