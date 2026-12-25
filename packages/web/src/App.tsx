@@ -11,6 +11,7 @@ import {
 import { ApiRequestError, activateWithCode, fetchHealth, fetchIdentity, fetchTown } from './api.js';
 import { AvatarPanel } from './AvatarPanel.js';
 import { AvatarPicker } from './AvatarPicker.js';
+import { AvatarStylePrototype } from './prototype/AvatarStylePrototype.js';
 import { TownCanvas } from './TownCanvas.js';
 
 type LoadState =
@@ -20,6 +21,14 @@ type LoadState =
   | { kind: 'failed'; message: string };
 
 export function App(): React.JSX.Element {
+  // PROTOTYPE (throwaway, #47 exploration): DEV-only route bypass for live avatar comparison.
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).get('prototype') === 'avatar') {
+    return <AvatarStylePrototype />;
+  }
+  return <TownApp />;
+}
+
+function TownApp(): React.JSX.Element {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
   const [reloadToken, setReloadToken] = useState(0);
   const [profileOpen, setProfileOpen] = useState(false);

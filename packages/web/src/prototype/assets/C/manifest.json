@@ -1,0 +1,50 @@
+{
+  "key": "C",
+  "id": "clay-storybook-24",
+  "label": "绘本微雕陶土 24×32",
+  "subtitle": "Cycles 柔光 + 自然 AO · 无硬黑边",
+  "cell": {
+    "w": 24,
+    "h": 32
+  },
+  "anchor": {
+    "x": 12.0,
+    "y": 27.99
+  },
+  "worldScale": 1.0,
+  "hiResFactor": 1,
+  "grid": {
+    "columns": 13,
+    "rows": 8
+  },
+  "directions": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+  ],
+  "frames": 13,
+  "engine": "CYCLES",
+  "clips": {
+    "walk": {
+      "start": 0,
+      "count": 8,
+      "fps": 11,
+      "speedPxPerSec": 43
+    },
+    "idle": {
+      "start": 8,
+      "count": 4,
+      "fps": 4
+    },
+    "blink": {
+      "col": 12,
+      "durationMs": 140,
+      "intervalMs": 3400
+    }
+  }
+}

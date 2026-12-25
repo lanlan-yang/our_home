@@ -1,0 +1,50 @@
+{
+  "key": "D",
+  "id": "hd2d-hi-res-48",
+  "label": "HD-2D 高清精绘 48×64",
+  "subtitle": "2× 密像素直出 · 零抽样丢眼",
+  "cell": {
+    "w": 48,
+    "h": 64
+  },
+  "anchor": {
+    "x": 24.0,
+    "y": 55.99
+  },
+  "worldScale": 0.5,
+  "hiResFactor": 2,
+  "grid": {
+    "columns": 13,
+    "rows": 8
+  },
+  "directions": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+  ],
+  "frames": 13,
+  "engine": "BLENDER_EEVEE",
+  "clips": {
+    "walk": {
+      "start": 0,
+      "count": 8,
+      "fps": 11,
+      "speedPxPerSec": 43
+    },
+    "idle": {
+      "start": 8,
+      "count": 4,
+      "fps": 4
+    },
+    "blink": {
+      "col": 12,
+      "durationMs": 140,
+      "intervalMs": 3400
+    }
+  }
+}
