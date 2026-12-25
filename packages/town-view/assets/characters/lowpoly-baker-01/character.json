@@ -1,0 +1,38 @@
+{
+  "id": "lowpoly-baker-01",
+  "displayName": "Low-poly Baker 01",
+  "atlas": "atlas.png",
+  "source": "source/spec.py",
+  "cell": {
+    "w": 48,
+    "h": 64
+  },
+  "anchor": {
+    "x": 24,
+    "y": 54.35
+  },
+  "grid": {
+    "columns": 8,
+    "rows": 8
+  },
+  "directions": [
+    "south",
+    "south-east",
+    "east",
+    "north-east",
+    "north",
+    "north-west",
+    "west",
+    "south-west"
+  ],
+  "frames": 8,
+  "fps": 11,
+  "speedPxPerSec": 43,
+  "outlineColor": [
+    58,
+    32,
+    20
+  ],
+  "partCount": 14,
+  "boneCount": 11
+}

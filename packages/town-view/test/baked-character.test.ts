@@ -1,4 +1,5 @@
-import { readFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RgbaImage } from "ply2d";
@@ -258,5 +259,92 @@ describe("baked character walk animator", () => {
     expect(animator.state.direction).toBe("north");
     expect(animator.state.frame).toBe(0);
     expect(BAKED_CHARACTER_DIRECTIONS).toContain(animator.state.direction);
+  });
+});
+
+const CHARACTERS_ROOT = fileURLToPath(new URL("../assets/characters/", import.meta.url));
+const CATALOG_IDS = [
+  "lowpoly-gardener-01",
+  "lowpoly-hiker-01",
+  "lowpoly-fisher-01",
+  "lowpoly-painter-01",
+  "lowpoly-baker-01",
+] as const;
+
+describe("baked character catalog (#46)", () => {
+  it("ships 5 complete, valid, and spec-aligned character directories", async () => {
+    for (const id of CATALOG_IDS) {
+      const dir = join(CHARACTERS_ROOT, id);
+      await access(join(dir, "source", "spec.py"));
+      const rawText = await readFile(join(dir, "character.json"), "utf8");
+      const raw = JSON.parse(rawText) as Record<string, unknown>;
+      const atlasBytes = await readFile(join(dir, "atlas.png"));
+      const atlas = await decodePng(new Uint8Array(atlasBytes));
+      const parsed = createBakedCharacter(raw, atlas);
+      const { manifest } = parsed;
+
+      expect(manifest.id, id).toBe(id);
+      expect(manifest.cell, id).toEqual({ w: 48, h: 64 });
+      expect(manifest.anchor, id).toEqual({ x: 24, y: 54.35 });
+      expect(manifest.grid, id).toEqual({ columns: 8, rows: 8 });
+      expect(manifest.directions, id).toEqual(BAKED_CHARACTER_DIRECTIONS);
+      expect(manifest.frames, id).toBe(8);
+      expect(manifest.fps, id).toBe(11);
+      expect(manifest.speedPxPerSec, id).toBe(43);
+      expect(atlas.width, id).toBe(384);
+      expect(atlas.height, id).toBe(512);
+
+      expect(raw.outlineColor, id).toEqual([58, 32, 20]);
+      expect(raw.source, id).toBe("source/spec.py");
+      expect(raw.boneCount, id).toBe(11);
+      expect(Number.isInteger(raw.partCount) && (raw.partCount as number) > 0, id).toBe(true);
+    }
+  });
+
+  it("keeps all 64 frames per character inside the cell border and in scale", async () => {
+    for (const id of CATALOG_IDS) {
+      const dir = join(CHARACTERS_ROOT, id);
+      const raw = JSON.parse(await readFile(join(dir, "character.json"), "utf8")) as unknown;
+      const atlas = await decodePng(new Uint8Array(await readFile(join(dir, "atlas.png"))));
+      const { manifest } = createBakedCharacter(raw, atlas);
+
+      for (const direction of manifest.directions) {
+        for (let frameIndex = 0; frameIndex < manifest.frames; frameIndex++) {
+          const frame = extractBakedCharacterFrame(atlas, manifest, direction, frameIndex);
+          let opaque = 0;
+          let minX = frame.width;
+          let maxX = -1;
+          let minY = frame.height;
+          let maxY = -1;
+          for (let y = 0; y < frame.height; y++) {
+            for (let x = 0; x < frame.width; x++) {
+              const alpha = frame.data[(y * frame.width + x) * 4 + 3] ?? 0;
+              if (alpha === 0) continue;
+              opaque++;
+              minX = Math.min(minX, x);
+              maxX = Math.max(maxX, x);
+              minY = Math.min(minY, y);
+              maxY = Math.max(maxY, y);
+            }
+          }
+          const label = `${id} ${direction}#${frameIndex + 1}`;
+          expect(opaque, label).toBeGreaterThanOrEqual(450);
+          expect(opaque, label).toBeLessThanOrEqual(1400);
+          expect(minX, label).toBeGreaterThanOrEqual(1);
+          expect(maxX, label).toBeLessThanOrEqual(46);
+          expect(minY, label).toBeGreaterThanOrEqual(1);
+          expect(maxY, label).toBeLessThanOrEqual(62);
+        }
+      }
+    }
+  });
+
+  it("stores pairwise distinct atlases for all 5 characters", async () => {
+    const hashes = new Set<string>();
+    for (const id of CATALOG_IDS) {
+      const atlasBytes = await readFile(join(CHARACTERS_ROOT, id, "atlas.png"));
+      hashes.add(createHash("sha256").update(atlasBytes).digest("hex"));
+    }
+    expect(hashes.size).toBe(CATALOG_IDS.length);
   });
 });
