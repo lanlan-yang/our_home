@@ -1,73 +1,80 @@
 /**
- * 化身外观：同一套运行时里并存两种外观——带八向走路的骨架化身与 #43 的 40×56 分层化身。
- * 页面和协议只需要保存可序列化的 AvatarLook（kind + id 或选择），运行时再按外观取素材、切视图。
+ * 骨架化身外观：运行时只保留骨架化身一条外观路径（ADR-0010），
+ * 页面和协议只保存可序列化的 BakedCharacterId，运行时按目录加载对应烘焙帧表。
  */
-import { AvatarSelectionSchema, type AvatarSelection } from "@our-town/protocol";
-import { AVATAR_DEFAULT_SELECTION } from "./avatar";
+import {
+  BAKED_CHARACTER_IDS,
+  DEFAULT_BAKED_CHARACTER_ID,
+  type BakedCharacterId,
+} from "@our-town/protocol";
 
-/** 已入库的骨架化身 id 列表，与 assets/characters/<id>/character.json 一一对应。 */
-export const BAKED_CHARACTER_IDS = ["lowpoly-gardener-01"] as const;
+export { BAKED_CHARACTER_IDS, DEFAULT_BAKED_CHARACTER_ID, type BakedCharacterId };
 
-/** 骨架化身 id 的联合类型。 */
-export type BakedCharacterId = (typeof BAKED_CHARACTER_IDS)[number];
+/** 骨架化身目录展示项：稳定 id 与中文名称。 */
+export interface BakedCharacterCatalogItem {
+  /** 目录 id，与 assets/characters/<id>/ 目录名一致。 */
+  readonly id: BakedCharacterId;
+  /** 面板与预览里展示的中文名称。 */
+  readonly label: string;
+}
 
-/**
- * 可选化身外观：
- * - baked：低模骨架烘焙帧表，带八向走路动画，按 characterId 找素材；
- * - layered：#43 的分层化身，按选择叠 40×56 层精灵，朝南静态、没有走路帧。
- */
-export type AvatarLook =
-  | { kind: "baked"; characterId: BakedCharacterId }
-  | { kind: "layered"; selection: AvatarSelection };
+/** 全部可选骨架化身目录，顺序与协议 BAKED_CHARACTER_IDS 一致。 */
+export const BAKED_CHARACTER_CATALOG: readonly BakedCharacterCatalogItem[] = [
+  { id: "lowpoly-gardener-01", label: "园丁" },
+  { id: "lowpoly-hiker-01", label: "旅人" },
+  { id: "lowpoly-fisher-01", label: "渔夫" },
+  { id: "lowpoly-painter-01", label: "画家" },
+  { id: "lowpoly-baker-01", label: "烘焙师" },
+] as const;
 
-/** 默认外观：优先用带八向走路的低模骨架化身。 */
-export const DEFAULT_AVATAR_LOOK: AvatarLook = {
-  kind: "baked",
-  characterId: "lowpoly-gardener-01",
+/** 唯一可选化身外观：低模骨架烘焙帧表，带八向 × 8 帧走路循环。 */
+export type AvatarLook = {
+  readonly kind: "baked";
+  readonly characterId: BakedCharacterId;
 };
 
-/** 回退外观：骨架化身素材加载失败时退回 #43 分层化身的默认选择。 */
-export const FALLBACK_AVATAR_LOOK: AvatarLook = {
-  kind: "layered",
-  selection: AVATAR_DEFAULT_SELECTION,
-};
+/** 构造指定骨架化身 id 对应的外观对象。 */
+export function avatarLookForId(characterId: BakedCharacterId): AvatarLook {
+  return { kind: "baked", characterId };
+}
+
+/** 默认外观：默认骨架化身 `lowpoly-gardener-01`。 */
+export const DEFAULT_AVATAR_LOOK: AvatarLook = avatarLookForId(DEFAULT_BAKED_CHARACTER_ID);
 
 /** 判断未知值是否是已入库的骨架化身 id。 */
 export function isBakedCharacterId(value: unknown): value is BakedCharacterId {
   return typeof value === "string" && (BAKED_CHARACTER_IDS as readonly string[]).includes(value);
 }
 
-/** 校验并收窄分层化身选择：六项必须齐全、属于目录，且不允许夹带速度或能力等额外字段。 */
-function parseLayeredSelection(raw: unknown): AvatarSelection {
-  const parsed = AvatarSelectionSchema.safeParse(raw);
-  if (!parsed.success) {
-    throw new RangeError("分层化身选择不在可选目录内或格式不正确");
+/** 校验并收窄骨架化身 id，未知值直接抛 RangeError。 */
+export function parseBakedCharacterId(raw: unknown): BakedCharacterId {
+  if (!isBakedCharacterId(raw)) {
+    throw new RangeError(`未知的骨架化身 id ${String(raw)}`);
   }
-  return parsed.data;
+  return raw;
 }
 
 /**
- * 解析并校验一个外观值，供切换入口挡住坏数据。
- * 骨架化身检查 id 是否已入库；分层化身检查选择字段与选项 id；不认识的 kind 直接抛 RangeError。
+ * 解析并校验一个外观值，供切换与加载入口挡住坏数据。
+ * 只接受 `{ kind: "baked", characterId }` 且不允许夹带速度、碰撞半径或能力等额外字段。
  */
 export function parseAvatarLook(raw: unknown): AvatarLook {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) {
     throw new RangeError("化身外观必须是对象");
   }
   const record = raw as Record<string, unknown>;
-  if (record.kind === "baked") {
-    if (!isBakedCharacterId(record.characterId)) {
-      throw new RangeError(`未知的骨架化身 id ${String(record.characterId)}`);
+  if (record.kind !== "baked") {
+    throw new RangeError(`未知的化身外观类型 ${String(record.kind)}`);
+  }
+  for (const key of Object.keys(record)) {
+    if (key !== "kind" && key !== "characterId") {
+      throw new RangeError(`化身外观不允许包含额外字段 ${key}`);
     }
-    return { kind: "baked", characterId: record.characterId };
   }
-  if (record.kind === "layered") {
-    return { kind: "layered", selection: parseLayeredSelection(record.selection) };
-  }
-  throw new RangeError(`未知的化身外观类型 ${String(record.kind)}`);
+  return avatarLookForId(parseBakedCharacterId(record.characterId));
 }
 
-/** 判断未知值是否是合法化身外观。 */
+/** 判断未知值是否是合法骨架化身外观。 */
 export function isAvatarLook(value: unknown): value is AvatarLook {
   try {
     parseAvatarLook(value);

@@ -1,4 +1,4 @@
-import type { AvatarSelection, Resident, Town } from '@our-town/protocol';
+import type { BakedCharacterId, Resident, Town } from '@our-town/protocol';
 
 /** 数据库 Worker 对外暴露的命令集合，每条命令都有明确的返回类型。 */
 export interface DbCommands {
@@ -30,7 +30,7 @@ export interface DbCommands {
       codeHash: string;
       now: string;
       nickname?: string;
-      avatar?: AvatarSelection;
+      avatar?: BakedCharacterId;
       session: NewSessionInput;
     };
     result: ActivateOutcome;
@@ -40,7 +40,7 @@ export interface DbCommands {
     result: Resident | null;
   };
   'me:update-avatar': {
-    request: { type: 'me:update-avatar'; tokenHash: string; now: string; avatar: AvatarSelection };
+    request: { type: 'me:update-avatar'; tokenHash: string; now: string; avatar: BakedCharacterId };
     result: UpdateAvatarOutcome;
   };
 }

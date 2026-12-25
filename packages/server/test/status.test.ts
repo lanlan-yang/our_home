@@ -38,8 +38,8 @@ test('运行状态命令：健康时返回 ok，服务不可用或未迁移时�
       assert.deepEqual(report.health, { reachable: true, status: 'ok', persistence: 'ready' });
       assert.deepEqual(report.persistence, {
         reachable: true,
-        schemaVersion: 5,
-        expectedSchemaVersion: 5,
+        schemaVersion: 6,
+        expectedSchemaVersion: 6,
         compatible: true,
       });
     } finally {

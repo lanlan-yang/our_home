@@ -1,50 +1,51 @@
-import { useEffect, useRef } from 'react';
-import type { AvatarSelection } from '@our-town/protocol';
+import { useEffect, useRef, useState } from 'react';
+import type { BakedCharacterId } from '@our-town/protocol';
 import {
-  AVATAR_CANVAS_HEIGHT,
-  AVATAR_CANVAS_WIDTH,
-  AVATAR_FACIAL_HAIRS,
-  AVATAR_HAIR_COLORS,
-  AVATAR_HAIR_STYLES,
-  AVATAR_HEADWEAR,
-  AVATAR_OUTFIT_COLORS,
-  AVATAR_OUTFITS,
-  drawAvatarPreview,
-  loadLayeredAvatarImage,
+  BAKED_CHARACTER_CATALOG,
+  BAKED_CHARACTER_DIRECTION_LABELS,
+  BAKED_CHARACTER_DIRECTIONS,
+  drawBakedCharacterFrame,
+  loadBakedCharacter,
+  mountBakedCharacterPreview,
+  type BakedCharacterDirection,
+  type BakedCharacterPreviewHandle,
 } from '@our-town/town-view';
 
-/** 化身选择的六个字段名，供分组表与变更回调共用以保持类型约束。 */
-type SelectionKey = keyof AvatarSelection;
+/** 预览画布逻辑尺寸：与 5 个骨架化身 character.json 的 48×64 单元格一致，CSS 做 3× 整数放大。 */
+const PREVIEW_WIDTH = 48;
+const PREVIEW_HEIGHT = 64;
 
-/** 一个单选分组：字段名、中文标题与目录选项。 */
-interface PickerGroup {
-  key: SelectionKey;
-  label: string;
-  options: readonly { id: string; label: string }[];
-}
-
-/** 选择面板的固定分组顺序：与叠放顺序一致，先定发型与胡须，再配头饰、服装与主色。 */
-const PICKER_GROUPS: readonly PickerGroup[] = [
-  { key: 'hairStyle', label: '发型', options: AVATAR_HAIR_STYLES },
-  { key: 'hairColor', label: '自然发色', options: AVATAR_HAIR_COLORS },
-  { key: 'facialHair', label: '胡须', options: AVATAR_FACIAL_HAIRS },
-  { key: 'headwear', label: '头饰', options: AVATAR_HEADWEAR },
-  { key: 'outfit', label: '小镇服装', options: AVATAR_OUTFITS },
-  { key: 'outfitColor', label: '衣服主色', options: AVATAR_OUTFIT_COLORS },
-];
-
-/** 化身预览画布：异步加载并叠好所选层，按 40×56 原始像素写入画布，CSS 负责整数倍放大。 */
-function AvatarPreview({ selection }: { selection: AvatarSelection }): React.JSX.Element {
+/** 骨架化身动态预览：与小镇运行渲染加载同一份 atlas 与 character.json，播放 8 向 × 8 帧走路循环。 */
+function AvatarPreview({
+  characterId,
+  direction,
+  onDirectionChange,
+  disabled,
+}: {
+  characterId: BakedCharacterId;
+  direction: BakedCharacterDirection;
+  onDirectionChange: (next: BakedCharacterDirection) => void;
+  disabled: boolean;
+}): React.JSX.Element {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const handleRef = useRef<BakedCharacterPreviewHandle | null>(null);
+  const directionRef = useRef<BakedCharacterDirection>(direction);
+  directionRef.current = direction;
 
   useEffect(() => {
     let cancelled = false;
-    void loadLayeredAvatarImage(selection)
-      .then((image) => {
+    void loadBakedCharacter(characterId)
+      .then((character) => {
         if (cancelled || canvasRef.current === null) {
           return;
         }
-        drawAvatarPreview(canvasRef.current, image);
+        if (handleRef.current === null) {
+          handleRef.current = mountBakedCharacterPreview(canvasRef.current, character, {
+            direction: directionRef.current,
+          });
+        } else {
+          handleRef.current.setCharacter(character);
+        }
       })
       .catch((error: unknown) => {
         console.error('化身预览绘制失败', error);
@@ -52,65 +53,133 @@ function AvatarPreview({ selection }: { selection: AvatarSelection }): React.JSX
     return () => {
       cancelled = true;
     };
-  }, [selection]);
+  }, [characterId]);
+
+  useEffect(() => {
+    handleRef.current?.setDirection(direction);
+  }, [direction]);
+
+  useEffect(() => {
+    return () => {
+      handleRef.current?.dispose();
+      handleRef.current = null;
+    };
+  }, []);
 
   return (
     <div className="avatar-preview">
-      <canvas
-        ref={canvasRef}
-        className="avatar-preview__canvas"
-        width={AVATAR_CANVAS_WIDTH}
-        height={AVATAR_CANVAS_HEIGHT}
-        data-avatar-preview="true"
-        aria-label="化身预览"
-      />
+      <div className="avatar-preview__stage">
+        <canvas
+          ref={canvasRef}
+          className="avatar-preview__canvas"
+          width={PREVIEW_WIDTH}
+          height={PREVIEW_HEIGHT}
+          data-avatar-preview="true"
+          aria-label="化身预览"
+        />
+      </div>
+      <div className="avatar-preview__directions" role="group" aria-label="预览朝向">
+        {BAKED_CHARACTER_DIRECTIONS.map((dir) => {
+          const active = direction === dir;
+          return (
+            <button
+              key={dir}
+              type="button"
+              className={`avatar-direction${active ? ' avatar-direction--selected' : ''}`}
+              aria-pressed={active}
+              data-preview-direction={dir}
+              disabled={disabled}
+              onClick={() => {
+                onDirectionChange(dir);
+              }}
+            >
+              {BAKED_CHARACTER_DIRECTION_LABELS[dir]}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-/** 分层化身选择器：左侧实时预览，右侧按目录分组选择发型、发色、胡须、头饰、服装与主色。 */
+/** 卡片里的静态缩略图：读取同一份烘焙帧表的朝南第 0 帧，不带 data-avatar-preview 标记。 */
+function AvatarThumbnail({ characterId }: { characterId: BakedCharacterId }): React.JSX.Element {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadBakedCharacter(characterId)
+      .then((character) => {
+        if (cancelled || canvasRef.current === null) {
+          return;
+        }
+        drawBakedCharacterFrame(canvasRef.current, character, 'south', 0);
+      })
+      .catch((error: unknown) => {
+        console.error('化身缩略图绘制失败', error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [characterId]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="avatar-card__thumb"
+      width={PREVIEW_WIDTH}
+      height={PREVIEW_HEIGHT}
+      aria-hidden="true"
+    />
+  );
+}
+
+/** 骨架化身选择器：左侧/上方 8 向走路动态预览，右侧/下方 5 个完整骨架化身卡片。 */
 export function AvatarPicker({
   value,
   onChange,
   disabled = false,
 }: {
-  value: AvatarSelection;
-  onChange: (next: AvatarSelection) => void;
+  value: BakedCharacterId;
+  onChange: (next: BakedCharacterId) => void;
   disabled?: boolean;
 }): React.JSX.Element {
+  const [direction, setDirection] = useState<BakedCharacterDirection>('south');
+
   return (
     <div className="avatar-picker">
       <div className="avatar-picker__preview">
-        <AvatarPreview selection={value} />
+        <AvatarPreview
+          characterId={value}
+          direction={direction}
+          onDirectionChange={setDirection}
+          disabled={disabled}
+        />
       </div>
-      <div className="avatar-picker__groups">
-        {PICKER_GROUPS.map((group) => (
-          <fieldset className="avatar-group" key={group.key}>
-            <legend className="avatar-group__legend">{group.label}</legend>
-            <div className="avatar-group__options">
-              {group.options.map((option) => {
-                const selected = value[group.key] === option.id;
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    className={`avatar-option${selected ? ' avatar-option--selected' : ''}`}
-                    aria-pressed={selected}
-                    data-field={group.key}
-                    data-option={option.id}
-                    disabled={disabled}
-                    onClick={() => {
-                      onChange({ ...value, [group.key]: option.id } as AvatarSelection);
-                    }}
-                  >
-                    {option.label}
-                  </button>
-                );
-              })}
-            </div>
-          </fieldset>
-        ))}
-      </div>
+      <fieldset className="avatar-catalog">
+        <legend className="avatar-group__legend">选择骨架化身</legend>
+        <div className="avatar-catalog__grid">
+          {BAKED_CHARACTER_CATALOG.map((item) => {
+            const selected = value === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`avatar-card${selected ? ' avatar-card--selected' : ''}`}
+                aria-pressed={selected}
+                data-avatar-id={item.id}
+                disabled={disabled}
+                onClick={() => {
+                  onChange(item.id);
+                }}
+              >
+                <AvatarThumbnail characterId={item.id} />
+                <span className="avatar-card__label">{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
     </div>
   );
 }

@@ -110,46 +110,33 @@ export const HealthResponseSchema = z.object({
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
 /**
- * 分层化身可选目录的服务端权威 id 列表：#43 素材目录与协议校验共用同一套选项，
- * 未知目录项和夹带速度、能力等额外字段的组合都会被拒绝。
+ * 骨架化身可选目录的服务端权威 id 列表：与 `packages/town-view/assets/characters/<id>/` 一一对应，
+ * 未知目录项和夹带速度、碰撞半径、能力等额外字段的请求都会被拒绝。
  */
-export const AVATAR_HAIR_STYLE_IDS = ['short', 'long', 'bun', 'curly', 'ponytail', 'buzz'] as const;
-export const AVATAR_HAIR_COLOR_IDS = ['ink', 'brown', 'chestnut', 'flax'] as const;
-export const AVATAR_FACIAL_HAIR_IDS = ['clean', 'stubble', 'mustache', 'goatee', 'beard'] as const;
-export const AVATAR_HEADWEAR_IDS = [
-  'none',
-  'straw-hat',
-  'cap',
-  'beanie',
-  'flower-crown',
-  'headphones',
-  'bunny-ears',
+export const BAKED_CHARACTER_IDS = [
+  'lowpoly-gardener-01',
+  'lowpoly-hiker-01',
+  'lowpoly-fisher-01',
+  'lowpoly-painter-01',
+  'lowpoly-baker-01',
 ] as const;
-export const AVATAR_OUTFIT_IDS = ['gardener', 'fisher', 'painter', 'hiker', 'tea', 'chef'] as const;
-export const AVATAR_OUTFIT_COLOR_IDS = ['moss', 'navy', 'brick', 'ochre', 'denim', 'plum'] as const;
+export type BakedCharacterId = (typeof BAKED_CHARACTER_IDS)[number];
 
-/** 一套分层化身选择的协议校验：六项必须齐全且都属于目录，禁止夹带额外字段。 */
-export const AvatarSelectionSchema = z
-  .object({
-    hairStyle: z.enum(AVATAR_HAIR_STYLE_IDS),
-    hairColor: z.enum(AVATAR_HAIR_COLOR_IDS),
-    facialHair: z.enum(AVATAR_FACIAL_HAIR_IDS),
-    headwear: z.enum(AVATAR_HEADWEAR_IDS),
-    outfit: z.enum(AVATAR_OUTFIT_IDS),
-    outfitColor: z.enum(AVATAR_OUTFIT_COLOR_IDS),
-  })
-  .strict();
-export type AvatarSelection = z.infer<typeof AvatarSelectionSchema>;
+/** 默认骨架化身 id，供选择器初始选中状态与测试构造使用。 */
+export const DEFAULT_BAKED_CHARACTER_ID: BakedCharacterId = 'lowpoly-gardener-01';
 
-/** 当前镇民的身份：对外可见的镇民 id、昵称与已保存的分层化身选择（未选择前为 null）。 */
+/** 单个骨架化身 id 的协议校验。 */
+export const BakedCharacterIdSchema = z.enum(BAKED_CHARACTER_IDS);
+
+/** 当前镇民的身份：对外可见的镇民 id、昵称与已保存的骨架化身 id（未选择前为 null）。 */
 export const ResidentSchema = z.object({
   id: z.string().uuid(),
   nickname: z.string().min(1),
-  avatar: AvatarSelectionSchema.nullable(),
+  avatar: BakedCharacterIdSchema.nullable(),
 });
 export type Resident = z.infer<typeof ResidentSchema>;
 
-/** 激活请求提交登录码，首次激活时同时提交昵称与化身选择；avatar 由处理器单独校验以返回稳定错误码。 */
+/** 激活请求提交登录码，首次激活时同时提交昵称与骨架化身 id；avatar 由处理器单独校验以返回稳定错误码。 */
 export const ActivateRequestSchema = z
   .object({
     code: z.string().min(1),
@@ -159,7 +146,7 @@ export const ActivateRequestSchema = z
   .strict();
 export type ActivateRequest = z.infer<typeof ActivateRequestSchema>;
 
-/** “我的形象”更新请求：提交完整六项化身选择，不允许局部补丁或额外属性。 */
+/** “我的形象”更新请求：提交单个骨架化身 id，不允许夹带额外属性。 */
 export const UpdateAvatarRequestSchema = z
   .object({
     avatar: z.unknown(),

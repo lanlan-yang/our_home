@@ -3,12 +3,12 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parentPort, workerData } from 'node:worker_threads';
 import {
-  AvatarSelectionSchema,
+  BakedCharacterIdSchema,
   TOWN_MAP,
   normalizeNickname,
   ResidentSchema,
   TownSchema,
-  type AvatarSelection,
+  type BakedCharacterId,
   type Resident,
   type Town,
 } from '@our-town/protocol';
@@ -193,67 +193,38 @@ function readTown(db: DatabaseSync): Town {
   return TownSchema.parse({ id: town.id, name: town.name, map: TOWN_MAP, plots });
 }
 
-/** 镇民行里与身份、化身选择相关的列，别名与协议字段保持一致。 */
+/** 镇民行里与身份、骨架化身选择相关的列，别名与协议字段保持一致。 */
 interface ResidentRow {
   id: string;
   nickname: string | null;
-  avatarHairStyle: string | null;
-  avatarHairColor: string | null;
-  avatarFacialHair: string | null;
-  avatarHeadwear: string | null;
-  avatarOutfit: string | null;
-  avatarOutfitColor: string | null;
+  avatarId: string | null;
 }
 
 /** 查询镇民身份时统一选出的列，激活、身份解析与更新化身共用同一份投影。 */
-const RESIDENT_SELECT = `r.id AS id, r.nickname AS nickname,
-       r.avatar_hair_style AS avatarHairStyle, r.avatar_hair_color AS avatarHairColor,
-       r.avatar_facial_hair AS avatarFacialHair, r.avatar_headwear AS avatarHeadwear,
-       r.avatar_outfit AS avatarOutfit, r.avatar_outfit_color AS avatarOutfitColor`;
+const RESIDENT_SELECT = `r.id AS id, r.nickname AS nickname, r.avatar_id AS avatarId`;
 
 /**
- * 从镇民行恢复已保存的化身选择：六列全 NULL 表示尚未选择，返回 null；
- * 只写了一半或存了目录外选项属于损坏数据，直接抛错而不是悄悄放行。
+ * 从镇民行恢复已保存的骨架化身 id：NULL 表示尚未选择，返回 null；
+ * 存了目录外 id 属于损坏数据，直接抛错而不是悄悄放行。
  */
-function parseStoredAvatar(row: ResidentRow): AvatarSelection | null {
-  const raw = {
-    hairStyle: row.avatarHairStyle,
-    hairColor: row.avatarHairColor,
-    facialHair: row.avatarFacialHair,
-    headwear: row.avatarHeadwear,
-    outfit: row.avatarOutfit,
-    outfitColor: row.avatarOutfitColor,
-  };
-  if (Object.values(raw).every((value) => value === null)) {
+function parseStoredAvatar(row: ResidentRow): BakedCharacterId | null {
+  if (row.avatarId === null) {
     return null;
   }
-  const parsed = AvatarSelectionSchema.safeParse(raw);
+  const parsed = BakedCharacterIdSchema.safeParse(row.avatarId);
   if (!parsed.success) {
-    throw new Error('stored resident avatar selection is invalid');
+    throw new Error('stored resident avatar id is invalid');
   }
   return parsed.data;
 }
 
-/** 把六项化身选择整体写入镇民行，激活首次选择与“我的形象”更新共用同一份落库语句。 */
+/** 把骨架化身 id 写入镇民行，激活首次选择与“我的形象”更新共用同一份落库语句。 */
 function writeAvatarSelection(
   db: DatabaseSync,
   residentId: string,
-  avatar: AvatarSelection,
+  avatar: BakedCharacterId,
 ): void {
-  db.prepare(
-    `UPDATE residents
-        SET avatar_hair_style = ?, avatar_hair_color = ?, avatar_facial_hair = ?,
-            avatar_headwear = ?, avatar_outfit = ?, avatar_outfit_color = ?
-      WHERE id = ?`,
-  ).run(
-    avatar.hairStyle,
-    avatar.hairColor,
-    avatar.facialHair,
-    avatar.headwear,
-    avatar.outfit,
-    avatar.outfitColor,
-    residentId,
-  );
+  db.prepare('UPDATE residents SET avatar_id = ? WHERE id = ?').run(avatar, residentId);
 }
 
 function insertLoginCode(db: DatabaseSync, accountId: string, code: LoginCodeInput): void {
@@ -371,13 +342,13 @@ function activateAccount(
     }
 
     let avatar = parseStoredAvatar(residentRow);
-    let avatarToSave: AvatarSelection | undefined;
+    let avatarToSave: BakedCharacterId | undefined;
     if (avatar === null) {
       if (request.avatar === undefined) {
         result = { outcome: 'avatar_required' };
         return;
       }
-      const parsedAvatar = AvatarSelectionSchema.safeParse(request.avatar);
+      const parsedAvatar = BakedCharacterIdSchema.safeParse(request.avatar);
       if (!parsedAvatar.success) {
         result = { outcome: 'avatar_invalid' };
         return;
@@ -469,12 +440,12 @@ function resolveAccessToken(db: DatabaseSync, tokenHash: string, now: string): R
   });
 }
 
-/** 更新当前登录镇民的化身选择：六项整体替换，校验失败或令牌失效都不改库。 */
+/** 更新当前登录镇民的骨架化身 id：校验失败或令牌失效都不改库。 */
 function updateAvatar(
   db: DatabaseSync,
   request: Extract<DbRequestMessage['request'], { type: 'me:update-avatar' }>,
 ): UpdateAvatarOutcome {
-  const parsed = AvatarSelectionSchema.safeParse(request.avatar);
+  const parsed = BakedCharacterIdSchema.safeParse(request.avatar);
   if (!parsed.success) {
     return { outcome: 'avatar_invalid' };
   }

@@ -5,34 +5,34 @@ import { packRgba, type RgbaImage } from "ply2d";
 import { decodePng } from "ply2d/importers/png";
 import { createScene, type Scene } from "ply2d/scene";
 import { beforeAll, describe, expect, it } from "vitest";
-import {
-  AVATAR_CANVAS_HEIGHT,
-  AVATAR_CANVAS_WIDTH,
-  AVATAR_DEFAULT_SELECTION,
-} from "../src/avatar";
-import { DEFAULT_AVATAR_LOOK } from "../src/avatar-look";
+import { avatarLookForId, DEFAULT_AVATAR_LOOK, type AvatarLook } from "../src/avatar-look";
 import { createAvatarView } from "../src/avatar-runtime";
 import { snapCameraToTarget } from "../src/camera";
 import { createBakedCharacter, type BakedCharacter } from "../src/baked-character";
 import { TOWN_SQUASH } from "../src/constants";
 import { createSpriteCache } from "../src/scene";
 
-/** 入库的低模骨架化身素材目录。 */
-const CHARACTER_DIR = fileURLToPath(
-  new URL("../assets/characters/lowpoly-gardener-01/", import.meta.url),
-);
+/** 入库的骨架化身素材目录根。 */
+const CHARACTERS_ROOT = fileURLToPath(new URL("../assets/characters/", import.meta.url));
 
 /** 测试场景兜底底色：取一个不会和角色色板撞色的值，方便扫描精灵像素范围。 */
 const BACKGROUND = packRgba(1, 2, 3);
 
+async function loadCharacter(id: string): Promise<BakedCharacter> {
+  const dir = join(CHARACTERS_ROOT, id);
+  const rawManifest = JSON.parse(await readFile(join(dir, "character.json"), "utf8")) as unknown;
+  const atlas = await decodePng(new Uint8Array(await readFile(join(dir, "atlas.png"))));
+  return createBakedCharacter(rawManifest, atlas);
+}
+
 let character: BakedCharacter;
+let baker: BakedCharacter;
 
 beforeAll(async () => {
-  const rawManifest = JSON.parse(
-    await readFile(join(CHARACTER_DIR, "character.json"), "utf8"),
-  ) as unknown;
-  const atlas = await decodePng(new Uint8Array(await readFile(join(CHARACTER_DIR, "atlas.png"))));
-  character = createBakedCharacter(rawManifest, atlas);
+  [character, baker] = await Promise.all([
+    loadCharacter("lowpoly-gardener-01"),
+    loadCharacter("lowpoly-baker-01"),
+  ]);
 });
 
 /** 建一个 320×180 的测试场景，相机对准站位点 (960, 125)。 */
@@ -48,7 +48,13 @@ function createTestScene(): Scene {
 }
 
 /** 扫描画布上所有不是兜底底色的像素，返回包围盒与数量。 */
-function spriteBounds(scene: Scene): { minX: number; maxX: number; minY: number; maxY: number; count: number } {
+function spriteBounds(scene: Scene): {
+  minX: number;
+  maxX: number;
+  minY: number;
+  maxY: number;
+  count: number;
+} {
   let minX = scene.stage.aw;
   let maxX = -1;
   let minY = scene.stage.ah;
@@ -65,23 +71,6 @@ function spriteBounds(scene: Scene): { minX: number; maxX: number; minY: number;
     }
   }
   return { minX, maxX, minY, maxY, count };
-}
-
-/** 造一张 40×56 的分层化身成品图：只有中间偏下一块 10×10 的品红方块，方便验证锚点。 */
-function magentaAvatarImage(): RgbaImage {
-  const width = AVATAR_CANVAS_WIDTH;
-  const height = AVATAR_CANVAS_HEIGHT;
-  const data = new Uint8ClampedArray(width * height * 4);
-  for (let y = 45; y <= 54; y++) {
-    for (let x = 15; x <= 24; x++) {
-      const i = (y * width + x) * 4;
-      data[i] = 255;
-      data[i + 1] = 0;
-      data[i + 2] = 255;
-      data[i + 3] = 255;
-    }
-  }
-  return { width, height, data };
 }
 
 /** 统计两次画布快照里有多少像素不同。 */
@@ -136,8 +125,6 @@ describe("baked avatar view rendering", () => {
     );
 
     scene.render();
-    // 0.5 倍最近邻：48×64 帧缩为 24×32，锚点 (24, 54.35) 缩为 (12, 27)，
-    // 朝南第 1 帧不透明范围应缩为约 10×26，脚底仍对齐站位点像素。
     expect(spriteBounds(scene)).toEqual({
       minX: 155,
       maxX: 164,
@@ -159,7 +146,6 @@ describe("baked avatar view rendering", () => {
       { id: "me", x: 960, y: 125 },
     );
 
-    // 模拟走路时每帧的亚像素位移：相机跟随并做像素对齐后，化身包围盒应始终落在同一屏幕像素。
     const bounds = new Set<string>();
     for (let i = 0; i < 20; i++) {
       view.entity.x = 960 + i * 0.37;
@@ -198,26 +184,22 @@ describe("baked avatar view rendering", () => {
     scene.render();
     const southFrame0 = scene.stage.buf32.slice();
 
-    // 43px/s 走 0.1 秒 = 1.1 帧 → 朝南第 2 帧，画面应和走路前不同。
     view.step(0.1, 0, 43);
     expect(view.state).toMatchObject({ direction: "south", frame: 1, moving: true });
     scene.render();
     const southFrame1 = scene.stage.buf32.slice();
     expect(countDiffPixels(southFrame0, southFrame1)).toBeGreaterThan(0);
 
-    // 停下回第 1 帧，静止画面与走路前的第 1 帧逐像素一致。
     view.step(0.2, 0, 0);
     expect(view.state).toMatchObject({ direction: "south", frame: 0, moving: false });
     scene.render();
     expect(countDiffPixels(southFrame0, scene.stage.buf32)).toBe(0);
 
-    // 向右走：切到 east 行，即使还在第 1 帧，画面也与朝南第 1 帧不同。
     view.step(0, 43, 0);
     expect(view.state).toMatchObject({ direction: "east", frame: 0, moving: true, playbackRate: 1 });
     scene.render();
     const eastFrame0 = scene.stage.buf32.slice();
     expect(countDiffPixels(southFrame0, eastFrame0)).toBeGreaterThan(0);
-    // east 行第 1 帧不透明范围是 [13,8]–[35,56]。
     expect(spriteBounds(scene)).toEqual({
       minX: 149,
       maxX: 171,
@@ -226,7 +208,6 @@ describe("baked avatar view rendering", () => {
       count: 631,
     });
 
-    // 斜向走：落到 south-east 行，播放倍率按画布位移速度（纵向乘 squash）与 43 的比值缩放。
     view.step(0.05, 30, 30);
     expect(view.state.direction).toBe("south-east");
     expect(view.state.moving).toBe(true);
@@ -242,25 +223,21 @@ describe("baked avatar view rendering", () => {
       { id: "me", x: 960, y: 125 },
     );
 
-    // 世界速度 43/squash 在画布上的纵向位移正好 43px/s，步频回到 11fps（倍率 1）。
     view.step(1, 0, 43 / TOWN_SQUASH);
     expect(view.state).toMatchObject({ direction: "south", moving: true });
     expect(view.state.playbackRate).toBeCloseTo(1, 10);
 
-    // 世界速度 43 纵向走时画布上只走 43×0.97 px/s，步频按同一比例降到 0.97。
     view.step(0.01, 0, 43);
     expect(view.state.playbackRate).toBeCloseTo(TOWN_SQUASH, 10);
   });
 
   it("y-sorts the avatar with scene entities by standing point y", () => {
-    // 一块 4×4 纯白实心精灵，调整锚点让它从不同站位点都能盖到屏幕 (160, 92)。
     const propSprite: RgbaImage = {
       width: 4,
       height: 4,
       data: new Uint8ClampedArray(4 * 4 * 4).fill(255),
     };
 
-    // 场景 A：道具站位 y=120 在化身（y=125）身后，最后绘制的是化身，描边盖住白色道具。
     const behindScene = createTestScene();
     createAvatarView(
       behindScene,
@@ -279,7 +256,6 @@ describe("baked avatar view rendering", () => {
     behindScene.render();
     expect(behindScene.stage.buf32[92 * 320 + 160]).toBe(packRgba(58, 32, 20));
 
-    // 场景 B：道具站位 y=130 在化身前面，最后绘制的是白色道具，盖住化身的描边。
     const frontScene = createTestScene();
     createAvatarView(
       frontScene,
@@ -301,7 +277,7 @@ describe("baked avatar view rendering", () => {
 });
 
 describe("avatar appearance switching", () => {
-  it("switches between baked and layered looks on the same entity, keeping position and facing", () => {
+  it("switches between baked characters on the same entity, keeping position and facing", () => {
     const scene = createTestScene();
     const view = createAvatarView(
       scene,
@@ -309,34 +285,23 @@ describe("avatar appearance switching", () => {
       { kind: "baked", character },
       { id: "me", x: 960, y: 125 },
     );
-    // 先向右走一步，记住朝东的姿态。
+
     view.step(0.05, 43, 0);
     expect(view.state.direction).toBe("east");
+    scene.render();
+    const gardenerEast = scene.stage.buf32.slice();
 
-    // 切到 #43 分层化身：静态朝南第 1 帧，锚点改为 40×56 的底边中心 (20, 55)。
-    const layeredLook = { kind: "layered" as const, selection: AVATAR_DEFAULT_SELECTION };
-    view.switchLook(layeredLook, { kind: "layered", image: magentaAvatarImage() });
-    expect(view.look).toEqual(layeredLook);
+    const bakerLook = avatarLookForId("lowpoly-baker-01");
+    view.switchLook(bakerLook, { kind: "baked", character: baker });
+    expect(view.look).toEqual(bakerLook);
     expect(view.entity.x).toBe(960);
     expect(view.entity.y).toBe(125);
     expect(scene.get("me")).toBe(view.entity);
-    expect(view.state).toEqual({ direction: "south", frame: 0, moving: false, playbackRate: 0 });
-
+    expect(view.state).toEqual({ direction: "east", frame: 0, moving: false, playbackRate: 0 });
     scene.render();
-    // 品红方块在 40×56 图里的范围是 [15,45]–[24,54]，减去锚点 (20, 55) 后落在屏幕 [155,80]–[164,89]。
-    expect(spriteBounds(scene)).toEqual({
-      minX: 155,
-      maxX: 164,
-      minY: 80,
-      maxY: 89,
-      count: 100,
-    });
+    const bakerEast = scene.stage.buf32.slice();
+    expect(countDiffPixels(gardenerEast, bakerEast)).toBeGreaterThan(0);
 
-    // 分层化身没有走路帧：步进后状态保持静态。
-    view.step(0.5, 43, 43);
-    expect(view.state).toEqual({ direction: "south", frame: 0, moving: false, playbackRate: 0 });
-
-    // 切回骨架化身：站位点不变，朝向恢复成切换前记住的 east。
     view.switchLook(DEFAULT_AVATAR_LOOK, { kind: "baked", character });
     expect(view.look).toEqual(DEFAULT_AVATAR_LOOK);
     expect(view.entity.x).toBe(960);
@@ -352,7 +317,7 @@ describe("avatar appearance switching", () => {
     });
   });
 
-  it("rejects mismatched look and images or wrong layer canvas size without changing the view", () => {
+  it("rejects mismatched baked ids or legacy layered looks without changing the view", () => {
     const scene = createTestScene();
     const view = createAvatarView(
       scene,
@@ -360,49 +325,29 @@ describe("avatar appearance switching", () => {
       { kind: "baked", character },
       { id: "me", x: 960, y: 125 },
     );
-    const layeredLook = { kind: "layered" as const, selection: AVATAR_DEFAULT_SELECTION };
+    const bakerLook = avatarLookForId("lowpoly-baker-01");
 
-    // 外观种类与素材种类不一致。
-    expect(() => view.switchLook(layeredLook, { kind: "baked", character })).toThrow(RangeError);
-    // 画布不是 40×56 的分层图。
-    const wrongSize: RgbaImage = {
-      width: 41,
-      height: 56,
-      data: new Uint8ClampedArray(41 * 56 * 4),
-    };
-    expect(() => view.switchLook(layeredLook, { kind: "layered", image: wrongSize })).toThrow(RangeError);
-    // 失败的切换不能改掉原外观、原位置与原实体。
+    // 声明的是 baker，但素材给的是 gardener。
+    expect(() => view.switchLook(bakerLook, { kind: "baked", character })).toThrow(RangeError);
+    // 已退役的分层外观不再被运行时接受。
+    expect(() =>
+      view.switchLook(
+        { kind: "layered", selection: {} } as unknown as AvatarLook,
+        { kind: "baked", character },
+      ),
+    ).toThrow(RangeError);
+
     expect(view.look).toEqual(DEFAULT_AVATAR_LOOK);
     expect(view.state).toEqual({ direction: "south", frame: 0, moving: false, playbackRate: 0 });
     expect(view.entity.x).toBe(960);
     expect(view.entity.y).toBe(125);
     expect(scene.get("me")).toBe(view.entity);
 
-    // 建视图时外观与素材不匹配同样直接抛错，场景里不会多出半个实体。
     expect(() =>
       createAvatarView(
         scene,
-        layeredLook,
+        bakerLook,
         { kind: "baked", character },
-        { id: "ghost", x: 10, y: 10 },
-      ),
-    ).toThrow(RangeError);
-    expect(scene.get("ghost")).toBeUndefined();
-
-    // 未入库的分层选择在入口处就被拦下，切换失败也不影响原外观。
-    const invalidLayered = {
-      kind: "layered" as const,
-      selection: { ...AVATAR_DEFAULT_SELECTION, outfit: "wizard" as never },
-    };
-    expect(() =>
-      view.switchLook(invalidLayered, { kind: "layered", image: magentaAvatarImage() }),
-    ).toThrow(RangeError);
-    expect(view.look).toEqual(DEFAULT_AVATAR_LOOK);
-    expect(() =>
-      createAvatarView(
-        scene,
-        invalidLayered,
-        { kind: "layered", image: magentaAvatarImage() },
         { id: "ghost", x: 10, y: 10 },
       ),
     ).toThrow(RangeError);

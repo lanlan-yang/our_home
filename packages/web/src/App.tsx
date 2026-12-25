@@ -1,13 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { TOWN_NAME } from '@our-town/simulation';
 import {
+  DEFAULT_BAKED_CHARACTER_ID,
   NICKNAME_MAX_LENGTH,
   normalizeNickname,
-  type AvatarSelection,
+  type BakedCharacterId,
   type Resident,
   type Town,
 } from '@our-town/protocol';
-import { AVATAR_DEFAULT_SELECTION } from '@our-town/town-view';
 import { ApiRequestError, activateWithCode, fetchHealth, fetchIdentity, fetchTown } from './api.js';
 import { AvatarPanel } from './AvatarPanel.js';
 import { AvatarPicker } from './AvatarPicker.js';
@@ -60,8 +60,26 @@ export function App(): React.JSX.Element {
     setReloadToken((token) => token + 1);
   };
 
-  // 进入小镇后切到沉浸式全屏：画布铺满视口，标题、镇民与健康状态收进左上悬浮卡片。
+  // 进入小镇前先检查是否已完成骨架化身选择：迁移后 avatar 为 NULL 的老镇民必须补选完才进镇。
   if (state.kind === 'ready') {
+    if (state.resident.avatar === null) {
+      return (
+        <main className="page" aria-label="补选化身">
+          <AvatarPanel
+            initialCharacterId={DEFAULT_BAKED_CHARACTER_ID}
+            canClose={false}
+            onClose={() => {
+              // 未选化身前禁止关闭。
+            }}
+            onSaved={(resident) => {
+              setState({ ...state, resident });
+              setProfileOpen(false);
+            }}
+          />
+        </main>
+      );
+    }
+
     return (
       <main className="town-screen" aria-label="小镇">
         <div className="town-screen__stage">
@@ -89,8 +107,8 @@ export function App(): React.JSX.Element {
         <p className="town-hud__hint">WASD / 方向键走动</p>
         {profileOpen ? (
           <AvatarPanel
-            initialSelection={state.resident.avatar ?? AVATAR_DEFAULT_SELECTION}
-            canClose={state.resident.avatar !== null}
+            initialCharacterId={state.resident.avatar}
+            canClose
             onClose={() => {
               setProfileOpen(false);
             }}
@@ -127,7 +145,7 @@ function ActivateForm({ onActivated }: { onActivated: () => void }): React.JSX.E
   const [nickname, setNickname] = useState('');
   const [needsNickname, setNeedsNickname] = useState(false);
   const [needsAvatar, setNeedsAvatar] = useState(false);
-  const [avatar, setAvatar] = useState<AvatarSelection>(AVATAR_DEFAULT_SELECTION);
+  const [avatar, setAvatar] = useState<BakedCharacterId>(DEFAULT_BAKED_CHARACTER_ID);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
@@ -152,7 +170,7 @@ function ActivateForm({ onActivated }: { onActivated: () => void }): React.JSX.E
     setSubmitting(true);
     setError(null);
     try {
-      const input: { code: string; nickname?: string; avatar?: AvatarSelection } = {
+      const input: { code: string; nickname?: string; avatar?: BakedCharacterId } = {
         code: trimmedCode,
       };
       if (needsNickname) {

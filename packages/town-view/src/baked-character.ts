@@ -277,6 +277,44 @@ export function createBakedCharacter(manifestRaw: unknown, atlas: RgbaImage): Ba
   return { manifest, atlas };
 }
 
+/**
+ * 校验并返回渲染缩放；缺省为 1，非正数或非有限数字直接拒绝。
+ * 场景渲染与头顶布局共用同一规则。
+ */
+export function resolveAvatarScale(scale: number | undefined): number {
+  const resolved = scale ?? 1;
+  if (!Number.isFinite(resolved) || resolved <= 0) {
+    throw new RangeError(`化身渲染缩放必须是正数，收到 ${String(scale)}`);
+  }
+  return resolved;
+}
+
+/** 按最近邻缩放像素图：保持像素边缘清晰，透明像素原样保留。 */
+export function scaleRgbaImage(image: RgbaImage, scale: number): RgbaImage {
+  if (scale === 1) return image;
+  const width = Math.max(1, Math.round(image.width * scale));
+  const height = Math.max(1, Math.round(image.height * scale));
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (let y = 0; y < height; y++) {
+    const sourceY = Math.min(image.height - 1, Math.floor(y / scale));
+    for (let x = 0; x < width; x++) {
+      const sourceX = Math.min(image.width - 1, Math.floor(x / scale));
+      const source = (sourceY * image.width + sourceX) * 4;
+      const target = (y * width + x) * 4;
+      data[target] = image.data[source] ?? 0;
+      data[target + 1] = image.data[source + 1] ?? 0;
+      data[target + 2] = image.data[source + 2] ?? 0;
+      data[target + 3] = image.data[source + 3] ?? 0;
+    }
+  }
+  return { width, height, data };
+}
+
+/** 缩放锚点：与像素采样同向向下取整，保证缩放后脚底仍对齐站位点像素。 */
+export function scaleAnchor(value: number, scale: number): number {
+  return Math.floor(value * scale);
+}
+
 /** 校验速度分量必须是有限数字；方向选择与步进共用这条约定。 */
 function assertFiniteVelocity(vx: number, vy: number): void {
   if (!Number.isFinite(vx) || !Number.isFinite(vy)) {

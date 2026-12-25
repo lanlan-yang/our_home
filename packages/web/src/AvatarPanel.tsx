@@ -1,24 +1,24 @@
 import { useState } from 'react';
-import type { AvatarSelection, Resident } from '@our-town/protocol';
+import type { BakedCharacterId, Resident } from '@our-town/protocol';
 import { ApiRequestError, updateAvatar } from './api.js';
 import { AvatarPicker } from './AvatarPicker.js';
 
-/** “我的形象”面板属性：初始选择、是否允许关闭以及保存成功后的回调。 */
+/** “我的形象”面板属性：初始骨架化身 id、是否允许关闭以及保存成功后的回调。 */
 interface AvatarPanelProps {
-  initialSelection: AvatarSelection;
+  initialCharacterId: BakedCharacterId;
   canClose: boolean;
   onClose: () => void;
   onSaved: (resident: Resident) => void;
 }
 
-/** “我的形象”面板：改选已有基础项并整体保存，失败时保留当前草稿并给出可读错误。 */
+/** “我的形象”面板：改选已有骨架化身并持久保存，失败时保留当前草稿并给出可读错误。 */
 export function AvatarPanel({
-  initialSelection,
+  initialCharacterId,
   canClose,
   onClose,
   onSaved,
 }: AvatarPanelProps): React.JSX.Element {
-  const [draft, setDraft] = useState<AvatarSelection>(initialSelection);
+  const [draft, setDraft] = useState<BakedCharacterId>(initialCharacterId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,6 +44,9 @@ export function AvatarPanel({
         <div>
           <p className="page__eyebrow">小镇镇民</p>
           <h2 className="avatar-panel__title">我的形象</h2>
+          {canClose ? null : (
+            <p className="avatar-panel__hint">进入小镇前，请先选择你的骨架化身。</p>
+          )}
         </div>
         {canClose ? (
           <button type="button" className="avatar-panel__close" onClick={onClose} disabled={saving}>

@@ -70,14 +70,7 @@ test('真实服务访问日志只记录最小事实，不记录登录码、令�
         body: {
           code,
           nickname,
-          avatar: {
-            hairStyle: 'short',
-            hairColor: 'brown',
-            facialHair: 'clean',
-            headwear: 'none',
-            outfit: 'gardener',
-            outfitColor: 'moss',
-          },
+          avatar: 'lowpoly-gardener-01',
         },
         jar,
       });

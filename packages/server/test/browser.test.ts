@@ -4,6 +4,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Page } from 'playwright-core';
@@ -11,19 +12,31 @@ import { ADMIN_ENTRY, MIGRATE_ENTRY, runNode, startServer } from './harness.js';
 
 /**
  * 真实浏览器端到端测试：使用系统已安装的 Chrome（playwright-core，不下载浏览器），
- * 从真实登录页完成“登录码—昵称—化身选择”的首次激活，检查“我的形象”改选、刷新后保持、
- * 预览与小镇运行渲染逐像素一致、手机尺寸可区分保障项与非法更新被拒绝，以及小镇画布、
- * 水面切帧、镜头跟随和 Cookie 对脚本不可见。
+ * 从真实登录页完成“登录码—昵称—骨架化身选择”的首次激活，检查“我的形象”改选、
+ * 刷新后保持、迁移后 avatar_id 为 NULL 的老镇民强制补选、预览与运行渲染逐像素一致、
+ * 8 向走路动画播放、手机尺寸可区分 5 个骨架化身、非法更新被拒绝，
+ * 以及小镇画布、水面切帧、镜头跟随和 Cookie 对脚本不可见。
  */
 
 const VITE_BIN = fileURLToPath(new URL('../../../node_modules/vite/bin/vite.js', import.meta.url));
 const WEB_ROOT = fileURLToPath(new URL('../../web', import.meta.url));
 
-/** 浏览器端辅助函数：读取预览画布哈希并与小镇画布中的分层化身逐像素比对。 */
+/** 浏览器端辅助函数：读取预览画布当前帧、校验动画哈希，并与小镇画布里的骨架化身逐像素比对。 */
 const AVATAR_TEST_HELPERS = `
 window.__avatarTest = {
   previewCanvas() {
     return document.querySelector('[data-avatar-preview]');
+  },
+  previewMeta() {
+    const c = this.previewCanvas();
+    if (!c) return null;
+    return {
+      characterId: c.dataset.characterId ?? null,
+      direction: c.dataset.direction ?? null,
+      frame: c.dataset.frame ?? null,
+      width: c.width,
+      height: c.height,
+    };
   },
   previewHash() {
     const canvas = this.previewCanvas();
@@ -46,20 +59,31 @@ window.__avatarTest = {
     }
     return count;
   },
-  matchCurrentPreview() {
-    const preview = this.previewCanvas();
+  capturePreviewFrame() {
+    const canvas = this.previewCanvas();
+    if (!canvas) throw new Error('missing preview canvas');
+    const img = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+    return {
+      characterId: canvas.dataset.characterId ?? null,
+      direction: canvas.dataset.direction ?? null,
+      frame: canvas.dataset.frame ?? null,
+      width: canvas.width,
+      height: canvas.height,
+      data: Array.from(img.data),
+    };
+  },
+  matchFrameInScene(captured, searchRadius = 48) {
     const scene = document.querySelector('#scene');
-    if (!preview || !scene) return { matched: false, error: 'missing canvas' };
-    const p = preview.getContext('2d').getImageData(0, 0, preview.width, preview.height);
+    if (!captured || !scene) return { matched: false, error: 'missing canvas or frame' };
     const sw = scene.width;
     const sh = scene.height;
     const s = scene.getContext('2d').getImageData(0, 0, sw, sh);
-    // 运行时渲染缩放 0.5：40×56 图缩为 20×28，锚点 (20,55) 缩为 (10,27)。
+    // 运行时缩放 0.5：48×64 缩为 24×32，锚点 (24, 54.35) 向下取整缩为 (12, 27)。
     const scale = 0.5;
-    const tw = Math.round(preview.width * scale);
-    const th = Math.round(preview.height * scale);
-    const anchorX = Math.floor((preview.width >> 1) * scale);
-    const anchorY = Math.floor((preview.height - 1) * scale);
+    const tw = Math.round(captured.width * scale);
+    const th = Math.round(captured.height * scale);
+    const anchorX = Math.floor(24 * scale);
+    const anchorY = Math.floor(54.35 * scale);
     const pass = (dx, dy) => {
       let opaque = 0;
       let mismatches = 0;
@@ -68,10 +92,10 @@ window.__avatarTest = {
       const originY = Math.round(sh / 2) - anchorY + dy;
       for (let y = 0; y < th; y += 1) {
         for (let x = 0; x < tw; x += 1) {
-          const sourceX = Math.min(preview.width - 1, Math.floor(x / scale));
-          const sourceY = Math.min(preview.height - 1, Math.floor(y / scale));
-          const pi = (sourceY * preview.width + sourceX) * 4;
-          if (p.data[pi + 3] === 0) continue;
+          const sourceX = Math.min(captured.width - 1, Math.floor(x / scale));
+          const sourceY = Math.min(captured.height - 1, Math.floor(y / scale));
+          const pi = (sourceY * captured.width + sourceX) * 4;
+          if (captured.data[pi + 3] === 0) continue;
           opaque += 1;
           const tx = originX + x;
           const ty = originY + y;
@@ -81,15 +105,15 @@ window.__avatarTest = {
           }
           const si = (ty * sw + tx) * 4;
           if (
-            s.data[si] !== p.data[pi] ||
-            s.data[si + 1] !== p.data[pi + 1] ||
-            s.data[si + 2] !== p.data[pi + 2]
+            s.data[si] !== captured.data[pi] ||
+            s.data[si + 1] !== captured.data[pi + 1] ||
+            s.data[si + 2] !== captured.data[pi + 2]
           ) {
             mismatches += 1;
             if (sample === null) {
               sample = {
                 x, y, tx, ty,
-                expected: [p.data[pi], p.data[pi + 1], p.data[pi + 2], p.data[pi + 3]],
+                expected: [captured.data[pi], captured.data[pi + 1], captured.data[pi + 2], captured.data[pi + 3]],
                 actual: [s.data[si], s.data[si + 1], s.data[si + 2], s.data[si + 3]],
               };
             }
@@ -99,9 +123,8 @@ window.__avatarTest = {
       return { opaque, mismatches, dx, dy, sample };
     };
     let best = null;
-    // 相机贴地图上边或侧边时会被边界夹住，化身不会正好落在画布正中，因此在中部 ±48 像素内找落点。
-    for (let dy = -48; dy <= 48; dy += 1) {
-      for (let dx = -48; dx <= 48; dx += 1) {
+    for (let dy = -searchRadius; dy <= searchRadius; dy += 1) {
+      for (let dx = -searchRadius; dx <= searchRadius; dx += 1) {
         const result = pass(dx, dy);
         if (result.mismatches === 0) {
           return { matched: true, opaque: result.opaque, dx, dy };
@@ -111,8 +134,26 @@ window.__avatarTest = {
     }
     return { matched: false, ...best };
   },
+  matchAnyFrameInScene(frames, searchRadius = 48) {
+    for (let i = 0; i < frames.length; i += 1) {
+      const result = this.matchFrameInScene(frames[i], searchRadius);
+      if (result.matched) {
+        return { matched: true, index: i, frame: frames[i].frame, ...result };
+      }
+    }
+    return { matched: false };
+  },
 };
 `;
+
+interface CapturedFrame {
+  characterId: string | null;
+  direction: string | null;
+  frame: string | null;
+  width: number;
+  height: number;
+  data: number[];
+}
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -208,31 +249,77 @@ function startVite(port: number, serverOrigin: string): Promise<RunningVite> {
   });
 }
 
-/** 在页面上点击指定标签的化身选项，并等待预览画布重绘出不同的像素哈希。 */
-async function clickOptionAndWaitPreview(page: Page, label: string): Promise<string> {
-  const before = (await page.evaluate('window.__avatarTest.previewHash()')) as string | null;
-  await page.getByRole('button', { name: label, exact: true }).click();
+/** 等待预览画布加载并显示指定角色、朝向与帧号（默认第 0 帧）。 */
+async function waitAndCapturePreviewFrame(
+  page: Page,
+  characterId: string,
+  direction: string,
+  frame = '0',
+): Promise<CapturedFrame> {
   await page.waitForFunction(
     `(() => {
-      const h = window.__avatarTest.previewHash();
-      return h !== null && h !== ${JSON.stringify(before)} && window.__avatarTest.previewOpaqueCount() > 0;
+      const m = window.__avatarTest.previewMeta();
+      return m !== null &&
+        m.characterId === ${JSON.stringify(characterId)} &&
+        m.direction === ${JSON.stringify(direction)} &&
+        m.frame === ${JSON.stringify(frame)} &&
+        window.__avatarTest.previewOpaqueCount() > 100;
     })()`,
     undefined,
     { timeout: 5000 },
   );
-  return (await page.evaluate('window.__avatarTest.previewHash()')) as string;
+  return (await page.evaluate('window.__avatarTest.capturePreviewFrame()')) as CapturedFrame;
 }
 
-/** 等待预览画布至少画出不透明像素。 */
-async function waitPreviewReady(page: Page): Promise<void> {
-  await page.waitForFunction(
-    'window.__avatarTest.previewOpaqueCount() > 100',
-    undefined,
-    { timeout: 5000 },
+/** 采样当前预览画布在一段时间内播放的不同帧哈希数，确认 8 帧走路循环真的在动。 */
+async function collectPreviewHashes(page: Page, durationMs = 700): Promise<Set<string>> {
+  const hashes = new Set<string>();
+  const deadline = Date.now() + durationMs;
+  while (Date.now() < deadline) {
+    const hash = (await page.evaluate('window.__avatarTest.previewHash()')) as string | null;
+    if (hash !== null) hashes.add(hash);
+    await page.waitForTimeout(45);
+  }
+  return hashes;
+}
+
+/** 采集指定角色在指定朝向下的全部 8 帧，供与小镇画布中的走路帧逐像素比对。 */
+async function collectWalkFrames(
+  page: Page,
+  characterId: string,
+  direction: string,
+  minFrames = 4,
+): Promise<CapturedFrame[]> {
+  const byFrame = new Map<string, CapturedFrame>();
+  const deadline = Date.now() + 2500;
+  while (Date.now() < deadline && byFrame.size < 8) {
+    const meta = (await page.evaluate('window.__avatarTest.previewMeta()')) as {
+      characterId: string | null;
+      direction: string | null;
+      frame: string | null;
+    } | null;
+    if (
+      meta !== null &&
+      meta.characterId === characterId &&
+      meta.direction === direction &&
+      meta.frame !== null &&
+      !byFrame.has(meta.frame)
+    ) {
+      const captured = (await page.evaluate(
+        'window.__avatarTest.capturePreviewFrame()',
+      )) as CapturedFrame;
+      byFrame.set(meta.frame, captured);
+    }
+    await page.waitForTimeout(25);
+  }
+  assert.ok(
+    byFrame.size >= minFrames,
+    `预览 ${characterId}/${direction} 应播放至少 ${String(minFrames)} 帧，实际 ${String(byFrame.size)}`,
   );
+  return [...byFrame.values()];
 }
 
-test('真实浏览器：首次激活选化身、“我的形象”持久保存且预览与运行渲染一致', { timeout: 180_000 }, async () => {
+test('真实浏览器：首次激活选骨架化身、“我的形象”持久保存、走路动画与预览一致', { timeout: 180_000 }, async () => {
   const dataDir = await mkdtemp(join(tmpdir(), 'our-town-browser-'));
   let server: Awaited<ReturnType<typeof startServer>> | undefined;
   let vite: RunningVite | undefined;
@@ -253,7 +340,6 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     await page.addInitScript({ content: AVATAR_TEST_HELPERS });
-    // 收集页面未捕获异常，激活与操作画布全程都不允许出现。
     const pageErrors: string[] = [];
     page.on('pageerror', (error) => {
       pageErrors.push(error.message);
@@ -265,24 +351,34 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
     assert.equal(await page.locator('form input').count(), 1);
     assert.equal(await page.locator('a, button').filter({ hasText: /注册/ }).count(), 0);
 
-    // 第一次只提交登录码：首次激活必须设置昵称并完成化身选择。
+    // 首次提交登录码：要求设置昵称并选择骨架化身，不再出现旧六项分层控件。
     await page.fill('#login-code', code);
     await page.getByRole('button', { name: '使用登录码进入', exact: true }).click();
     await page.locator('#login-nickname').waitFor();
     await page.locator('[data-avatar-preview]').waitFor();
+    assert.equal(await page.locator('[data-avatar-id]').count(), 5);
+    assert.equal(await page.locator('[data-field]').count(), 0);
     await page.fill('#login-nickname', '溪溪');
-    await waitPreviewReady(page);
 
-    // 在首次激活页选一套特征明显的分层化身，并记录预览哈希。
-    await clickOptionAndWaitPreview(page, '及肩长发');
-    await clickOptionAndWaitPreview(page, '亚麻褐');
-    await clickOptionAndWaitPreview(page, '络腮胡');
-    await clickOptionAndWaitPreview(page, '兔耳发箍');
-    await clickOptionAndWaitPreview(page, '茶客长衫');
-    const initialAvatarHash = await clickOptionAndWaitPreview(page, '紫褐');
+    // 预览画布加载后播放 8 向 × 8 帧走路循环。
+    await waitAndCapturePreviewFrame(page, 'lowpoly-gardener-01', 'south', '0');
+    const activationHashes = await collectPreviewHashes(page, 700);
+    assert.ok(
+      activationHashes.size >= 4,
+      `首次激活预览应播放走路循环，只采样到 ${String(activationHashes.size)} 个不同帧`,
+    );
+
+    // 切换预览朝向到“东”，确认画面跟着切朝向。
+    await page.locator('[data-preview-direction="east"]').click();
+    await waitAndCapturePreviewFrame(page, 'lowpoly-gardener-01', 'east', '0');
+
+    // 选择烘焙师（非默认角色），切回朝南并记录第 0 帧用于与小镇画布逐像素比对。
+    await page.locator('[data-preview-direction="south"]').click();
+    await page.locator('[data-avatar-id="lowpoly-baker-01"]').click();
+    const bakerSouth0 = await waitAndCapturePreviewFrame(page, 'lowpoly-baker-01', 'south', '0');
     await page.getByRole('button', { name: '完成激活', exact: true }).click();
 
-    // 激活成功后显示当前镇民与就绪的全屏自适应小镇画布，不再出现 CSS 网格地块占位。
+    // 激活成功后进入全屏自适应小镇画布。
     await page.locator('.identity strong').waitFor();
     assert.equal(await page.locator('.identity strong').textContent(), '溪溪');
     await page.locator('#scene[data-scene-ready="true"]').waitFor({ timeout: 30_000 });
@@ -290,7 +386,18 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
     assert.equal(await page.locator('.town__ground').count(), 0);
     assert.equal(await page.locator('.town-hud').count(), 1);
 
-    // 1440×900 窗口下自适应视图为 480×300 @ 3x：画布 CSS 尺寸正好铺满整个视口，内部按逻辑分辨率绘制。
+    // 验证小镇画布里的烘焙师与预览朝南第 0 帧逐像素一致。
+    const initialMatch = (await page.evaluate(
+      `window.__avatarTest.matchFrameInScene(${JSON.stringify(bakerSouth0)})`,
+    )) as { matched: boolean; opaque?: number; mismatches?: number };
+    assert.equal(
+      initialMatch.matched,
+      true,
+      `小镇画布里的骨架化身应与预览逐像素一致，实际 ${JSON.stringify(initialMatch)}`,
+    );
+    assert.ok((initialMatch.opaque ?? 0) > 100, '预览应包含完整的化身像素');
+
+    // 1440×900 窗口下自适应视图为 480×300 @ 3x。
     interface CanvasInfo {
       width: number;
       height: number;
@@ -340,7 +447,7 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
     assert.equal(canvasInfo.rectBottom, 900);
     assert.equal(canvasInfo.imageRendering, 'pixelated');
 
-    // 缩放视口到 1920×1080：自适应视图切到 480×270 @ 4x，仍铺满整个视口；缩回后恢复 480×300 @ 3x。
+    // 缩放视口到 1920×1080：切到 480×270 @ 4x；缩回后恢复 480×300 @ 3x。
     await page.setViewportSize({ width: 1920, height: 1080 });
     await page.waitForFunction(
       `(() => {
@@ -362,47 +469,65 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
       { timeout: 5000 },
     );
 
-    // 打开“我的形象”：预览与激活时选择的化身为同一套图，且小镇运行渲染与预览逐像素一致。
+    // 打开“我的形象”，采集烘焙师朝东的走路帧，用于验证小镇运行时真的播放走路动画。
     await page.getByRole('button', { name: '我的形象', exact: true }).click();
     await page.locator('[role="dialog"][aria-label="我的形象"]').waitFor();
-    await page.waitForFunction(
-      `(() => {
-        const t = window.__avatarTest;
-        return t.previewHash() === ${JSON.stringify(initialAvatarHash)} && t.previewOpaqueCount() > 100;
-      })()`,
-      undefined,
-      { timeout: 5000 },
-    );
-    const initialMatch = (await page.evaluate('window.__avatarTest.matchCurrentPreview()')) as {
-      matched: boolean;
-      opaque?: number;
-      mismatches?: number;
-    };
+    assert.equal(await page.locator('[data-avatar-id]').count(), 5);
+    assert.equal(await page.locator('[data-field]').count(), 0);
     assert.equal(
-      initialMatch.matched,
-      true,
-      `小镇画布里的化身应与预览逐像素一致，实际 ${JSON.stringify(initialMatch)}`,
+      await page.locator('[data-avatar-id="lowpoly-baker-01"]').getAttribute('aria-pressed'),
+      'true',
     );
-    assert.ok((initialMatch.opaque ?? 0) > 100, '预览应包含完整的化身像素');
+    await page.locator('[data-preview-direction="east"]').click();
+    const bakerEast0 = await waitAndCapturePreviewFrame(page, 'lowpoly-baker-01', 'east', '0');
+    const bakerEastFrames = await collectWalkFrames(page, 'lowpoly-baker-01', 'east', 4);
+    const bakerEastMovingFrames = bakerEastFrames.filter((frame) => frame.frame !== '0');
+    await page.getByRole('button', { name: '关闭', exact: true }).click();
+    await page.locator('[role="dialog"][aria-label="我的形象"]').waitFor({ state: 'detached' });
 
-    // 在“我的形象”改选发型、胡须与衣服主色，保存后运行渲染立即换成新形象。
-    await clickOptionAndWaitPreview(page, '高丸子头');
-    await clickOptionAndWaitPreview(page, '胡茬');
-    const updatedAvatarHash = await clickOptionAndWaitPreview(page, '藏青');
-    assert.notEqual(updatedAvatarHash, initialAvatarHash);
+    // 按住 D 向东走：采样期间小镇画布应渲染朝东的运动走路帧（非第 0 帧），松开后回到朝东第 0 帧。
+    await page.keyboard.down('d');
+    let sawMovingWalkFrame = false;
+    const walkDeadline = Date.now() + 900;
+    while (Date.now() < walkDeadline && !sawMovingWalkFrame) {
+      await page.waitForTimeout(45);
+      const hit = (await page.evaluate(
+        `window.__avatarTest.matchAnyFrameInScene(${JSON.stringify(bakerEastMovingFrames)})`,
+      )) as { matched: boolean };
+      if (hit.matched) sawMovingWalkFrame = true;
+    }
+    await page.keyboard.up('d');
+    await page.waitForTimeout(150);
+    assert.equal(sawMovingWalkFrame, true, '按 D 移动期间小镇画布应播放朝东走路帧');
+    const bakerEastStopped = (await page.evaluate(
+      `window.__avatarTest.matchFrameInScene(${JSON.stringify(bakerEast0)})`,
+    )) as { matched: boolean; mismatches?: number };
+    assert.equal(
+      bakerEastStopped.matched,
+      true,
+      `松开 D 后应停在朝东第 0 帧并与预览一致，实际 ${JSON.stringify(bakerEastStopped)}`,
+    );
 
-    // 浏览器内提交非法更新：未知目录项与夹带速度字段都被服务端拒绝，不改动已保存形象。
+    // 打开“我的形象”改选渔夫，先采集其朝东第 0 帧（switchLook 保留朝向）。
+    await page.getByRole('button', { name: '我的形象', exact: true }).click();
+    await page.locator('[role="dialog"][aria-label="我的形象"]').waitFor();
+    await page.locator('[data-avatar-id="lowpoly-fisher-01"]').click();
+    await page.locator('[data-preview-direction="east"]').click();
+    const fisherEast0 = await waitAndCapturePreviewFrame(page, 'lowpoly-fisher-01', 'east', '0');
+
+    // 浏览器内提交非法更新：未知 id、旧六项分层对象与夹带速度字段都被服务端拒绝。
     const invalidUpdate = (await page.evaluate(`(async () => {
       const invalidPayloads = [
-        { hairStyle: 'mohawk', hairColor: 'flax', facialHair: 'stubble', headwear: 'bunny-ears', outfit: 'tea', outfitColor: 'navy' },
-        { hairStyle: 'bun', hairColor: 'flax', facialHair: 'stubble', headwear: 'bunny-ears', outfit: 'tea', outfitColor: 'navy', speed: 999 },
+        { avatar: 'ghost-01' },
+        { avatar: { hairStyle: 'bun', hairColor: 'flax', facialHair: 'stubble', headwear: 'bunny-ears', outfit: 'tea', outfitColor: 'navy' } },
+        { avatar: 'lowpoly-fisher-01', speed: 999 },
       ];
       const results = [];
-      for (const avatar of invalidPayloads) {
+      for (const payload of invalidPayloads) {
         const response = await fetch('/api/v1/me/avatar', {
           method: 'PUT',
           headers: { accept: 'application/json', 'content-type': 'application/json' },
-          body: JSON.stringify({ avatar }),
+          body: JSON.stringify(payload),
         });
         results.push({ status: response.status, body: await response.json() });
       }
@@ -415,30 +540,17 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
 
     await page.getByRole('button', { name: '保存形象', exact: true }).click();
     await page.locator('[role="dialog"][aria-label="我的形象"]').waitFor({ state: 'detached' });
+    await page.waitForTimeout(100);
 
-    // 重新打开“我的形象”：预览与小镇运行渲染都已经是保存后的新形象。
-    await page.getByRole('button', { name: '我的形象', exact: true }).click();
-    await page.locator('[role="dialog"][aria-label="我的形象"]').waitFor();
-    await page.waitForFunction(
-      `(() => {
-        const t = window.__avatarTest;
-        return t.previewHash() === ${JSON.stringify(updatedAvatarHash)} && t.previewOpaqueCount() > 100;
-      })()`,
-      undefined,
-      { timeout: 5000 },
-    );
-    const updatedMatch = (await page.evaluate('window.__avatarTest.matchCurrentPreview()')) as {
-      matched: boolean;
-      opaque?: number;
-      mismatches?: number;
-    };
+    // 保存后小镇画布立刻换成渔夫（保持朝东）。
+    const fisherMatch = (await page.evaluate(
+      `window.__avatarTest.matchFrameInScene(${JSON.stringify(fisherEast0)})`,
+    )) as { matched: boolean; mismatches?: number };
     assert.equal(
-      updatedMatch.matched,
+      fisherMatch.matched,
       true,
-      `保存后小镇画布应与新预览逐像素一致，实际 ${JSON.stringify(updatedMatch)}`,
+      `保存后小镇画布应立即换成渔夫并与预览一致，实际 ${JSON.stringify(fisherMatch)}`,
     );
-    await page.getByRole('button', { name: '关闭', exact: true }).click();
-    await page.locator('[role="dialog"][aria-label="我的形象"]').waitFor({ state: 'detached' });
 
     // 读取画布指定区域的像素快照；比较前后快照里颜色发生变化的像素数。
     const readCanvasRegion = (x: number, y: number, width: number, height: number): Promise<number[]> =>
@@ -464,7 +576,6 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
       }
       return changed;
     };
-    // 按红绿蓝三通道条件统计画布像素数（忽略透明度），用来识别屋顶、木料、樱花、枫叶与溪水。
     const countRgbaPixels = (
       pixels: number[],
       match: (red: number, green: number, blue: number) => boolean,
@@ -475,23 +586,19 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
       }
       return count;
     };
-    // 场景兜底底色（packRgba(44, 52, 38)）不该出现在任何一帧里。
     const countBackgroundPixels = (pixels: number[]): number =>
       countRgbaPixels(pixels, (red, green, blue) => red === 44 && green === 52 && blue === 38);
-    // 溪水判据：蓝通道明显高于红通道的青蓝色，避开草地、石板与木料。
     const isStreamWater = (red: number, _green: number, blue: number): boolean =>
       blue >= 140 && blue - red >= 100;
 
-    // 初始画面：东岸北部主街西段应同时看到两栋房屋的屋顶与木料、溪水，且不露兜底底色。
+    // 初始区域：屋顶、木料与溪水均可见，不露兜底底色。
     const initialPixels = await readCanvasPixels();
     assert.equal(countBackgroundPixels(initialPixels), 0, '初始画面不应露出兜底底色');
-    // 青灰瓦顶：偏暗的青蓝/青灰色，红色明显低于蓝绿，避开溪水与草地。
     const roofPixels = countRgbaPixels(
       initialPixels,
       (red, green, blue) =>
         red >= 40 && red < 110 && green >= 70 && green < 150 && blue >= 85 && blue < 160 && blue >= green,
     );
-    // 深棕木料：红高于绿、绿又略高于蓝，覆盖木屋立面、门窗与栅栏。
     const woodPixels = countRgbaPixels(
       initialPixels,
       (red, green, blue) =>
@@ -502,7 +609,7 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
     assert.ok(woodPixels > 800, `初始画面应能看到木屋与木料，深棕像素只有 ${String(woodPixels)}`);
     assert.ok(initialWaterPixels > 400, `初始画面左缘应能看到溪水，蓝绿像素只有 ${String(initialWaterPixels)}`);
 
-    // 初始画面里溪水在画面偏左区域；连续采样约 2 秒，确认四帧水面在切帧流动。
+    // 连续采样约 2 秒确认水面四帧流动。
     const readWaterWindow = (): Promise<number[]> => readCanvasRegion(44, 30, 44, 75);
     const waterBaseline = await readWaterWindow();
     let maxWaterChanged = 0;
@@ -514,7 +621,7 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
     }
     assert.ok(maxWaterChanged > 15, '溪水应在四帧之间循环切帧，画面里的水面应发生变化');
 
-    // 初始相机贴在东岸右缘，按 A 往西走：镜头跟随化身，按住约半秒后地面应大幅位移，画布像素明显变化。
+    // 按 A 往西走确认相机跟随平移。
     const beforePan = await readCanvasPixels();
     await page.keyboard.down('a');
     await page.waitForTimeout(500);
@@ -526,7 +633,7 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
       '按 A 后画布像素应有大幅变化，说明相机已平移',
     );
 
-    // 按住 D+S 走到地图东南角：东岸南部的樱花道应出现成片粉色，且仍不露兜底底色。
+    // 走到东南角樱花道。
     await page.keyboard.down('d');
     await page.keyboard.down('s');
     await page.waitForTimeout(7000);
@@ -535,28 +642,26 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
     await page.waitForTimeout(150);
     const southEastPixels = await readCanvasPixels();
     assert.equal(countBackgroundPixels(southEastPixels), 0, '东南角画面不应露出兜底底色');
-    // 樱花粉：高红、高蓝、红明显压过绿，和东岸粉白花瓣的暖粉色一致。
     const sakuraPixels = countRgbaPixels(
       southEastPixels,
       (red, green, blue) => red > 220 && blue > 150 && red - green > 30,
     );
     assert.ok(sakuraPixels > 500, `东南角应能看到樱花道，粉色像素只有 ${String(sakuraPixels)}`);
 
-    // 再按住 A 往西走到西岸枫林（约 6.7 秒，补偿前面 0.7 秒东移）：橙红枫叶应出现成片像素，且不露兜底底色。
+    // 再往西走到西岸枫林。
     await page.keyboard.down('a');
     await page.waitForTimeout(6700);
     await page.keyboard.up('a');
     await page.waitForTimeout(150);
     const westPixels = await readCanvasPixels();
     assert.equal(countBackgroundPixels(westPixels), 0, '西岸画面不应露出兜底底色');
-    // 枫叶橙红：红高、蓝低、红远高于蓝，绿落在橙红过渡区间。
     const maplePixels = countRgbaPixels(
       westPixels,
       (red, green, blue) => red > 180 && green > 40 && green < 150 && blue < 90 && red - blue > 110,
     );
     assert.ok(maplePixels > 500, `西岸应能看到枫林，橙红像素只有 ${String(maplePixels)}`);
 
-    // 前端脚本读不到会话 Cookie；浏览器中的两枚令牌都带 HttpOnly 与 Secure。
+    // 会话 Cookie 对前端脚本不可见，且具备安全属性。
     assert.equal(await page.evaluate('document.cookie'), '');
     const cookies = await context.cookies();
     const sessionCookies = cookies
@@ -576,42 +681,24 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
       '/api/v1/auth/refresh',
     );
 
-    // 刷新页面后仍以同一身份与同一化身形象可见，画布重新就绪，仍无旧地块占位。
+    // 刷新页面：仍以渔夫身份与外观进入小镇，且与预览朝南第 0 帧逐像素一致。
     await page.reload();
     await page.locator('.identity strong').waitFor();
     assert.equal(await page.locator('.identity strong').textContent(), '溪溪');
     await page.locator('#scene[data-scene-ready="true"]').waitFor({ timeout: 30_000 });
-    assert.equal(await page.locator('#scene').count(), 1);
-    assert.equal(await page.locator('.plot').count(), 0);
     await page.getByRole('button', { name: '我的形象', exact: true }).click();
     await page.locator('[role="dialog"][aria-label="我的形象"]').waitFor();
-    await page.waitForFunction(
-      `(() => {
-        const t = window.__avatarTest;
-        return t.previewHash() === ${JSON.stringify(updatedAvatarHash)} && t.previewOpaqueCount() > 100;
-      })()`,
-      undefined,
-      { timeout: 5000 },
-    );
-    // 保存过的选项在刷新后仍处于选中状态。
     assert.equal(
-      await page.locator('[data-field="hairStyle"][data-option="bun"]').getAttribute('aria-pressed'),
+      await page.locator('[data-avatar-id="lowpoly-fisher-01"]').getAttribute('aria-pressed'),
       'true',
     );
-    assert.equal(
-      await page.locator('[data-field="facialHair"][data-option="stubble"]').getAttribute('aria-pressed'),
-      'true',
-    );
-    assert.equal(
-      await page.locator('[data-field="outfitColor"][data-option="navy"]').getAttribute('aria-pressed'),
-      'true',
-    );
-    const persistedMatch = (await page.evaluate('window.__avatarTest.matchCurrentPreview()')) as {
-      matched: boolean;
-    };
-    assert.equal(persistedMatch.matched, true, '刷新后运行渲染仍与保存的化身预览一致');
+    const fisherSouth0 = await waitAndCapturePreviewFrame(page, 'lowpoly-fisher-01', 'south', '0');
+    const persistedMatch = (await page.evaluate(
+      `window.__avatarTest.matchFrameInScene(${JSON.stringify(fisherSouth0)})`,
+    )) as { matched: boolean };
+    assert.equal(persistedMatch.matched, true, '刷新后运行渲染仍与保存的渔夫预览一致');
 
-    // 手机尺寸：预览与选项都完整可见，并能区分短发/长发/发髻以及无胡须/胡茬/络腮胡。
+    // 手机尺寸（390×844）：预览播放走路循环，5 个骨架化身全部可区分且无横向溢出。
     await page.getByRole('button', { name: '关闭', exact: true }).click();
     await page.locator('[role="dialog"][aria-label="我的形象"]').waitFor({ state: 'detached' });
     await page.setViewportSize({ width: 390, height: 844 });
@@ -625,7 +712,7 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
     );
     await page.getByRole('button', { name: '我的形象', exact: true }).click();
     await page.locator('[role="dialog"][aria-label="我的形象"]').waitFor();
-    await waitPreviewReady(page);
+    await waitAndCapturePreviewFrame(page, 'lowpoly-fisher-01', 'south', '0');
     interface MobilePanelInfo {
       innerWidth: number;
       previewWidth: number;
@@ -663,19 +750,50 @@ test('真实浏览器：首次激活选化身、“我的形象”持久保存�
     assert.ok(mobileInfo.scrollWidth <= mobileInfo.innerWidth, '手机页面不应出现横向滚动溢出');
     assert.equal(mobileInfo.imageRendering, 'pixelated');
 
-    const hairHashes = new Set<string>();
-    hairHashes.add(await clickOptionAndWaitPreview(page, '利落短发'));
-    hairHashes.add(await clickOptionAndWaitPreview(page, '及肩长发'));
-    hairHashes.add(await clickOptionAndWaitPreview(page, '高丸子头'));
-    assert.equal(hairHashes.size, 3, '手机尺寸下短发/长发/发髻的预览应能区分');
+    const mobileWalkHashes = await collectPreviewHashes(page, 700);
+    assert.ok(
+      mobileWalkHashes.size >= 4,
+      `手机尺寸预览应播放走路循环，只采样到 ${String(mobileWalkHashes.size)} 个不同帧`,
+    );
 
-    const facialHairHashes = new Set<string>();
-    facialHairHashes.add(await clickOptionAndWaitPreview(page, '无胡须'));
-    facialHairHashes.add(await clickOptionAndWaitPreview(page, '胡茬'));
-    facialHairHashes.add(await clickOptionAndWaitPreview(page, '络腮胡'));
-    assert.equal(facialHairHashes.size, 3, '手机尺寸下无胡须/胡茬/明显胡须的预览应能区分');
+    const catalogIds = [
+      'lowpoly-gardener-01',
+      'lowpoly-hiker-01',
+      'lowpoly-fisher-01',
+      'lowpoly-painter-01',
+      'lowpoly-baker-01',
+    ];
+    const characterHashes = new Set<string>();
+    for (const id of catalogIds) {
+      await page.locator(`[data-avatar-id="${id}"]`).click();
+      await waitAndCapturePreviewFrame(page, id, 'south', '0');
+      const hash = (await page.evaluate('window.__avatarTest.previewHash()')) as string;
+      characterHashes.add(hash);
+    }
+    assert.equal(characterHashes.size, 5, '手机尺寸下 5 个骨架化身的预览应全部可区分');
 
-    // 激活、改选、刷新、手机操作全程不允许有未捕获的页面异常。
+    // 模拟迁移后 avatar_id 为 NULL 的老镇民：刷新后强制补选且不能关闭、未选完前不进镇。
+    const db = new DatabaseSync(join(dataDir, 'town.sqlite3'));
+    try {
+      db.prepare('UPDATE residents SET avatar_id = NULL').run();
+    } finally {
+      db.close();
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.reload();
+    await page.locator('[role="dialog"][aria-label="我的形象"]').waitFor();
+    assert.equal(await page.getByRole('button', { name: '关闭', exact: true }).count(), 0);
+    assert.equal(await page.locator('#scene').count(), 0);
+    await page.locator('[data-avatar-id="lowpoly-painter-01"]').click();
+    const painterSouth0 = await waitAndCapturePreviewFrame(page, 'lowpoly-painter-01', 'south', '0');
+    await page.getByRole('button', { name: '保存形象', exact: true }).click();
+    await page.locator('[role="dialog"][aria-label="我的形象"]').waitFor({ state: 'detached' });
+    await page.locator('#scene[data-scene-ready="true"]').waitFor({ timeout: 30_000 });
+    const painterMatch = (await page.evaluate(
+      `window.__avatarTest.matchFrameInScene(${JSON.stringify(painterSouth0)})`,
+    )) as { matched: boolean };
+    assert.equal(painterMatch.matched, true, '补选画家后应进入小镇并渲染对应骨架化身');
+
     assert.deepEqual(pageErrors, []);
   } finally {
     await browser?.close();

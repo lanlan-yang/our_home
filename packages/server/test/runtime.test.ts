@@ -39,8 +39,8 @@ test('干净数据目录：显式迁移幂等，进程可服务，小镇空壳�
     await t.test('显式迁移可以重复执行且不产生重复实体', async () => {
       const first = await runNode(MIGRATE_ENTRY, [], env);
       assert.equal(first.code, 0, first.stderr);
-      assert.match(first.stdout, /schema version: 5\b/);
-      assert.match(first.stdout, /applied: 1, 2, 3, 4, 5\b/);
+      assert.match(first.stdout, /schema version: 6\b/);
+      assert.match(first.stdout, /applied: 1, 2, 3, 4, 5, 6\b/);
 
       const second = await runNode(MIGRATE_ENTRY, [], env);
       assert.equal(second.code, 0, second.stderr);
@@ -155,8 +155,8 @@ test('旧 5×2 网格坐标的既有数据库：显式迁移原地更新为地�
 
     const first = await runNode(MIGRATE_ENTRY, [], env);
     assert.equal(first.code, 0, first.stderr);
-    assert.match(first.stdout, /schema version: 5\b/);
-    assert.match(first.stdout, /applied: 3, 4, 5\b/);
+    assert.match(first.stdout, /schema version: 6\b/);
+    assert.match(first.stdout, /applied: 3, 4, 5, 6\b/);
 
     const second = await runNode(MIGRATE_ENTRY, [], env);
     assert.equal(second.code, 0, second.stderr);
@@ -260,8 +260,8 @@ test('旧 64×36 地图的 schema 3 数据库：0004 更新旧 10 个地块坐�
 
     const first = await runNode(MIGRATE_ENTRY, [], env);
     assert.equal(first.code, 0, first.stderr);
-    assert.match(first.stdout, /schema version: 5\b/);
-    assert.match(first.stdout, /applied: 4, 5\b/);
+    assert.match(first.stdout, /schema version: 6\b/);
+    assert.match(first.stdout, /applied: 4, 5, 6\b/);
 
     const second = await runNode(MIGRATE_ENTRY, [], env);
     assert.equal(second.code, 0, second.stderr);

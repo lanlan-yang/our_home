@@ -7,7 +7,7 @@ import {
   AUTH_ACTIVATE_PATH,
   ActivateRequestSchema,
   ActivateResponseSchema,
-  AvatarSelectionSchema,
+  BakedCharacterIdSchema,
   HEALTH_PATH,
   HealthResponseSchema,
   ME_AVATAR_PATH,
@@ -16,7 +16,7 @@ import {
   NICKNAME_MAX_LENGTH,
   TownResponseSchema,
   UpdateAvatarRequestSchema,
-  type AvatarSelection,
+  type BakedCharacterId,
   type ApiErrorCode,
 } from '@our-town/protocol';
 import {
@@ -217,10 +217,10 @@ export function buildApp(db: DbClient): FastifyInstance {
       return sendError(reply, 429, 'rate_limited', '尝试次数过多，请稍后再试');
     }
 
-    // 化身选择按目录严格校验：未知选项、缺字段或夹带速度/能力字段都返回稳定错误码。
-    let avatar: AvatarSelection | undefined;
+    // 化身选择按目录严格校验：未知 id、旧分层对象或额外字段都返回稳定错误码。
+    let avatar: BakedCharacterId | undefined;
     if (parsed.data.avatar !== undefined) {
-      const parsedAvatar = AvatarSelectionSchema.safeParse(parsed.data.avatar);
+      const parsedAvatar = BakedCharacterIdSchema.safeParse(parsed.data.avatar);
       if (!parsedAvatar.success) {
         rateLimiter.refund(sourceKey);
         return sendError(reply, 400, 'avatar_invalid', '化身选择不在可选目录内或格式不正确');
@@ -306,7 +306,7 @@ export function buildApp(db: DbClient): FastifyInstance {
     }
     const parsedBody = UpdateAvatarRequestSchema.safeParse(request.body);
     const parsedAvatar = parsedBody.success
-      ? AvatarSelectionSchema.safeParse(parsedBody.data.avatar)
+      ? BakedCharacterIdSchema.safeParse(parsedBody.data.avatar)
       : undefined;
     if (parsedAvatar === undefined || !parsedAvatar.success) {
       return sendError(reply, 400, 'avatar_invalid', '化身选择不在可选目录内或格式不正确');

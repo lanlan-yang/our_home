@@ -19,11 +19,16 @@ import stoneVoxelUrl from "../assets/library/stone-04/voxel.png";
 import toriiSpriteUrl from "../assets/library/torii-01/sprite.png";
 import treeSpriteUrl from "../assets/library/tree-04/sprite.png";
 import wellSpriteUrl from "../assets/library/well-01/sprite.png";
-import { loadAvatarLookWithFallback, type LoadedAvatarLook } from "./avatar-loader";
-import { DEFAULT_AVATAR_LOOK, type AvatarLook } from "./avatar-look";
+import { loadAvatarLookImages } from "./avatar-loader";
+import {
+  avatarLookForId,
+  DEFAULT_AVATAR_LOOK,
+  parseBakedCharacterId,
+  type AvatarLook,
+  type BakedCharacterId,
+} from "./avatar-look";
 import { AVATAR_RENDER_SCALE } from "./avatar-overhead";
-import { createAvatarView, type AvatarView } from "./avatar-runtime";
-import type { AvatarSelection } from "./avatar";
+import { createAvatarView, type AvatarLookImages, type AvatarView } from "./avatar-runtime";
 import { snapCameraToTarget } from "./camera";
 import { createStagePresenter, loadRgbaImage } from "./canvas";
 import {
@@ -41,7 +46,7 @@ import type { TownPropImages } from "./props";
 import { createTownScene, populateTownLayout, renderTown } from "./scene";
 import { createPlantSway, type PlantSway } from "./sway";
 
-/** 本地玩家化身的画布移动速度，与 lowpoly-gardener-01 的 speedPxPerSec=43 一致，走路帧率保持 1 倍。 */
+/** 本地玩家化身的画布移动速度，固定 43px/s，任何骨架化身都不会改变速度。 */
 const AVATAR_MOVE_SPEED_PX_PER_SEC = 43;
 
 /** 化身离地图边缘的最小间距，避免贴边时身体被画布裁掉。 */
@@ -120,25 +125,25 @@ function buildTownScene(
   return { scene, sway };
 }
 
-/** 挂载小镇画布时的本地玩家外观选项：传了化身选择就用所选分层化身，否则用默认骨架化身。 */
+/** 挂载小镇画布时的本地玩家外观选项：传入已保存的骨架化身 id，缺省时用默认骨架化身。 */
 export interface MountTownViewOptions {
-  /** 镇民已保存的分层化身选择；缺省时沿用默认低模骨架化身。 */
-  avatar?: AvatarSelection;
+  /** 镇民已保存的骨架化身 id；缺省时沿用默认低模骨架化身。 */
+  avatar?: BakedCharacterId;
 }
 
 /** 挂载句柄：`ready` 在首帧画完并打上就绪标记后完成，卸载时调 `dispose` 清理全部监听与动画。 */
 export interface TownViewHandle {
   /** 首帧绘制完成（`data-scene-ready="true"` 已写入）时兑现；致命错误时拒绝。 */
   ready: Promise<void>;
-  /** 把本地玩家切换为新的分层化身选择；素材未就绪时留到挂载完成后生效。 */
-  setAvatarSelection(selection: AvatarSelection): Promise<void>;
+  /** 把本地玩家切换为新的骨架化身；素材未就绪时留到挂载完成后生效。 */
+  setAvatar(characterId: BakedCharacterId): Promise<void>;
   /** 停止动画循环、移除窗口监听、清掉就绪标记，供 React 卸载时调用。 */
   dispose(): void;
 }
 
 /**
  * 把俯视小镇挂到页面画布上：按窗口大小算全屏自适应视图（基准视野 480×270、
- * 整数像素缩放、逻辑分辨率随窗口变化）、加载四帧地面底图与素材以及本地玩家化身、
+ * 整数像素缩放、逻辑分辨率随窗口变化）、加载四帧地面底图与素材以及本地玩家骨架化身、
  * 接上 WASD/方向键走动、跟随相机与每帧合成展示，并返回可卸载的句柄。
  */
 export function mountTownView(
@@ -162,13 +167,13 @@ export function mountTownView(
   let sway: PlantSway | undefined;
   // 花瓣与枫叶飘落控制器：不依赖场景，窗口缩放后由每帧步进自动跟随新视野。
   let leaves: FallingLeaves | undefined;
-  // 已加载的本地玩家外观（传了镇民选择时是分层化身，否则是默认骨架化身，失败时回退分层）。
-  let loadedAvatar: LoadedAvatarLook | undefined;
+  // 已加载的本地玩家骨架化身外观与图集。
+  let loadedAvatar: { look: AvatarLook; images: AvatarLookImages } | undefined;
   // 当前期望的本地玩家外观：页面换形象时更新，挂载收尾按它加载。
   let requestedAvatarLook: AvatarLook =
     options.avatar === undefined
       ? DEFAULT_AVATAR_LOOK
-      : { kind: "layered", selection: options.avatar };
+      : avatarLookForId(parseBakedCharacterId(options.avatar));
   // 外观加载序号：连续换形象时只让最后一次加载结果落地。
   let avatarLoadSeq = 0;
   // 当前场景里的本地玩家化身视图；没有可用素材时为空，小镇照常显示。
@@ -246,14 +251,15 @@ export function mountTownView(
     // 加载精灵期间也可能已经卸载，同样提前退出。
     if (disposed) return;
 
-    // 加载本地玩家化身：镇民已保存分层化身选择时加载该选择，否则用默认低模骨架化身；
-    // 骨架化身失败时由加载函数回退到 #43 分层化身，连分层也失败时只跳过化身，不影响小镇可看。
+    // 加载本地玩家骨架化身；不再回退到已退役的分层化身。
     const initialAvatarSeq = ++avatarLoadSeq;
     try {
-      const loaded = await loadAvatarLookWithFallback(requestedAvatarLook);
-      if (initialAvatarSeq === avatarLoadSeq) loadedAvatar = loaded;
+      const images = await loadAvatarLookImages(requestedAvatarLook);
+      if (initialAvatarSeq === avatarLoadSeq) {
+        loadedAvatar = { look: requestedAvatarLook, images };
+      }
     } catch (error) {
-      console.warn("化身素材加载失败，跳过本地玩家化身", error);
+      console.warn("骨架化身素材加载失败，跳过本地玩家化身", error);
     }
     // 加载化身期间也可能已经卸载，同样提前退出。
     if (disposed) return;
@@ -358,21 +364,21 @@ export function mountTownView(
 
   return {
     ready,
-    async setAvatarSelection(selection: AvatarSelection): Promise<void> {
-      const look: AvatarLook = { kind: "layered", selection };
+    async setAvatar(characterId: BakedCharacterId): Promise<void> {
+      const look = avatarLookForId(parseBakedCharacterId(characterId));
       requestedAvatarLook = look;
       const seq = ++avatarLoadSeq;
-      let loaded: LoadedAvatarLook;
+      let images: AvatarLookImages;
       try {
-        loaded = await loadAvatarLookWithFallback(look);
+        images = await loadAvatarLookImages(look);
       } catch (error) {
-        console.warn("分层化身素材加载失败，保留原外观", error);
+        console.warn("骨架化身素材加载失败，保留原外观", error);
         return;
       }
       if (disposed || seq !== avatarLoadSeq) return;
-      loadedAvatar = loaded;
+      loadedAvatar = { look, images };
       if (avatarView) {
-        avatarView.switchLook(loaded.look, loaded.images);
+        avatarView.switchLook(look, images);
       } else if (scene) {
         avatarView = attachAvatar(scene);
         if (avatarView) snapCameraToTarget(scene.camera, avatarPosition.x, avatarPosition.y);

@@ -4,7 +4,32 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import type { RgbaImage } from "ply2d";
 import { decodePng } from "ply2d/importers/png";
-import { AVATAR_ASSET_IDS } from "../src/avatar";
+/** 暂时保留在素材库里的 23 件已退役分层化身层目录（ADR-0010：后续单独清理）。 */
+const ARCHIVED_LAYERED_AVATAR_ASSET_IDS = [
+  "avatar-base",
+  "avatar-facial-beard",
+  "avatar-facial-goatee",
+  "avatar-facial-mustache",
+  "avatar-facial-stubble",
+  "avatar-hair-bun",
+  "avatar-hair-buzz",
+  "avatar-hair-curly",
+  "avatar-hair-long",
+  "avatar-hair-ponytail",
+  "avatar-hair-short",
+  "avatar-headwear-beanie",
+  "avatar-headwear-bunny-ears",
+  "avatar-headwear-cap",
+  "avatar-headwear-flower-crown",
+  "avatar-headwear-headphones",
+  "avatar-headwear-straw-hat",
+  "avatar-outfit-chef",
+  "avatar-outfit-fisher",
+  "avatar-outfit-gardener",
+  "avatar-outfit-hiker",
+  "avatar-outfit-painter",
+  "avatar-outfit-tea",
+] as const;
 
 /** 素材库根目录与唯一索引，测试里的路径都从这两处出发。 */
 const LIBRARY_DIR = fileURLToPath(new URL("../assets/library/", import.meta.url));
@@ -39,7 +64,7 @@ const EXPECTED_IDS = [
   ...TOWN_ASSETS.map((asset) => asset.id),
   GROUND_ID,
   KEY_ART_ID,
-  ...AVATAR_ASSET_IDS,
+  ...ARCHIVED_LAYERED_AVATAR_ASSET_IDS,
 ].sort();
 
 interface AssetEntry {

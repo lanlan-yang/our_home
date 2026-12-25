@@ -9,7 +9,7 @@ import {
   ApiErrorSchema,
   MeResponseSchema,
   type ApiError,
-  type AvatarSelection,
+  type BakedCharacterId,
 } from '@our-town/protocol';
 import {
   ADMIN_ENTRY,
@@ -28,15 +28,8 @@ import {
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** 首次激活必须同时提交的默认分层化身选择。 */
-const SAMPLE_AVATAR: AvatarSelection = {
-  hairStyle: 'short',
-  hairColor: 'brown',
-  facialHair: 'clean',
-  headwear: 'none',
-  outfit: 'gardener',
-  outfitColor: 'moss',
-};
+/** 首次激活必须同时提交的默认骨架化身 id。 */
+const SAMPLE_AVATAR: BakedCharacterId = 'lowpoly-gardener-01';
 
 interface CreatedResident {
   accountId: string;
@@ -165,7 +158,7 @@ test('管理员创建镇民与登录码：朋友激活设昵称后，刷新与�
           body: {
             code: created.code,
             nickname: '小溪',
-            avatar: { ...SAMPLE_AVATAR, hairStyle: 'mohawk' },
+            avatar: 'ghost-01',
           },
         });
         assert.equal(unknownOption.status, 400);
@@ -176,7 +169,7 @@ test('管理员创建镇民与登录码：朋友激活设昵称后，刷新与�
           body: {
             code: created.code,
             nickname: '小溪',
-            avatar: { ...SAMPLE_AVATAR, speed: 999 },
+            avatar: { characterId: SAMPLE_AVATAR, speed: 999 },
           },
         });
         assert.equal(extraField.status, 400);

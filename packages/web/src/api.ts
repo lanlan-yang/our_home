@@ -10,7 +10,7 @@ import {
   MeResponseSchema,
   TownResponseSchema,
   type ApiErrorCode,
-  type AvatarSelection,
+  type BakedCharacterId,
   type HealthResponse,
   type Resident,
   type Town,
@@ -76,13 +76,13 @@ export async function fetchIdentity(signal: AbortSignal): Promise<Resident | nul
   return MeResponseSchema.parse(body).resident;
 }
 
-/** 仅提交一次性登录码；首次激活时附带要设置的唯一昵称与分层化身选择。令牌由服务端写入 HttpOnly Cookie。 */
+/** 仅提交一次性登录码；首次激活时附带要设置的唯一昵称与骨架化身 id。令牌由服务端写入 HttpOnly Cookie。 */
 export async function activateWithCode(input: {
   code: string;
   nickname?: string;
-  avatar?: AvatarSelection;
+  avatar?: BakedCharacterId;
 }): Promise<Resident> {
-  const payload: { code: string; nickname?: string; avatar?: AvatarSelection } = {
+  const payload: { code: string; nickname?: string; avatar?: BakedCharacterId } = {
     code: input.code,
   };
   if (input.nickname !== undefined) {
@@ -103,8 +103,8 @@ export async function activateWithCode(input: {
   return ActivateResponseSchema.parse(body).resident;
 }
 
-/** “我的形象”：整体提交六项分层化身选择，服务端校验并持久保存。 */
-export async function updateAvatar(avatar: AvatarSelection): Promise<Resident> {
+/** “我的形象”：提交所选骨架化身 id，服务端校验并持久保存。 */
+export async function updateAvatar(avatar: BakedCharacterId): Promise<Resident> {
   const response = await fetch(ME_AVATAR_PATH, {
     method: 'PUT',
     headers: { accept: 'application/json', 'content-type': 'application/json' },

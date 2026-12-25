@@ -116,7 +116,7 @@ export class DbClient {
     return this.#call({ type: 'auth:resolve-access', tokenHash, now });
   }
 
-  /** “我的形象”：按访问令牌摘要定位镇民并整体更新六项化身选择。 */
+  /** “我的形象”：按访问令牌摘要定位镇民并更新骨架化身 id。 */
   updateAvatar(input: CommandInput<'me:update-avatar'>): Promise<UpdateAvatarOutcome> {
     return this.#call({ type: 'me:update-avatar', ...input });
   }
