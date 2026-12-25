@@ -271,17 +271,33 @@ const CATALOG_IDS = [
   "lowpoly-baker-01",
 ] as const;
 
+interface CatalogEntry {
+  id: (typeof CATALOG_IDS)[number];
+  raw: Record<string, unknown>;
+  atlasBytes: Buffer;
+  parsed: BakedCharacter;
+}
+
 describe("baked character catalog (#46)", () => {
-  it("ships 5 complete, valid, and spec-aligned character directories", async () => {
+  const entries: CatalogEntry[] = [];
+
+  beforeAll(async () => {
     for (const id of CATALOG_IDS) {
       const dir = join(CHARACTERS_ROOT, id);
       await access(join(dir, "source", "spec.py"));
-      const rawText = await readFile(join(dir, "character.json"), "utf8");
-      const raw = JSON.parse(rawText) as Record<string, unknown>;
+      const raw = JSON.parse(await readFile(join(dir, "character.json"), "utf8")) as Record<
+        string,
+        unknown
+      >;
       const atlasBytes = await readFile(join(dir, "atlas.png"));
       const atlas = await decodePng(new Uint8Array(atlasBytes));
-      const parsed = createBakedCharacter(raw, atlas);
-      const { manifest } = parsed;
+      entries.push({ id, raw, atlasBytes, parsed: createBakedCharacter(raw, atlas) });
+    }
+  });
+
+  it("ships 5 complete, valid, and spec-aligned character directories", () => {
+    for (const { id, raw, parsed } of entries) {
+      const { manifest, atlas } = parsed;
 
       expect(manifest.id, id).toBe(id);
       expect(manifest.cell, id).toEqual({ w: 48, h: 64 });
@@ -301,12 +317,9 @@ describe("baked character catalog (#46)", () => {
     }
   });
 
-  it("keeps all 64 frames per character inside the cell border and in scale", async () => {
-    for (const id of CATALOG_IDS) {
-      const dir = join(CHARACTERS_ROOT, id);
-      const raw = JSON.parse(await readFile(join(dir, "character.json"), "utf8")) as unknown;
-      const atlas = await decodePng(new Uint8Array(await readFile(join(dir, "atlas.png"))));
-      const { manifest } = createBakedCharacter(raw, atlas);
+  it("keeps all 64 frames per character inside the cell border and in scale", () => {
+    for (const { id, parsed } of entries) {
+      const { manifest, atlas } = parsed;
 
       for (const direction of manifest.directions) {
         for (let frameIndex = 0; frameIndex < manifest.frames; frameIndex++) {
@@ -339,10 +352,9 @@ describe("baked character catalog (#46)", () => {
     }
   });
 
-  it("stores pairwise distinct atlases for all 5 characters", async () => {
+  it("stores pairwise distinct atlases for all 5 characters", () => {
     const hashes = new Set<string>();
-    for (const id of CATALOG_IDS) {
-      const atlasBytes = await readFile(join(CHARACTERS_ROOT, id, "atlas.png"));
+    for (const { atlasBytes } of entries) {
       hashes.add(createHash("sha256").update(atlasBytes).digest("hex"));
     }
     expect(hashes.size).toBe(CATALOG_IDS.length);
